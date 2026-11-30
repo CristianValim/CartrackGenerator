@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Cartrack Proposal Generator",
+  "version": "2.5.0",
+  "description": "Cartrack — gestão de propostas, contratos e automatização documental local",
+  "permissions": [
+    "storage",
+    "downloads",
+    "sidePanel",
+    "scripting"
+  ],
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Cartrack Proposal Generator",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "https://crm-pt.karooooo.com/*",
+    "https://api.geoapify.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "lib/pdf.mjs",
+        "lib/pdf.worker.mjs"
+      ],
+      "matches": [
+        "https://crm-pt.karooooo.com/*"
+      ]
+    }
+  ]
+}
