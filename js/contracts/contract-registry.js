@@ -28,12 +28,17 @@
     const REGISTRY = {
         fleet: {
             id: "fleet",
-            name: "Contrato de Gestão de Frotas (Fleet)",
+            name: "Empresa / Frota",
             file: "templates/contracts/Contrato Fleet.pdf",
 
             /** Nome do ficheiro descarregado. */
-            downloadName: company => `Contrato Cartrack - ${company}.pdf`,
+            downloadName: company => {
+                const formattedCompany = String(company ?? "")
+                    .toLocaleLowerCase("pt-PT")
+                    .replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase("pt-PT"));
 
+                return `Contrato Cartrack - ${formattedCompany}.pdf`;
+            },
             // Campo de texto do PDF -> chave dos valores do contrato.
             textFields: {
                 // Página 1 — condições particulares e dados do cliente
