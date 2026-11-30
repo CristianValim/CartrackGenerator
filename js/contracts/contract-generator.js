@@ -67,8 +67,18 @@
         return value.length < text.length ? value.slice(0, -1) + "…" : value;
     }
 
-    const upper = value => String(value ?? "").trim().toLocaleUpperCase("pt-PT");
-
+    /**
+     * Normaliza todo o texto do contrato:
+     * - Remove espaços desnecessários nas pontas.
+     * - Converte para MAIÚSCULAS.
+     * - Remove todos os acentos.
+     */
+    const upper = value =>
+        String(value ?? "")
+            .trim()
+            .toLocaleUpperCase("pt-PT")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
     /* ------------------------------------------------------------
        FOLHAS ANEXAS (viaturas além das linhas da tabela)
        ------------------------------------------------------------ */
