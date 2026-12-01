@@ -20,6 +20,7 @@
 
     async function start() {
         // 1. Ligar a interface de cada módulo.
+        root.CTTheme?.init();
         root.CTNavigation.init();
         root.CTDashboard.init();
         root.CTSettings.init();

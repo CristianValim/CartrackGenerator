@@ -1,8 +1,9 @@
 /* ============================================================
    CARTRACK — CONTRATOS / GERADOR DO CONTRATO PDF (pdf-lib)
 
-   Preenche os campos AcroForm do modelo de contrato com os
-   valores do contrato e devolve os bytes do novo PDF.
+   Preenche os campos AcroForm do modelo de contrato (Fleet,
+   Carwatch ou Mota, ver contract-registry.js) com os valores
+   do contrato e devolve os bytes do novo PDF.
 
    - O PDF continua a ser um formulário editável (não é
      "achatado"): os campos que a extensão não conhece podem
@@ -54,6 +55,46 @@
         }
 
         return size;
+    }
+
+    /** Parte o texto em linhas que cabem na largura (respeita as quebras "\n"). */
+    function wrapLines(font, text, size, width) {
+        const lines = [];
+
+        String(text).split("\n").forEach(paragraph => {
+            let line = "";
+
+            paragraph.split(/\s+/).filter(Boolean).forEach(word => {
+                const next = line ? `${line} ${word}` : word;
+
+                if (line && font.widthOfTextAtSize(next, size) > width) {
+                    lines.push(line);
+                    line = word;
+                } else {
+                    line = next;
+                }
+            });
+
+            lines.push(line);
+        });
+
+        return lines;
+    }
+
+    /**
+     * Texto de um campo com várias linhas: maior letra (até max) com que
+     * todas as linhas cabem na altura do campo. Devolve { size, lines }.
+     */
+    function fitMultiline(font, text, width, height, max, min = 5) {
+        let size = max;
+        let lines = wrapLines(font, text, size, width);
+
+        while (size > min && lines.length * size * 1.2 > height) {
+            size -= 0.5;
+            lines = wrapLines(font, text, size, width);
+        }
+
+        return { size, lines };
     }
 
     /** Corta o texto para caber na largura (usado nas folhas anexas). */
@@ -157,7 +198,7 @@
        ------------------------------------------------------------ */
 
     /**
-     * def:    modelo do registo (CTContractRegistry.get("fleet"))
+     * def:    modelo do registo (CTContractRegistry.get("fleet" | "carwatch" | "mota"))
      * values: { <chave>: texto, vehicles: [{ matricula, marca, modelo, ano, cor }] }
      * bytes:  ArrayBuffer do PDF original
      *
@@ -186,7 +227,36 @@
 
             const field = form.getTextField(name);
             const text = sanitize(fonts.regular, upper(raw));
-            const rect = field.acroField.getWidgets()[0].getRectangle();
+            const widget = field.acroField.getWidgets()[0];
+            const rect = widget.getRectangle();
+
+            // Alguns modelos têm campos com o retângulo invertido (canto superior
+            // primeiro): a aparência gerada ficaria fora do campo. Normaliza-o.
+            if (rect.width < 0 || rect.height < 0) {
+                widget.setRectangle({
+                    x: Math.min(rect.x, rect.x + rect.width),
+                    y: Math.min(rect.y, rect.y + rect.height),
+                    width: Math.abs(rect.width),
+                    height: Math.abs(rect.height)
+                });
+            }
+
+            // Campo de várias linhas (ex.: Comentários): quebra o texto e reduz a letra até caber.
+            const multilineSize = def.multilineFields?.[name];
+
+            if (multilineSize) {
+                const lines = upper(raw).split("\n").map(line => sanitize(fonts.regular, line));
+                const fitted = fitMultiline(
+                    fonts.regular, lines.join("\n"),
+                    Math.abs(rect.width) - 6, Math.abs(rect.height) - 4, multilineSize
+                );
+
+                field.enableMultiline();
+                field.setFontSize(fitted.size);
+                field.setText(fitted.lines.join("\n"));
+                field.updateAppearances(fonts.regular);
+                return;
+            }
 
             field.setFontSize(fitSize(fonts.regular, text, Math.abs(rect.width), size));
             if (align === "right") field.setAlignment(root.PDFLib.TextAlignment.Right);
@@ -194,10 +264,29 @@
             field.updateAppearances(fonts.regular);
         }
 
+        /** Assinala ou desmarca uma caixa (usa as aparências do próprio modelo). */
+        function check(name, on) {
+            need(name);
+            const checkbox = form.getCheckBox(name);
+            if (on) checkbox.check(); else checkbox.uncheck();
+        }
+
         // Campos do cliente e datas
         Object.entries(def.textFields).forEach(([fieldName, key]) => {
             setText(fieldName, values[key] ?? "", def.fontSize);
         });
+
+        // Campos calculados pelo modelo (ex.: quadro de preços, horas dos alertas).
+        if (def.formTexts) {
+            Object.entries(def.formTexts(values)).forEach(([fieldName, text]) => {
+                setText(fieldName, text, def.fontSize);
+            });
+        }
+
+        // Caixas do modelo (ex.: opção de fidelização, tipo de instalação).
+        if (def.formChecks) {
+            Object.entries(def.formChecks(values)).forEach(([fieldName, on]) => check(fieldName, on));
+        }
 
         // Adicionais nas linhas livres "Outros" dos periféricos.
         const others = values.otherExtras || [];
@@ -249,24 +338,19 @@
                 setText(table.peripheralsField(n), vehicle.peripheralsText ?? "", def.vehicleFontSize);
             }
 
-            if (table.checkboxes) {
+            // Caixas da linha (tipologia/CAN/DID no Fleet; plano e tempo no Carwatch).
+            if (table.checkboxes && table.vehicleChecks) {
                 const boxes = table.checkboxes(n);
-                const check = (name, on) => {
-                    need(name);
-                    const checkbox = form.getCheckBox(name);
-                    if (on) checkbox.check(); else checkbox.uncheck();
-                };
 
-                ["ligeiro-merc", "ligeiro-pass", "pesado-merc", "pesado-pass"].forEach(type => {
-                    check(boxes[type], vehicle.tipologia === type);
-                });
-
-                check(boxes.can, Boolean(vehicle.can));
-                check(boxes.did, Boolean(vehicle.did));
+                Object.entries(table.vehicleChecks(vehicle)).forEach(([key, on]) => check(boxes[key], on));
             }
         });
 
         let annexPages = 0;
+
+        if (overflow.length && !table.annexCheckbox) {
+            throw new Error(`O modelo só tem ${table.rows} linhas de viaturas (há ${vehicles.length}).`);
+        }
 
         if (overflow.length) {
             need(table.annexCheckbox);

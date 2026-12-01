@@ -7,13 +7,20 @@
    - importação do CRM, adicionar viatura e limpar dados
      (com o modal de confirmação da extensão).
 
+   - modelo de contrato (Empresa/Frota, Carwatch, Mota): mostra
+     os painéis e textos de cada modelo (com confirmação se as
+     viaturas não couberem no novo modelo);
+   - "Criar contrato a partir desta proposta" (evento das propostas);
+   - revisão contínua e resumo (contract-review.js);
    - geração do contrato PDF (AcroForm) depois de verificados
      os dados (erros impedem; avisos pedem confirmação).
 
    Depende de: CTContractForm, CTContractVehicles, CTEvents,
                CTCrm, CTDialog, CTUtils, CTContractValidation,
                CTContractRegistry, CTContractGen, CTSettings,
-               CTContractConditions, CTContractServices, CTContractEmergency
+               CTContractConditions, CTContractPrivateConditions,
+               CTContractServices, CTContractEmergency, CTContractReview,
+               CTContractFromProposal
    Global exposto: CTContracts
    ============================================================ */
 
@@ -27,6 +34,8 @@
     const Conditions = root.CTContractConditions;
     const Services = root.CTContractServices;
     const Emergency = root.CTContractEmergency;
+    const PrivateConditions = root.CTContractPrivateConditions;
+    const Review = root.CTContractReview;
 
     /* ------------------------------------------------------------
        DADOS VINDOS DOS DOCUMENTOS
@@ -40,6 +49,7 @@
     function respond(event, work) {
         const promise = work();
         event.detail?.waitUntil?.(promise);
+        promise.finally(() => Review.schedule());
         return promise;
     }
 
@@ -83,7 +93,7 @@
         }
 
         if (!result.hasValidPlate) {
-            Form.setStatus("DUA importado para revisão. Confirma e corrige a matrícula da viatura.");
+            Form.setStatus("DUA importado para revisão. Confirma e corrige a matrícula da viatura.", "warning");
 
             return {
                 ok: false,
@@ -95,7 +105,7 @@
 
         Form.setStatus(result.created
             ? "DUA importado. A viatura foi adicionada ao contrato."
-            : "DUA importado. Os dados da viatura existente foram atualizados.");
+            : "DUA importado. Os dados da viatura existente foram atualizados.", "success");
 
         const action = result.created ? "Nova viatura adicionada" : "Viatura existente atualizada";
         const fieldsText = result.applied
@@ -113,7 +123,8 @@
 
             Form.setStatus(
                 `${list.length} viatura(s) importada(s) da listagem. ` +
-                "Confirma os dados antes de gerar o contrato."
+                "Confirma os dados antes de gerar o contrato.",
+                "success"
             );
 
             return {
@@ -133,6 +144,79 @@
             : { ok: false, message: "O IBAN foi identificado, mas não foi possível preenchê-lo." };
     }
 
+    /**
+     * "Criar contrato a partir desta proposta": aplica o cliente, a
+     * fidelização, o serviço e os adicionais da proposta ao contrato
+     * Empresa / Frota (ver contract-from-proposal.js).
+     */
+    async function applyProposal(proposal) {
+        if (!String(proposal.company || "").trim()) {
+            return { ok: false, message: "A proposta não tem nome do cliente." };
+        }
+
+        const current = Form.getData();
+        const company = String(proposal.company).toLocaleUpperCase("pt-PT");
+
+        if (current.contractCompany && current.contractCompany !== company) {
+            const confirmed = await root.CTDialog.confirm({
+                title: "Substituir o contrato atual?",
+                message: `O contrato tem dados de ${current.contractCompany}. ` +
+                    "Os dados atuais (cliente, viaturas, contactos e condições) vão ser apagados " +
+                    `e substituídos pelos da proposta de ${company}.`,
+                confirmLabel: "Substituir"
+            });
+
+            if (!confirmed) return { cancelled: true };
+
+            // Outro cliente: nada do contrato anterior pode ficar (viaturas, contactos, IBAN…).
+            await Form.clear();
+            Object.assign(current, Form.getData());
+        }
+
+        const mapped = root.CTContractFromProposal.map(proposal, Conditions.get());
+
+        // Modelo Empresa / Frota (os serviços das propostas são os do Fleet).
+        const select = $("contractTemplate");
+        if (select) select.value = "fleet";
+
+        Object.entries(mapped.fields).forEach(([id, value]) => {
+            const input = $(id);
+            if (input) input.value = String(value).toLocaleUpperCase("pt-PT");
+        });
+
+        const contactFilled = Boolean(!current.contractContact && mapped.contact);
+        if (contactFilled) $("contractContact").value = mapped.contact.toLocaleUpperCase("pt-PT");
+
+        Conditions.load(mapped.conditions);
+
+        // Cartões vazios para as viaturas da proposta, se o contrato ainda não tiver viaturas.
+        let created = 0;
+        if (!Vehicles.serialize().length && mapped.vehicleCount) {
+            Vehicles.load(Array.from({ length: mapped.vehicleCount }, () => ({})));
+            created = mapped.vehicleCount;
+        }
+
+        applyTemplateView();
+        Conditions.refreshPrices();
+        Emergency.render();
+        await Form.save();
+        Review.schedule(0);
+
+        const notes = [
+            ...mapped.notes,
+            ...(contactFilled ? ["O contacto da proposta entrou como Gerente: confirma-o na Certidão Permanente."] : []),
+            ...(created ? [`Criei ${created} cartão(ões) de viatura vazio(s): completa-os com os DUA.`] : [])
+        ];
+
+        Form.setStatus(
+            `Contrato preparado a partir da proposta de ${company}.` +
+            (notes.length ? "\n" + bulletList(notes) : ""),
+            notes.length ? "warning" : "success"
+        );
+
+        return { ok: true, message: "Contrato preparado a partir da proposta." };
+    }
+
     /* ------------------------------------------------------------
        AÇÕES DA VISTA
        ------------------------------------------------------------ */
@@ -148,23 +232,24 @@
             const { id, data } = await root.CTCrm.readActiveLead({ rethrow: true });
 
             if (!id) {
-                Form.setStatus("Abre uma ficha de lead no CRM e tenta novamente.");
+                Form.setStatus("Abre uma ficha de lead no CRM e tenta novamente.", "warning");
                 return;
             }
 
             if (!data) {
-                Form.setStatus("Não foi possível encontrar os dados do cliente no CRM.");
+                Form.setStatus("Não foi possível encontrar os dados do cliente no CRM.", "warning");
                 return;
             }
 
             await Form.applyCrm(data);
             await root.CTStorage.set({ [root.CTStorage.KEYS.CONTRACT_LEAD_ID]: id });
 
-            Form.setStatus("Dados importados do CRM. Completa os campos em falta.");
+            Form.setStatus("Dados importados do CRM. Completa os campos em falta.", "success");
+            Review.schedule(0);
 
         } catch (error) {
             console.error("Erro ao importar contrato:", error);
-            Form.setStatus("Erro ao importar dados: " + error.message);
+            Form.setStatus("Erro ao importar dados: " + error.message, "error");
 
         } finally {
             button.disabled = false;
@@ -182,7 +267,8 @@
         if (!confirmed) return;
 
         await Form.clear();
-        Form.setStatus("Dados do contrato limpos.");
+        Form.setStatus("Dados do contrato limpos.", "info");
+        Review.schedule(0);
     }
 
     /* ------------------------------------------------------------
@@ -236,15 +322,22 @@
     }
 
     /**
-     * Linhas dos contactos de emergência: o gerente primeiro (com o
-     * telefone da empresa), depois os contactos adicionados.
+     * Linhas dos contactos de emergência: primeiro o gerente (empresa)
+     * ou o próprio cliente (particulares, "TITULAR"), com o telefone
+     * do cliente; depois os contactos adicionados.
      */
-    function emergencyRows(data) {
+    function emergencyRows(data, template) {
         const rows = [];
-        const manager = shortName(data.contractContact);
+        const isPrivate = Services.getTemplate(template).private;
+        const primary = shortName(isPrivate ? data.contractCompany : data.contractContact);
 
-        if (manager) {
-            rows.push({ name: manager, relation: "GERENTE", phone: formatPhone(data.contractPhone), manager: true });
+        if (primary) {
+            rows.push({
+                name: primary,
+                relation: isPrivate ? "TITULAR" : "GERENTE",
+                phone: formatPhone(data.contractPhone),
+                primary: true
+            });
         }
 
         Emergency.filled().forEach(contact => rows.push({ ...contact, phone: formatPhone(contact.phone) }));
@@ -287,20 +380,180 @@
         return result;
     }
 
-    /** Valores do contrato (chaves usadas em contract-registry.js). */
-    async function buildContractValues() {
-        const data = Form.getData();
+    /** Dados do cliente comuns a todos os modelos (chaves usadas em contract-registry.js). */
+    async function clientValues(data, template) {
         const profile = await root.CTSettings.getProfile();
+        const definition = root.CTContractRegistry.get(template);
+
+        return {
+            template,
+            // Gestor de Conta = nome da assinatura (Config.), em maiúsculas.
+            accountManager: (profile?.name || "").toLocaleUpperCase("pt-PT"),
+            company: data.contractCompany,
+            nif: data.contractNif,
+            street: data.contractStreet,
+            postalCode: data.contractPostalCode,
+            locality: data.contractLocality,
+            email: data.contractEmail,
+            invoiceEmail: data.contractEmail,
+            iban: data.contractIban,
+            // A data do contrato fica em branco, para o cliente preencher.
+
+            emergencyContacts: emergencyRows(data, template),
+            // Sem folhas anexas, só cabem as linhas do PDF.
+            maxVehicles: definition.vehicles.annexCheckbox ? null : definition.vehicles.rows
+        };
+    }
+
+    /**
+     * Valores dos contratos de particulares (Carwatch e Mota).
+     * Carwatch: cada viatura com o plano (planId) e o tempo de contrato (termId).
+     */
+    async function buildPrivateValues(data, template) {
+        const conditions = PrivateConditions.get(template);
+
+        const vehicles = Vehicles.forContract().map(vehicle => {
+            if (template !== "carwatch") return vehicle;
+
+            const planId = vehicle.plan || conditions.plan;
+            const termId = vehicle.planTerm || conditions.term;
+
+            return {
+                ...vehicle,
+                planId,
+                termId,
+                planLabel: Services.CARWATCH_PLANS[planId]?.label || "",
+                termLabel: Services.CARWATCH_TERMS[termId]?.label || ""
+            };
+        });
+
+        return {
+            ...await clientValues(data, template),
+            // Os modelos de particulares só têm "Telemóvel": vai o número que houver.
+            mobile: formatPhone(data.contractPhone),
+            landline: "",
+            conditions,
+            vehicles
+        };
+    }
+
+    /** Valores do contrato do modelo escolhido. */
+    async function buildContractValues(template) {
+        const data = Form.getData();
+
+        return Services.getTemplate(template).private
+            ? buildPrivateValues(data, template)
+            : buildFleetValues(data);
+    }
+
+    /** Valores do contrato de frota (Contrato Fleet.pdf). */
+    const price = value => Services.parsePrice(value) || 0;
+    const cents = value => Math.round(value * 100) / 100;
+
+    /**
+     * Vision da viatura: câmaras extra e sensor de porta (só Dual Vision AI;
+     * "" no cartão = valor por defeito do contrato), mensalidade e instalação
+     * por viatura. A instalação inclui os adicionais com instalação do contrato.
+     */
+    function vehicleVision(vehicle, service, conditions, extrasInstallation) {
+        const vision = conditions.vision;
+        const extrasAllowed = Boolean(service.visionExtras);
+
+        const cameras = extrasAllowed
+            ? Number(vehicle.visionCameras !== "" ? vehicle.visionCameras : vision.cameras) || 0
+            : 0;
+        const doorSensor = extrasAllowed &&
+            (vehicle.visionDoorSensor ? vehicle.visionDoorSensor === "sim" : Boolean(vision.doorSensor));
+
+        const monthlyTotal = cents(
+            price(conditions.prices[service.id]) +
+            cameras * price(vision.cameraMonthly) +
+            (doorSensor ? price(vision.doorSensorMonthly) : 0)
+        );
+
+        const installationTotal = cents(
+            (service.vision ? price(vision.installation) : 0) +
+            cameras * price(vision.cameraInstallation) +
+            extrasInstallation
+        );
+
+        return { cameras, doorSensor, monthlyTotal, installationTotal };
+    }
+
+    /** "DUAL VISION AI + 2 CÂMARAS EXTRA + SENSOR DE PORTA" */
+    function configurationLabel(vehicle) {
+        return [
+            String(vehicle.serviceLabel || "").toLocaleUpperCase("pt-PT"),
+            vehicle.cameras ? `${vehicle.cameras} ${vehicle.cameras > 1 ? "CÂMARAS" : "CÂMARA"} EXTRA` : "",
+            vehicle.doorSensor ? "SENSOR DE PORTA" : ""
+        ].filter(Boolean).join(" + ");
+    }
+
+    /**
+     * Comentários do contrato quando há serviços Vision: uma linha por
+     * configuração (serviço + câmaras extra + sensor) com o número de viaturas,
+     * a mensalidade e a instalação por viatura; depois os valores unitários
+     * das opções do Vision usadas.
+     */
+    function visionComments(vehicles, conditions) {
+        if (!vehicles.some(vehicle => Services.isVisionService(vehicle.serviceId))) return "";
+
+        const vision = conditions.vision;
+        const groups = new Map();
+
+        vehicles.forEach(vehicle => {
+            const key = `${vehicle.serviceId}|${vehicle.cameras}|${vehicle.doorSensor}`;
+            const group = groups.get(key) || { vehicle, count: 0 };
+            group.count++;
+            groups.set(key, group);
+        });
+
+        const lines = [...groups.values()].map(({ vehicle, count }) =>
+            `${configurationLabel(vehicle)} (${count} ${count > 1 ? "VIATURAS" : "VIATURA"}): ` +
+            `MENSALIDADE ${money(vehicle.monthlyTotal)} · INSTALAÇÃO ${money(vehicle.installationTotal, { zeroAsOffer: false })} POR VIATURA.`
+        );
+
+        const notes = [`INSTALAÇÃO VISION: ${money(vision.installation, { zeroAsOffer: false })} POR VIATURA.`];
+
+        if (vehicles.some(vehicle => vehicle.cameras)) {
+            notes.push(
+                `CÂMARA EXTRA: ${money(vision.cameraMonthly)} / MÊS + ${money(vision.cameraInstallation, { zeroAsOffer: false })} ` +
+                `DE INSTALAÇÃO CADA (MÁX. ${Services.VISION.maxCameras}, SÓ DUAL VISION AI).`
+            );
+        }
+
+        if (vehicles.some(vehicle => vehicle.doorSensor)) {
+            notes.push(`SENSOR DE PORTA: ${money(vision.doorSensorMonthly)} / MÊS.`);
+        }
+
+        const monthlyExtras = ["did", "tacografo"].some(id => conditions.extras[id]?.enabled) ||
+            (conditions.extras.outro?.enabled && conditions.extras.outro.billing !== "instalacao");
+
+        notes.push(monthlyExtras
+            ? "VALORES POR VIATURA, A QUE ACRESCEM OS SERVIÇOS ADICIONAIS ASSINALADOS E O IVA."
+            : "VALORES POR VIATURA, A QUE ACRESCE O IVA.");
+
+        return [...lines, notes.join(" ")].join("\n");
+    }
+
+    async function buildFleetValues(data) {
         const conditions = Conditions.get();
         const extras = extrasValues(conditions.extras);
-
-        // Coluna "Outros" dos periféricos: adicionais (o serviço CTG3 + CAN já é a coluna CAN).
-        const peripherals = extras.vehicleLabels.filter(Boolean).join(" / ");
 
         const vehicles = Vehicles.forContract().map(vehicle => {
             const serviceId = vehicle.service || conditions.defaultService;
             const service = Services.getService(serviceId);
             const type = Services.VEHICLE_TYPES.find(item => item.id === vehicle.tipologia);
+            const vision = vehicleVision(vehicle, service, conditions, extras.installationTotal);
+
+            // Coluna "Outros" dos periféricos: serviço Vision e as suas opções,
+            // depois os adicionais (o serviço CTG3 + CAN já é a coluna CAN).
+            const peripherals = [
+                service.vision ? service.label : "",
+                vision.cameras ? `${vision.cameras} CÂM. EXTRA` : "",
+                vision.doorSensor ? "SENSOR PORTA" : "",
+                ...extras.vehicleLabels
+            ].filter(Boolean).join(" / ");
 
             return {
                 ...vehicle,
@@ -308,6 +561,7 @@
                 serviceLabel: service.label,
                 can: service.can,
                 did: extras.did,
+                ...vision,
                 peripheralsText: peripherals,
                 tipologiaText: vehicle.tipologia === "outros" ? vehicle.tipologiaOutros : "",
                 tipologiaLabel: type
@@ -319,19 +573,25 @@
         // Serviços na ordem do catálogo, só os usados pelas viaturas.
         const serviceIds = Services.SERVICE_ORDER.filter(id => vehicles.some(v => v.serviceId === id));
 
+        // Custo da Instalação: o valor por viatura; se for diferente entre viaturas
+        // (ex.: Vision com e sem câmaras extra), o detalhe fica nos Comentários.
+        const installations = [...new Set(vehicles.map(vehicle => vehicle.installationTotal))];
+        const installation = installations.length > 1
+            ? "VER COMENTÁRIOS"
+            : money(installations[0] ?? extras.installationTotal, { zeroAsOffer: false });
+
+        // Câmara extra numa linha "Outros" dos periféricos.
+        const otherExtras = [...extras.others];
+        if (vehicles.some(vehicle => vehicle.cameras)) {
+            otherExtras.push({
+                label: "CÂMARA EXTRA",
+                value: `${money(conditions.vision.cameraMonthly)} / MÊS + ${money(conditions.vision.cameraInstallation, { zeroAsOffer: false })} INST.`
+            });
+        }
+
         return {
-            // Gestor de Conta = nome da assinatura (Config.), em maiúsculas.
-            accountManager: (profile?.name || "").toLocaleUpperCase("pt-PT"),
-            company: data.contractCompany,
-            nif: data.contractNif,
-            street: data.contractStreet,
-            postalCode: data.contractPostalCode,
-            locality: data.contractLocality,
+            ...await clientValues(data, "fleet"),
             ...splitPhone(data.contractPhone),
-            email: data.contractEmail,
-            invoiceEmail: data.contractEmail,
-            iban: data.contractIban,
-            // A data do contrato fica em branco, para o cliente preencher.
 
             term: conditions.term,
             prices: conditions.prices,
@@ -343,20 +603,108 @@
             extras: conditions.extras,
             didText: extras.didText,
             immobilizerText: extras.immobilizerText,
-            otherExtras: extras.others,
-            // Instalação por viatura: soma dos adicionais com instalação ("€ 0,00" se nenhum).
-            installation: money(extras.installationTotal, { zeroAsOffer: false }),
+            otherExtras,
+            // Instalação por viatura: Vision, câmaras extra e adicionais com instalação ("€ 0,00" se nenhum).
+            installation,
+            doorSensorText: vehicles.some(vehicle => vehicle.doorSensor)
+                ? extraAmount(conditions.vision.doorSensorMonthly, "mensal")
+                : "",
 
-            emergencyContacts: emergencyRows(data),
+            vision: conditions.vision,
+            comments: visionComments(vehicles, conditions),
+
             vehicles
         };
     }
 
+    /** Resumo na linha de estado depois de gerar o contrato. */
+    function generatedMessage(values, result) {
+        const annex = result.annexPages ? `, com ${result.annexPages} folha(s) anexa(s).` : ".";
+
+        if (values.template === "carwatch") {
+            const plans = [...new Set(values.vehicles.map(v => `${v.planLabel} (${v.termId} meses)`))].join(", ");
+            return `Contrato Carwatch preenchido e descarregado: ${result.vehicleCount} viatura(s), ${plans}.` +
+                "\nCompleta no PDF a data, o local, as passwords dos contactos e as assinaturas.";
+        }
+
+        if (values.template === "mota") {
+            return `Contrato Mota preenchido e descarregado: ${result.vehicleCount} mota(s), ` +
+                `${Services.motaOptionLabel(values.conditions.option)}.` +
+                "\nCompleta no PDF a data, o local e as assinaturas.";
+        }
+
+        return `Contrato PDF preenchido e descarregado: ${result.vehicleCount} viatura(s), ` +
+            `fidelização de ${values.term} meses, serviço mensal ${values.monthly}${annex}` +
+            "\nCompleta no PDF a modalidade, o custo do equipamento e as assinaturas.";
+    }
+
     const bulletList = items => items.map(item => `• ${item}`).join("\n");
+
+    /**
+     * Linhas do "Resumo do contrato": [rótulo, valor, { multiline }].
+     * Mostra o que vai ser escrito nos campos principais do PDF.
+     */
+    function describeContract(values) {
+        const template = Services.getTemplate(values.template);
+        const noun = template.vehicleNoun.toLocaleLowerCase("pt-PT");
+        const count = (values.vehicles || []).length;
+
+        const rows = [
+            ["Modelo", template.label],
+            [template.private ? "Cliente" : "Empresa", values.company],
+            [`${template.vehicleNoun}s`, count ? `${count} ${noun}${count > 1 ? "s" : ""}` + (
+                Number.isFinite(values.maxVehicles) ? ` (máx. ${values.maxVehicles})` : ""
+            ) : ""]
+        ];
+
+        if (template.id === "fleet") {
+            rows.push(
+                ["Fidelização", values.term ? `${values.term} meses` : ""],
+                ["Serviço mensal", values.monthly],
+                ["Custo da instalação", values.installation]
+            );
+
+            const extras = [
+                values.didText && `DID ${values.didText}`,
+                values.immobilizerText && `Imobilização ${values.immobilizerText}`,
+                values.doorSensorText && `Sensor de porta ${values.doorSensorText}`,
+                ...(values.otherExtras || []).map(extra => `${extra.label} ${extra.value}`)
+            ].filter(Boolean);
+
+            if (extras.length) rows.push(["Adicionais", extras.join(" · ")]);
+            if (values.comments) rows.push(["Comentários", values.comments, { multiline: true }]);
+        }
+
+        if (template.id === "carwatch") {
+            const plans = {};
+            (values.vehicles || []).forEach(vehicle => {
+                const key = `${vehicle.planLabel} · ${vehicle.termId} meses`;
+                plans[key] = (plans[key] || 0) + 1;
+            });
+
+            rows.push(["Planos", Object.entries(plans).map(([plan, n]) => `${plan} (${n})`).join("\n"), { multiline: true }]);
+        }
+
+        if (template.id === "mota") {
+            const conditions = values.conditions || {};
+            rows.push(
+                ["Fidelização e custos", Services.motaOptionLabel(conditions.option)],
+                ["Instalação", Services.MOTA_BATTERY[conditions.battery]?.label || ""],
+                ["Alertas telefónicos", conditions.alerts === "horario"
+                    ? `${conditions.alertStart || "--:--"} às ${conditions.alertEnd || "--:--"}`
+                    : "24 horas por dia"]
+            );
+        }
+
+        rows.push(["IBAN", values.iban]);
+
+        return rows;
+    }
 
     async function generateContract() {
         const button = $("generateContract");
-        const definition = root.CTContractRegistry.get($("contractTemplate")?.value || "fleet");
+        const template = Form.getTemplate();
+        const definition = root.CTContractRegistry.get(template);
 
         if (!button || !definition) return;
 
@@ -366,11 +714,17 @@
         try {
             await Form.save();
 
-            const values = await buildContractValues();
-            const { errors, warnings } = root.CTContractValidation.checkContract(values);
+            const values = await buildContractValues(template);
+            const { errors, warnings, issues } = root.CTContractValidation.checkContract(values);
 
             if (errors.length) {
-                Form.setStatus("Não é possível gerar o contrato:\n" + bulletList(errors));
+                Form.setStatus("Não é possível gerar o contrato:\n" + bulletList(errors), "error");
+
+                // Abre a lista de pendentes e leva ao primeiro erro.
+                await Review.now();
+                const list = $("contractIssueList");
+                if (list?.hidden) $("contractIssuesToggle")?.click();
+                Review.reveal(issues.find(issue => issue.level === "error" && issue.target)?.target);
                 return;
             }
 
@@ -382,31 +736,26 @@
                 });
 
                 if (!confirmed) {
-                    Form.setStatus("Geração cancelada. Revê os avisos e volta a gerar.");
+                    Form.setStatus("Geração cancelada. Revê os avisos e volta a gerar.", "warning");
                     return;
                 }
             }
 
             button.textContent = "A preencher o contrato…";
 
-            const template = await fetchAsset(definition.file);
-            const result = await root.CTContractGen.fill(definition, values, template);
+            const pdfBytes = await fetchAsset(definition.file);
+            const result = await root.CTContractGen.fill(definition, values, pdfBytes);
 
             downloadBlob(
                 new Blob([result.bytes], { type: "application/pdf" }),
                 definition.downloadName(safeFileName(values.company))
             );
 
-            Form.setStatus(
-                `Contrato PDF preenchido e descarregado: ${result.vehicleCount} viatura(s), ` +
-                `fidelização de ${values.term} meses, serviço mensal ${values.monthly}` +
-                (result.annexPages ? `, com ${result.annexPages} folha(s) anexa(s).` : ".") +
-                "\nCompleta no PDF a modalidade, o custo do equipamento e as assinaturas."
-            );
+            Form.setStatus(generatedMessage(values, result), "success");
 
         } catch (error) {
             console.error("[Cartrack Contratos] Erro ao gerar o contrato:", error);
-            Form.setStatus("Erro ao gerar o contrato: " + error.message);
+            Form.setStatus("Erro ao gerar o contrato: " + error.message, "error");
 
         } finally {
             button.disabled = false;
@@ -415,15 +764,54 @@
     }
 
     /* ------------------------------------------------------------
+       MODELO DE CONTRATO
+
+       Elementos com data-templates="fleet" / "carwatch mota" só
+       aparecem nesses modelos. Textos com data-text-<modelo> ou
+       data-text-private (particulares) mudam conforme o modelo;
+       o texto original fica em data-text-default.
+       ------------------------------------------------------------ */
+
+    function applyTemplateView() {
+        const template = Services.getTemplate(Form.getTemplate());
+        const panel = $("contractsPanel");
+        if (!panel) return;
+
+        panel.querySelectorAll("[data-templates]").forEach(element => {
+            element.hidden = !element.dataset.templates.split(/\s+/).includes(template.id);
+        });
+
+        const key = `text${template.id[0].toUpperCase()}${template.id.slice(1)}`;
+
+        panel.querySelectorAll("[data-text-private], [data-text-carwatch], [data-text-mota]").forEach(element => {
+            if (element.dataset.textDefault === undefined) element.dataset.textDefault = element.textContent;
+
+            element.textContent = element.dataset[key]
+                ?? (template.private ? element.dataset.textPrivate : undefined)
+                ?? element.dataset.textDefault;
+        });
+
+        Vehicles.render();
+    }
+
+    /* ------------------------------------------------------------
        INICIALIZAÇÃO
        ------------------------------------------------------------ */
 
     function init() {
         Vehicles.configure({
+            getTemplate: () => Form.getTemplate(),
+            getCarwatchDefaults: () => PrivateConditions.get("carwatch"),
+            getMaxVehicles: () => {
+                const definition = root.CTContractRegistry.get(Form.getTemplate());
+                return definition && !definition.vehicles.annexCheckbox ? definition.vehicles.rows : null;
+            },
             getDefaultService: () => Conditions.get().defaultService,
+            getVisionDefaults: () => Conditions.get().vision,
             getCanRequired: () => Conditions.canRequired(),
             onChange: change => {
                 Form.saveInBackground();
+                Review.schedule();
                 // Uma viatura passou a usar outro serviço: mostra o respetivo preço.
                 if (change?.serviceChanged) Conditions.refreshPrices();
             }
@@ -436,18 +824,86 @@
                     // Viaturas com CN5 escolhido à mão passam para o serviço do contrato (com CAN).
                     Vehicles.enforceCanService();
                     Conditions.refreshPrices();
-                } else if (change?.defaultServiceChanged || change?.canRequired) {
-                    // Os cartões mostram "Igual ao contrato (<serviço>)" e as opções disponíveis.
+                } else if (change?.defaultServiceChanged || change?.canRequired || change?.visionDefaultsChanged) {
+                    // Os cartões mostram "Igual ao contrato (<serviço>)", as opções disponíveis
+                    // e, no Dual Vision AI, as câmaras extra/sensor por defeito.
                     Vehicles.render();
                 }
 
                 Form.saveInBackground();
+                Review.schedule();
             }
         });
 
-        Emergency.init({ onChange: () => Form.saveInBackground() });
+        PrivateConditions.init({
+            onChange: change => {
+                // Os cartões mostram "Igual ao contrato (<plano>)".
+                if (change?.defaultsChanged) Vehicles.render();
+                Form.saveInBackground();
+                Review.schedule();
+            }
+        });
+
+        Emergency.init({
+            onChange: () => { Form.saveInBackground(); Review.schedule(); },
+            getPrimary: () => {
+                const data = Form.getData();
+                const template = Form.getTemplate();
+                const [primary] = emergencyRows(data, template).filter(row => row.primary);
+                return primary || {
+                    missing: Services.getTemplate(template).private
+                        ? "Preenche o nome do cliente para aparecer aqui (TITULAR)."
+                        : "Preenche o gerente para aparecer aqui (GERENTE)."
+                };
+            }
+        });
 
         Form.init();
+
+        // A linha automática acompanha o nome, o gerente e o telefone.
+        ["contractCompany", "contractContact", "contractPhone"].forEach(id => {
+            $(id)?.addEventListener("input", () => Emergency.render());
+            $(id)?.addEventListener("change", () => Emergency.render());
+        });
+
+        Review.init({
+            buildValues: () => buildContractValues(Form.getTemplate()),
+            check: values => root.CTContractValidation.checkContract(values),
+            describe: describeContract
+        });
+
+        // Trocar de modelo com viaturas a mais para o novo PDF pede confirmação.
+        let previousTemplate = Form.getTemplate();
+
+        $("contractTemplate")?.addEventListener("change", async () => {
+            const select = $("contractTemplate");
+            const next = Form.getTemplate();
+            const definition = root.CTContractRegistry.get(next);
+            const max = definition && !definition.vehicles.annexCheckbox ? definition.vehicles.rows : null;
+            const count = Vehicles.forContract().length;
+
+            if (Number.isFinite(max) && count > max) {
+                const template = Services.getTemplate(next);
+                const confirmed = await root.CTDialog.confirm({
+                    title: `Mudar para ${template.label}?`,
+                    message: `Este modelo só tem ${max} linhas e o contrato tem ${count} viaturas: ` +
+                        `${count - max} ficam de fora até as removeres (ou fazes um segundo contrato).`,
+                    confirmLabel: "Mudar de modelo"
+                });
+
+                if (!confirmed) {
+                    select.value = previousTemplate;
+                    return;
+                }
+            }
+
+            previousTemplate = next;
+            applyTemplateView();
+            Review.schedule(0);
+            Form.saveInBackground();
+        });
+
+        applyTemplateView();
 
         $("addContractVehicle")?.addEventListener("click", () => Vehicles.add());
         $("clearContract")?.addEventListener("click", clearContract);
@@ -465,11 +921,19 @@
 
         on(NAMES.IBAN_EXTRACTED, event =>
             respond(event, () => applyIban(event.detail.iban)));
+
+        on(NAMES.PROPOSAL_TO_CONTRACT, event =>
+            respond(event, () => applyProposal(event.detail.proposal || {})));
     }
 
     root.CTContracts = {
         init,
-        restore: () => Form.restore()
+        restore: async () => {
+            await Form.restore();
+            applyTemplateView();
+            Emergency.render();
+            Review.schedule(0);
+        }
     };
 
 })(globalThis);

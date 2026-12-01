@@ -317,6 +317,35 @@
     margin-top: 12px;
 }
 
+/* "Remover viatura": texto vermelho escuro sobre branco (contraste 6,5:1).
+   Com ID porque a regra genérica dos botões (style.css) o pintava de laranja,
+   com o texto vermelho por cima quase ilegível. */
+#contractVehicles button.vehicle-remove {
+    border: 1px solid #e2a9a3;
+    background: #fff;
+    color: #b3261e;
+}
+
+#contractVehicles button.vehicle-remove:hover {
+    border-color: #b3261e;
+    background: #b3261e;
+    color: #fff;
+}
+
+/* Opções do Dual Vision AI no cartão da viatura e no painel de condições */
+.vehicle-card .vehicle-vision label.vehicle-service {
+    margin-top: 10px;
+}
+
+.contract-vision label.contract-vision-select {
+    margin: 4px 0 8px;
+}
+
+.contract-vision .contract-extra {
+    margin-top: 6px;
+    border-top: 1px solid #f1e6de;
+}
+
 .vehicle-field-warning { border-left-color: var(--ct-orange); }
 
 /* ---------- Dados do cliente: identidade Cartrack ---------- */
@@ -629,6 +658,103 @@ label.contract-extra-toggle {
 
 .contract-can-notice[hidden] { display: none; }
 
+/* Condições dos particulares (Carwatch / Mota) */
+.private-hint {
+    display: block;
+    margin-top: 4px;
+    color: #7a8799;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.private-price-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, 68px);
+    align-items: center;
+    gap: 5px 6px;
+}
+
+.private-price-head {
+    color: #6b7686;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: right;
+    text-transform: uppercase;
+    white-space: pre-line;
+}
+
+.private-price-plan {
+    font-size: 12px;
+    font-weight: 600;
+    color: #3d4757;
+}
+
+.private-price-grid input {
+    width: 100%;
+    margin: 0;
+    padding: 7px 6px;
+    text-align: right;
+}
+
+.private-price-grid input[data-changed="true"] {
+    border-color: var(--ct-orange, #f47735);
+    background: #fffaf7;
+}
+
+.private-price-grid input[aria-invalid="true"] {
+    border-color: #b3412f;
+    background: #fdf1ef;
+}
+
+.private-radio-group {
+    display: grid;
+    gap: 6px;
+}
+
+label.private-radio {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+label.private-radio input[type="radio"] {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 1px 0 0;
+    padding: 0;
+    accent-color: var(--ct-orange, #f47735);
+}
+
+label.private-radio strong {
+    display: block;
+    font-size: 12px;
+}
+
+label.private-radio small {
+    display: block;
+    margin-top: 2px;
+    color: #7a8799;
+    font-size: 10px;
+    line-height: 1.35;
+}
+
+.private-time-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.private-time-row label {
+    margin-bottom: 0;
+}
+
 .vehicle-card .vehicle-type-auto {
     margin-left: 8px;
     padding: 2px 6px;
@@ -809,4 +935,581 @@ button.emergency-contact-remove {
 
 .vehicle-card .vehicle-warning-confirm:hover {
     background: #fff3dc !important;
+}
+
+
+/* ============================================================
+   7. LINHA DE ESTADO, BARRA DE AÇÕES E BOTÕES DE PERIGO
+   ============================================================ */
+
+/* Tipo da mensagem (CTUtils.showStatus): cor e ícone próprios.
+   Antes, os erros apareciam a verde, como o sucesso. */
+.status {
+    color: #3d4757;
+}
+
+.status[data-state] {
+    position: relative;
+    padding: 8px 10px 8px 30px;
+    border-left: 3px solid;
+    border-radius: 6px;
+    line-height: 1.45;
+}
+
+.status[data-state]::before {
+    position: absolute;
+    top: 7px;
+    left: 9px;
+    display: grid;
+    width: 15px;
+    height: 15px;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.status[data-state="info"]    { border-color: #8a99b3; background: #f1f4f8; color: #33415a; }
+.status[data-state="success"] { border-color: #36a36b; background: #edf7f1; color: #1f6141; }
+.status[data-state="warning"] { border-color: #d99532; background: #fff6e5; color: #7a4b06; }
+.status[data-state="error"]   { border-color: #c0392b; background: #fdeeee; color: #8f1f17; }
+
+.status[data-state="info"]::before    { content: "i"; background: #8a99b3; }
+.status[data-state="success"]::before { content: "✓"; background: #36a36b; }
+.status[data-state="warning"]::before { content: "!"; background: #d99532; }
+.status[data-state="error"]::before   { content: "×"; background: #c0392b; }
+
+/* Ação destrutiva (Limpar): contorno vermelho, longe do botão principal */
+button.danger-outline {
+    border: 1px solid #e2a9a3;
+    background: transparent;
+    color: #b3261e;
+}
+
+button.danger-outline:hover {
+    border-color: #b3261e;
+    background: #b3261e;
+    color: #fff;
+}
+
+/* Barra fixa no fundo do painel: estado e ações sempre à vista */
+.action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    margin: 16px -13px -13px;
+    padding: 10px 13px 12px;
+    border-top: 1px solid #e4e8ef;
+    background: #f4f6fa;
+    box-shadow: 0 -4px 14px rgba(24, 39, 75, .07);
+}
+
+.action-bar .status {
+    max-height: 26vh;
+    margin: 0 0 8px;
+    overflow: auto;
+}
+
+.action-bar button {
+    margin: 4px 0;
+}
+
+.action-secondary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 2px 0;
+}
+
+.action-secondary button {
+    margin: 0;
+    padding: 10px 6px;
+}
+
+/* Pendentes do contrato (contract-review.js) */
+.action-issues {
+    margin-bottom: 8px;
+}
+
+button.issues-toggle {
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid #d8dee8;
+    border-radius: 6px;
+    background: #fff;
+    color: #3d4757;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.issues-toggle::after {
+    content: "▾";
+    float: right;
+}
+
+button.issues-toggle[aria-expanded="true"]::after { content: "▴"; }
+button.issues-toggle:disabled { cursor: default; }
+button.issues-toggle:disabled::after { content: ""; }
+
+button.issues-toggle[data-state="error"]   { border-color: #e2a9a3; background: #fdeeee; color: #8f1f17; }
+button.issues-toggle[data-state="warning"] { border-color: #f0cf98; background: #fff6e5; color: #7a4b06; }
+button.issues-toggle[data-state="ok"]      { border-color: #b6dec8; background: #edf7f1; color: #1f6141; }
+
+.issue-list {
+    max-height: 32vh;
+    margin: 6px 0 0;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid #e4e8ef;
+    border-radius: 6px;
+    background: #fff;
+    list-style: none;
+}
+
+.issue-list li + li {
+    border-top: 1px solid #eef1f5;
+}
+
+button.issue-item {
+    position: relative;
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px 8px 24px;
+    border-radius: 0;
+    background: transparent;
+    color: #26313b;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.issue-item::before {
+    position: absolute;
+    left: 10px;
+    content: "●";
+    font-size: 9px;
+    line-height: 1.9;
+}
+
+.issue-list li[data-level="error"] button.issue-item::before   { color: #c0392b; }
+.issue-list li[data-level="warning"] button.issue-item::before { color: #d99532; }
+button.issue-item:hover { background: #f5f7fa; }
+button.issue-item:disabled { cursor: default; }
+
+/* Destaque breve do campo/secção para onde se saltou */
+.is-target {
+    animation: ct-target-flash 1.6s ease-out;
+}
+
+@keyframes ct-target-flash {
+    0%, 30% { box-shadow: 0 0 0 3px rgba(244, 119, 53, .6); }
+    100%    { box-shadow: 0 0 0 3px rgba(244, 119, 53, 0); }
+}
+
+/* Campos assinalados pela validação */
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
+    border-color: #c0392b !important;
+    background: #fdf3f2;
+}
+
+
+/* ============================================================
+   8. SECÇÕES RECOLHÍVEIS E RESUMO DO CONTRATO
+   ============================================================ */
+
+[data-section] > h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+button.section-toggle {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.section-chevron::before {
+    content: "▾";
+    display: inline-block;
+    font-size: 12px;
+    transition: transform .15s;
+}
+
+[data-section][data-collapsed="true"] .section-chevron::before { transform: rotate(-90deg); }
+[data-section][data-collapsed="true"] > .section-body { display: none; }
+[data-section][data-collapsed="true"] > h2 { margin-bottom: 0; }
+
+.section-badge {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.section-badge[data-state="ok"]      { background: #edf7f1; color: #1f6141; }
+.section-badge[data-state="warning"] { background: #fff6e5; color: #7a4b06; }
+.section-badge[data-state="error"]   { background: #fdeeee; color: #8f1f17; }
+
+.summary-list {
+    display: grid;
+    grid-template-columns: minmax(92px, 36%) 1fr;
+    gap: 7px 10px;
+    margin: 8px 0 0;
+    font-size: 12px;
+}
+
+.summary-list dt {
+    color: #5f6b7a;
+    font-weight: 600;
+}
+
+.summary-list dd {
+    margin: 0;
+    color: #26313b;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.summary-list dd.is-multiline {
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+.summary-list dd.is-empty {
+    color: #9aa3af;
+    font-weight: 400;
+}
+
+
+/* ============================================================
+   9. CARTÕES DAS VIATURAS: RESUMO, DUAS COLUNAS, AÇÕES EM MASSA
+   ============================================================ */
+
+.vehicle-card .vehicle-header {
+    justify-content: flex-start;
+}
+
+button.vehicle-toggle {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #e3d6cd;
+    border-radius: 6px;
+    background: #fff;
+    color: #633b27;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+button.vehicle-toggle:hover { border-color: var(--ct-orange); }
+
+.vehicle-titles {
+    flex: 1 1 auto;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.vehicle-summary {
+    display: block;
+    margin-top: 2px;
+    overflow: hidden;
+    color: #5f6b7a;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vehicle-card[data-collapsed="true"] {
+    padding: 8px 0;
+}
+
+.vehicle-card[data-collapsed="true"] .vehicle-header {
+    margin-bottom: 0;
+}
+
+/* Matrícula a toda a largura; Marca/Modelo e Ano/Cor lado a lado */
+.vehicle-card .vehicle-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10px;
+}
+
+.vehicle-card .vehicle-fields > label:first-child {
+    grid-column: 1 / -1;
+}
+
+.vehicle-card .vehicle-fields label {
+    margin: 8px 0 4px;
+}
+
+.vehicle-bulk {
+    margin: 4px 0 10px;
+    padding: 8px 10px 10px;
+    border: 1px solid #ebe3dd;
+    border-radius: 8px;
+    background: #fffaf7;
+}
+
+.vehicle-bulk-toggles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.vehicle-bulk-toggles button {
+    margin: 0;
+    padding: 7px;
+    font-size: 12px;
+}
+
+.vehicle-bulk-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.vehicle-bulk-row label {
+    margin: 0;
+    font-size: 11px;
+}
+
+.vehicle-bulk-row select {
+    margin-top: 4px;
+    padding: 7px;
+}
+
+button.vehicle-bulk-apply {
+    width: auto;
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12px;
+}
+
+button.vehicle-bulk-apply:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* 1.ª linha automática dos contactos de emergência */
+.emergency-contact-auto {
+    display: grid;
+    gap: 3px;
+    border-style: dashed;
+    background: transparent;
+}
+
+.emergency-contact-auto strong {
+    color: #5f6b7a;
+    font-size: 11px;
+}
+
+.emergency-contact-auto-text {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* ============================================================
+   10. PROPOSTAS: LINHAS DE SERVIÇO EM CARTÕES
+   ============================================================ */
+
+.service {
+    margin: 8px 0;
+    padding: 10px;
+    border: 1px solid #e4e8ef;
+    border-radius: 8px;
+    background: #fafbfc;
+}
+
+.service-head {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.service-number {
+    display: grid;
+    flex: 0 0 22px;
+    height: 22px;
+    margin-bottom: 9px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ct-orange-soft);
+    color: var(--ct-orange-dark);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.service label {
+    margin: 0;
+    color: #5f6b7a;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.service label input {
+    margin-top: 3px;
+    padding: 8px;
+    font-size: 13px;
+}
+
+.service-description {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.service .service-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.service-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.service-actions button {
+    width: 32px;
+    height: 35px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #d8dee8;
+    border-radius: 6px;
+    background: #fff;
+    color: #3d4757;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.service-actions button.remove {
+    border-color: #e2a9a3;
+    color: #b3261e;
+    font-size: 17px;
+}
+
+.service-actions button.remove:hover {
+    border-color: #b3261e;
+    background: #b3261e;
+    color: #fff;
+}
+
+.service-actions button:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+button.subtoggle {
+    padding: 6px 0 0;
+    font-size: 11px;
+}
+
+
+/* ============================================================
+   11. AVISO "DESFAZER" (core/toast.js)
+   ============================================================ */
+
+.ct-toast {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 8px 9px 14px;
+    border-radius: 8px;
+    background: #26313b;
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.ct-toast-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+button.ct-toast-action {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid #ffb38a;
+    border-radius: 5px;
+    background: transparent;
+    color: #ffb38a;
+    font-size: 12px;
+}
+
+button.ct-toast-action:hover { background: rgba(255, 179, 138, .15); }
+
+button.ct-toast-close {
+    flex: 0 0 28px;
+    width: 28px;
+    margin: 0;
+    padding: 2px 0;
+    background: transparent;
+    color: #cfd5dd;
+    font-size: 17px;
+}
+
+
+/* ============================================================
+   12. LEGIBILIDADE: NADA DE TEXTO INFORMATIVO ABAIXO DE 11px
+   ============================================================ */
+
+.sub,
+.app-navigation .main-tab,
+.dashboard-heading .eyebrow,
+.quick-action small,
+.section-heading p,
+.local-pill,
+.module-status-row small,
+.module-status-row b,
+.document-file-meta,
+.document-remove,
+.document-card-actions .document-action,
+.document-item-progress-header,
+.contract-price-hint,
+.private-hint,
+.private-price-head,
+label.private-radio small,
+.vehicle-card .vehicle-type-auto,
+button.emergency-contact-remove,
+.vehicle-card .vehicle-type-head {
+    font-size: 11px;
+}
+
+.module-status-row strong {
+    font-size: 12px;
 }

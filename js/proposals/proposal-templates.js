@@ -16,6 +16,14 @@
 (function (root) {
     "use strict";
 
+    // Preços Vision partilhados com os contratos (js/core/catalog.js).
+    const { VISION, euro } = root.CTCatalog;
+    const visionLine = key => S(
+        VISION.services[key].name,
+        euro(VISION.services[key].monthly),
+        euro(VISION.installation)
+    );
+
     // Pasta dos modelos Word dentro da extensão.
     const TEMPLATE_DIR = "templates/proposals/";
 
@@ -109,9 +117,9 @@
             labels: VISION_LABELS,
             defaults: () => [
                 S("Serviço Base – Localização", "OFERTA", "N.A"),
-                S("Cartrack Road Vision", "18,00 €", "90,00 €"),
-                S("Cartrack Dual Vision", "24,00 €", "90,00 €"),
-                S("Cartrack Dual Vision AI", "42,00 €", "90,00 €")
+                visionLine("road"),
+                visionLine("dual"),
+                visionLine("dualai")
             ]
         },
 
@@ -123,7 +131,7 @@
             labels: VISION_LABELS,
             defaults: () => [
                 S("Sistema Base – Localização", "OFERTA", "N.A"),
-                S("Cartrack Dual Vision", "24,00 €", "90,00 €"),
+                visionLine("dual"),
                 S("E-Taco Lite", "OFERTA", "N.A")
             ]
         },
@@ -172,16 +180,22 @@
             bullets: ["Requer o serviço Driver ID instalado e ativo na viatura."]
         },
         dualai: {
-            description: "Cartrack Dual Vision AI",
-            monthly: "42,00 €",
-            unit: "90,00 €",
+            description: VISION.services.dualai.name,
+            monthly: euro(VISION.services.dualai.monthly),
+            unit: euro(VISION.installation),
             bullets: []
         },
         extracam: {
             description: "Câmara Extra",
-            monthly: "2,00 €",
-            unit: "50,00 €",
-            bullets: ["Requer Dual Vision AI", "Máximo de 2 câmaras extras"]
+            monthly: euro(VISION.extraCamera.monthly),
+            unit: euro(VISION.extraCamera.installation),
+            bullets: ["Requer Dual Vision AI", `Máximo de ${VISION.extraCamera.max} câmaras extras`]
+        },
+        doorsensor: {
+            description: "Sensor de porta",
+            monthly: euro(VISION.doorSensor.monthly),
+            unit: "N.A",
+            bullets: ["Requer Dual Vision AI"]
         }
     };
 
@@ -193,7 +207,8 @@
             ["starter", "Inibição de arranque — requer Driver ID"]
         ],
         vision: [
-            ["extracam", "Câmara Extra — 2,00 € mensal / 50,00 € instalação (requer Dual Vision AI)"]
+            ["extracam", `Câmara Extra — ${euro(VISION.extraCamera.monthly)} mensal / ${euro(VISION.extraCamera.installation)} instalação (requer Dual Vision AI)`],
+            ["doorsensor", `Sensor de porta — ${euro(VISION.doorSensor.monthly)} mensal (requer Dual Vision AI)`]
         ]
     };
 

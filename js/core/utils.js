@@ -69,6 +69,16 @@
         setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
 
+    /**
+     * Mensagem numa linha de estado (.status), com o tipo:
+     * "info" | "success" | "warning" | "error" (cor e ícone no CSS).
+     */
+    function showStatus(element, message, state = "info") {
+        if (!element) return;
+        element.textContent = message;
+        element.dataset.state = state;
+    }
+
     /** Remove caracteres inválidos em nomes de ficheiros. */
     const safeFileName = value => String(value || "").replace(/[\\/:*?"<>|]/g, "_");
 
@@ -81,7 +91,8 @@
         fetchAsset,
         transformInputValue,
         downloadBlob,
-        safeFileName
+        safeFileName,
+        showStatus
     };
 
 })(globalThis);

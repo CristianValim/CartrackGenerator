@@ -2,7 +2,10 @@
    CARTRACK — CONTRATOS / VIATURAS
 
    Lista de viaturas do contrato:
-   - criação, edição, remoção e desenho dos cartões;
+   - criação, edição, remoção (com "Desfazer") e desenho dos
+     cartões, que se podem recolher numa linha de resumo;
+   - ações em massa ("Aplicar a todas": tipologia/serviço no
+     Fleet, plano/tempo no Carwatch);
    - aplicação dos dados de um DUA (nova viatura, atualização
      pela matrícula ou viatura provisória sem matrícula);
    - importação de listagens (atualiza pela matrícula);
@@ -14,7 +17,11 @@
      ocrConfidence?: { matricula?, modelo? },
      tipologia: "" | "ligeiro-merc" | "ligeiro-pass" | "pesado-merc" | "pesado-pass" | "outros",
      tipologiaOutros: texto quando tipologia = "outros",
-     service: "" (= serviço por defeito do contrato) | "cn5" | "ctg3can" }
+     service: "" (= serviço por defeito do contrato) | "cn5" | "ctg3can",
+     plan: "" (= plano por defeito, Carwatch) | "base" | "silver" | "gold",
+     planTerm: "" (= fidelização por defeito, Carwatch) | "36" | "12",
+     visionCameras: "" (= contrato) | "0" | "1" | "2"   (só Dual Vision AI),
+     visionDoorSensor: "" (= contrato) | "sim" | "nao"  (só Dual Vision AI) }
 
    Depende de: CTUtils, CTFormat, CTValidators, CTContractValidation,
                CTContractServices
@@ -25,7 +32,8 @@
     "use strict";
 
     const { $, createId, transformInputValue } = root.CTUtils;
-    const { toUpperText, toUpperLive, compactPlate, formatPlate, normalizeVehicleColor } = root.CTFormat;    const Validation = root.CTContractValidation;
+    const { toUpperText, toUpperLive, compactPlate, formatPlate, normalizeVehicleColor } = root.CTFormat;
+    const Validation = root.CTContractValidation;
     const Services = root.CTContractServices;
 
     const DATA_FIELDS = ["matricula", "marca", "modelo", "ano", "cor"];
@@ -40,8 +48,18 @@
 
     let vehicles = [];
     let onChange = () => {};
+
+    // Cartões recolhidos (só nesta sessão; não é guardado).
+    const collapsed = new Set();
     let getDefaultService = () => Services.DEFAULT_SERVICE;
     let getCanRequired = () => false;
+    let getTemplate = () => Services.DEFAULT_TEMPLATE;
+    let getCarwatchDefaults = () => Services.carwatchDefaults();
+    let getMaxVehicles = () => null;
+    let getVisionDefaults = () => Services.defaultVision();
+
+    // Câmaras extra: "" = igual ao contrato, "0" a "2". Sensor de porta: "" = igual ao contrato, "sim" | "nao".
+    const isCameras = value => /^\d$/.test(String(value)) && Number(value) <= Services.VISION.maxCameras;
 
     /* ------------------------------------------------------------
        DADOS
@@ -62,7 +80,11 @@
             tipologia: "",
             tipologiaOutros: "",
             tipologiaAuto: "",
-            service: ""
+            service: "",
+            plan: "",
+            planTerm: "",
+            visionCameras: "",
+            visionDoorSensor: ""
         };
     }
 
@@ -96,7 +118,11 @@
                 tipologia: Services.isVehicleType(vehicle.tipologia) ? vehicle.tipologia : "",
                 tipologiaOutros: toUpperText(vehicle.tipologiaOutros),
                 tipologiaAuto: ["dua", "modelo", "dua+modelo"].includes(vehicle.tipologiaAuto) ? vehicle.tipologiaAuto : "",
-                service: Services.isService(vehicle.service) ? vehicle.service : ""
+                service: Services.isService(vehicle.service) ? vehicle.service : "",
+                plan: Services.CARWATCH_PLANS[vehicle.plan] ? vehicle.plan : "",
+                planTerm: Services.CARWATCH_TERMS[vehicle.planTerm] ? vehicle.planTerm : "",
+                visionCameras: isCameras(vehicle.visionCameras) ? String(vehicle.visionCameras) : "",
+                visionDoorSensor: ["sim", "nao"].includes(vehicle.visionDoorSensor) ? vehicle.visionDoorSensor : ""
             }))
             : [];
 
@@ -117,7 +143,11 @@
                 tipologia: vehicle.tipologia || "",
                 tipologiaOutros: vehicle.tipologia === "outros" ? toUpperText(vehicle.tipologiaOutros) : "",
                 tipologiaAuto: vehicle.tipologia ? (vehicle.tipologiaAuto || "") : "",
-                service: vehicle.service || ""
+                service: vehicle.service || "",
+                plan: vehicle.plan || "",
+                planTerm: vehicle.planTerm || "",
+                visionCameras: vehicle.visionCameras || "",
+                visionDoorSensor: vehicle.visionDoorSensor || ""
             };
 
             if (vehicle.ocrConfidence) data.ocrConfidence = { ...vehicle.ocrConfidence };
@@ -198,10 +228,24 @@
         onChange();
     }
 
+    /** Remove a viatura, com "Desfazer" durante alguns segundos. */
     function remove(vehicleId) {
-        vehicles = vehicles.filter(item => item.id !== vehicleId);
+        const index = vehicles.findIndex(item => item.id === vehicleId);
+        if (index < 0) return;
+
+        const [removed] = vehicles.splice(index, 1);
+        collapsed.delete(vehicleId);
         render();
         onChange({ serviceChanged: true });
+
+        const noun = Services.getTemplate(getTemplate()).vehicleNoun;
+        const plate = removed.matricula ? ` (${removed.matricula})` : "";
+
+        root.CTToast?.undoable(`${noun} ${index + 1}${plate} removida.`, () => {
+            vehicles.splice(Math.min(index, vehicles.length), 0, removed);
+            render();
+            onChange({ serviceChanged: true });
+        });
     }
 
     function clearAll() {
@@ -349,6 +393,7 @@
             ? toUpperText(normalizeVehicleColor(vehicle[field]))
             : toUpperText(vehicle[field] || "");
 
+        input.dataset.field = field;
         label.appendChild(input);
 
         let warning = null;
@@ -399,6 +444,7 @@
         // --- Tipologia: matriz Ligeiro/Pesado × Mercadorias/Passageiros + Outros
         const fieldset = document.createElement("fieldset");
         fieldset.className = "vehicle-type";
+        fieldset.dataset.field = "tipologia";
 
         const legend = document.createElement("legend");
         legend.textContent = "Tipologia";
@@ -487,6 +533,7 @@
         serviceLabel.textContent = "Serviço";
 
         const select = document.createElement("select");
+        select.dataset.field = "service";
         const defaultService = Services.getService(getDefaultService());
 
         select.appendChild(new Option(`Igual ao contrato (${defaultService.label})`, ""));
@@ -501,49 +548,402 @@
         select.addEventListener("change", () => {
             vehicle.service = select.value;
             onChange({ serviceChanged: true });
+            // Mostra/esconde as opções do Dual Vision AI neste cartão.
+            render();
         });
 
         serviceLabel.appendChild(select);
 
         box.append(fieldset, serviceLabel);
+
+        const vision = createVisionOptions(vehicle);
+        if (vision) box.appendChild(vision);
+
         return box;
+    }
+
+    /**
+     * Dual Vision AI: câmaras extra (até 2) e sensor de porta da viatura,
+     * "Igual ao contrato" por defeito. Só aparece quando o serviço efetivo
+     * da viatura (o seu ou o do contrato) é o Dual Vision AI.
+     */
+    function createVisionOptions(vehicle) {
+        const serviceId = vehicle.service || getDefaultService();
+        if (!Services.allowsVisionExtras(serviceId)) return null;
+
+        const defaults = getVisionDefaults();
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "vehicle-vision";
+
+        const selectField = (labelText, value, entries, write) => {
+            const label = document.createElement("label");
+            label.className = "vehicle-service";
+            label.textContent = labelText;
+
+            const select = document.createElement("select");
+            entries.forEach(([id, text]) => select.appendChild(new Option(text, id)));
+            select.value = value || "";
+            select.addEventListener("change", () => {
+                write(select.value);
+                onChange();
+            });
+
+            label.appendChild(select);
+            return label;
+        };
+
+        const cameraEntries = [["", `Igual ao contrato (${Services.camerasLabel(defaults.cameras).toLocaleLowerCase("pt-PT")})`]];
+        for (let n = 0; n <= Services.VISION.maxCameras; n++) cameraEntries.push([String(n), Services.camerasLabel(n)]);
+
+        wrapper.append(
+            selectField("Câmaras extra (Dual Vision AI)", vehicle.visionCameras, cameraEntries,
+                value => { vehicle.visionCameras = value; }),
+            selectField("Sensor de porta", vehicle.visionDoorSensor, [
+                ["", `Igual ao contrato (${defaults.doorSensor ? "com" : "sem"} sensor)`],
+                ["sim", "Com sensor de porta"],
+                ["nao", "Sem sensor de porta"]
+            ], value => { vehicle.visionDoorSensor = value; })
+        );
+
+        return wrapper;
+    }
+
+    /** Carwatch: plano e fidelização da viatura ("Igual ao contrato" por defeito). */
+    function createPlanOptions(vehicle) {
+        const box = document.createElement("div");
+        box.className = "vehicle-options";
+
+        const defaults = getCarwatchDefaults();
+
+        const selectField = (labelText, value, defaultLabel, entries, write) => {
+            const label = document.createElement("label");
+            label.className = "vehicle-service";
+            label.textContent = labelText;
+
+            const select = document.createElement("select");
+            select.appendChild(new Option(`Igual ao contrato (${defaultLabel})`, ""));
+            entries.forEach(([id, text]) => select.appendChild(new Option(text, id)));
+            select.value = value || "";
+
+            select.addEventListener("change", () => {
+                write(select.value);
+                onChange();
+            });
+
+            label.appendChild(select);
+            return label;
+        };
+
+        box.append(
+            selectField(
+                "Plano",
+                vehicle.plan,
+                Services.CARWATCH_PLANS[defaults.plan]?.label || "",
+                Services.CARWATCH_PLAN_ORDER.map(id => [id, Services.CARWATCH_PLANS[id].label]),
+                value => { vehicle.plan = value; }
+            ),
+            selectField(
+                "Tempo de contrato",
+                vehicle.planTerm,
+                Services.CARWATCH_TERMS[defaults.term]?.label || "",
+                Services.CARWATCH_TERM_ORDER.map(id => [id, Services.CARWATCH_TERMS[id].label]),
+                value => { vehicle.planTerm = value; }
+            )
+        );
+
+        return box;
+    }
+
+    /** Opções do cartão conforme o modelo de contrato (null = nenhuma). */
+    function createTemplateOptions(vehicle, template) {
+        if (template.id === "fleet") return createOptions(vehicle);
+        if (template.id === "carwatch") return createPlanOptions(vehicle);
+        return null;
+    }
+
+    /** Desativa "Adicionar" quando o modelo PDF já não tem mais linhas (particulares). */
+    function refreshAddButton(template) {
+        const button = $("addContractVehicle");
+        if (!button) return;
+
+        const max = getMaxVehicles();
+        const full = Number.isFinite(max) && vehicles.length >= max;
+        const noun = template.vehicleNoun.toLocaleLowerCase("pt-PT");
+
+        button.disabled = full;
+        button.textContent = full
+            ? `Limite de ${max} ${noun}s do modelo atingido`
+            : `＋ Adicionar ${noun}`;
+    }
+
+    /* ------------------------------------------------------------
+       RESUMO, AÇÕES EM MASSA E NAVEGAÇÃO
+       ------------------------------------------------------------ */
+
+    /** Linha de resumo do cartão recolhido: "AA-11-BB · RENAULT CLIO · CN5 · LIGEIRO MERC.". */
+    function summaryOf(vehicle, template) {
+        const parts = [
+            vehicle.matricula || "sem matrícula",
+            [vehicle.marca, vehicle.modelo].filter(Boolean).join(" ")
+        ];
+
+        if (template.id === "fleet") {
+            parts.push(Services.getService(vehicle.service || getDefaultService()).label);
+            const type = Services.VEHICLE_TYPES.find(item => item.id === vehicle.tipologia);
+            if (type) parts.push(type.id === "outros" ? (vehicle.tipologiaOutros || "Outros") : `${type.group} ${type.label.slice(0, 4)}.`);
+        }
+
+        if (template.id === "carwatch") {
+            const defaults = getCarwatchDefaults();
+            const plan = Services.CARWATCH_PLANS[vehicle.plan || defaults.plan];
+            if (plan) parts.push(`${plan.label} · ${vehicle.planTerm || defaults.term} meses`);
+        }
+
+        return parts.filter(Boolean).join(" · ");
+    }
+
+    /** Aplica valores a todas as viaturas, com "Desfazer". */
+    function applyToAll(message, write) {
+        const before = vehicles.map(vehicle => ({ ...vehicle }));
+
+        vehicles.forEach(write);
+        render();
+        onChange({ serviceChanged: true });
+
+        root.CTToast?.undoable(message, () => {
+            vehicles = before;
+            render();
+            onChange({ serviceChanged: true });
+        });
+    }
+
+    function bulkControl(labelText, entries, onApply) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "vehicle-bulk-row";
+
+        const label = document.createElement("label");
+        label.textContent = labelText;
+
+        const select = document.createElement("select");
+        select.appendChild(new Option("Escolher…", ""));
+        entries.forEach(([id, text, disabled]) => {
+            const option = new Option(text, id);
+            option.disabled = Boolean(disabled);
+            select.appendChild(option);
+        });
+        label.appendChild(select);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary vehicle-bulk-apply";
+        button.textContent = "Aplicar a todas";
+        button.disabled = true;
+
+        select.addEventListener("change", () => { button.disabled = !select.value; });
+        button.addEventListener("click", () => {
+            if (!select.value) return;
+            onApply(select.value, select.options[select.selectedIndex].textContent);
+        });
+
+        wrapper.append(label, button);
+        return wrapper;
+    }
+
+    /** Barra por cima da lista: recolher/expandir e aplicar a todas (2 ou mais viaturas). */
+    function renderBulk(template) {
+        const host = $("contractVehicleBulk");
+        if (!host) return;
+
+        host.replaceChildren();
+        host.hidden = vehicles.length < 2;
+        if (host.hidden) return;
+
+        const noun = template.vehicleNoun.toLocaleLowerCase("pt-PT");
+        const count = vehicles.length;
+
+        const toggles = document.createElement("div");
+        toggles.className = "vehicle-bulk-toggles";
+
+        const collapseAll = document.createElement("button");
+        collapseAll.type = "button";
+        collapseAll.className = "secondary";
+        collapseAll.textContent = "Recolher todas";
+        collapseAll.addEventListener("click", () => {
+            vehicles.forEach(vehicle => collapsed.add(vehicle.id));
+            render();
+        });
+
+        const expandAll = document.createElement("button");
+        expandAll.type = "button";
+        expandAll.className = "secondary";
+        expandAll.textContent = "Expandir todas";
+        expandAll.addEventListener("click", () => {
+            collapsed.clear();
+            render();
+        });
+
+        toggles.append(collapseAll, expandAll);
+        host.appendChild(toggles);
+
+        if (template.id === "fleet") {
+            host.appendChild(bulkControl(
+                "Tipologia",
+                Services.VEHICLE_TYPES.filter(type => type.id !== "outros").map(type => [type.id, `${type.group} — ${type.label}`]),
+                (value, text) => applyToAll(`Tipologia "${text}" aplicada a ${count} ${noun}s.`, vehicle => {
+                    vehicle.tipologia = value;
+                    vehicle.tipologiaAuto = "";
+                    vehicle.tipologiaOutros = "";
+                })
+            ));
+
+            host.appendChild(bulkControl(
+                "Serviço",
+                [["__default", `Igual ao contrato (${Services.getService(getDefaultService()).label})`],
+                    ...Services.SERVICE_ORDER.map(id => [id, Services.getService(id).label, getCanRequired() && !Services.getService(id).can])],
+                (value, text) => applyToAll(`Serviço "${text}" aplicado a ${count} ${noun}s.`, vehicle => {
+                    vehicle.service = value === "__default" ? "" : value;
+                })
+            ));
+        }
+
+        if (template.id === "carwatch") {
+            host.appendChild(bulkControl(
+                "Plano",
+                [["__default", "Igual ao contrato"], ...Services.CARWATCH_PLAN_ORDER.map(id => [id, Services.CARWATCH_PLANS[id].label])],
+                (value, text) => applyToAll(`Plano "${text}" aplicado a ${count} ${noun}s.`, vehicle => {
+                    vehicle.plan = value === "__default" ? "" : value;
+                })
+            ));
+
+            host.appendChild(bulkControl(
+                "Tempo de contrato",
+                [["__default", "Igual ao contrato"], ...Services.CARWATCH_TERM_ORDER.map(id => [id, Services.CARWATCH_TERMS[id].label])],
+                (value, text) => applyToAll(`Tempo de contrato "${text}" aplicado a ${count} ${noun}s.`, vehicle => {
+                    vehicle.planTerm = value === "__default" ? "" : value;
+                })
+            ));
+        }
+    }
+
+    /**
+     * Mostra uma viatura (expande o cartão, faz scroll e foca o campo).
+     * field: "matricula", "marca", …, "tipologia", "service" (opcional).
+     */
+    function reveal(vehicleId, field = "") {
+        if (!vehicles.some(vehicle => vehicle.id === vehicleId)) return false;
+
+        collapsed.delete(vehicleId);
+        render();
+
+        const card = $("contractVehicles")?.querySelector(`[data-vehicle-id="${CSS.escape(vehicleId)}"]`);
+        if (!card) return false;
+
+        const target = (field && card.querySelector(`[data-field="${CSS.escape(field)}"]`)) || card;
+        const focusable = target.matches("input, select") ? target : target.querySelector("input, select");
+
+        card.classList.remove("is-target");
+        void card.offsetWidth; // reinicia a animação de destaque
+        card.classList.add("is-target");
+
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        focusable?.focus({ preventScroll: true });
+        return true;
     }
 
     function render() {
         const host = $("contractVehicles");
         if (!host) return;
 
+        const template = Services.getTemplate(getTemplate());
+        const noun = template.vehicleNoun;
+
+        refreshAddButton(template);
+        renderBulk(template);
         host.replaceChildren();
 
         if (!vehicles.length) {
             const empty = document.createElement("p");
             empty.className = "empty-message";
-            empty.textContent = "Ainda não existem viaturas adicionadas.";
+            empty.textContent = `Ainda não existem ${noun.toLocaleLowerCase("pt-PT")}s adicionadas.`;
             host.appendChild(empty);
             return;
         }
 
+        const fields = FIELD_DEFINITIONS.filter(([field]) => field !== "cor" || template.hasColor);
+        const max = getMaxVehicles();
+
         vehicles.forEach((vehicle, index) => {
+            const isCollapsed = collapsed.has(vehicle.id);
+
             const card = document.createElement("div");
             card.className = "vehicle-card";
+            card.dataset.vehicleId = vehicle.id;
+            card.dataset.collapsed = String(isCollapsed);
 
+            // Cabeçalho: título, resumo (quando recolhido) e botão de recolher/expandir.
             const header = document.createElement("div");
             header.className = "vehicle-header";
 
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "vehicle-toggle";
+            toggle.setAttribute("aria-expanded", String(!isCollapsed));
+            toggle.setAttribute("aria-label", `${isCollapsed ? "Expandir" : "Recolher"} ${noun.toLocaleLowerCase("pt-PT")} ${index + 1}`);
+            toggle.textContent = isCollapsed ? "▸" : "▾";
+
+            const titles = document.createElement("div");
+            titles.className = "vehicle-titles";
+
             const title = document.createElement("h3");
-            title.textContent = `Viatura ${index + 1}`;
-            header.append(title);
+            title.textContent = `${noun} ${index + 1}`;
+            titles.appendChild(title);
+
+            if (isCollapsed) {
+                const summary = document.createElement("span");
+                summary.className = "vehicle-summary";
+                summary.textContent = summaryOf(vehicle, template);
+                titles.appendChild(summary);
+            }
+
+            const flip = () => {
+                if (collapsed.has(vehicle.id)) collapsed.delete(vehicle.id);
+                else collapsed.add(vehicle.id);
+                render();
+                $("contractVehicles")?.querySelector(`[data-vehicle-id="${CSS.escape(vehicle.id)}"] .vehicle-toggle`)?.focus();
+            };
+
+            toggle.addEventListener("click", flip);
+            titles.addEventListener("click", flip);
+
+            header.append(toggle, titles);
             card.appendChild(header);
 
-            FIELD_DEFINITIONS.forEach(definition => card.appendChild(createField(vehicle, definition)));
-            card.appendChild(createOptions(vehicle));
+            // Particulares: as viaturas a mais não cabem no PDF (não há folhas anexas).
+            if (Number.isFinite(max) && index >= max) {
+                const warning = document.createElement("small");
+                warning.className = "vehicle-field-warning";
+                warning.textContent = `O modelo só tem ${max} linhas: esta ${noun.toLocaleLowerCase("pt-PT")} não cabe no contrato.`;
+                card.appendChild(warning);
+            }
 
-            const removeButton = document.createElement("button");
-            removeButton.type = "button";
-            removeButton.className = "vehicle-remove";
-            removeButton.textContent = "Remover viatura";
-            removeButton.addEventListener("click", () => remove(vehicle.id));
-            card.appendChild(removeButton);
+            if (!isCollapsed) {
+                // Matrícula a toda a largura; Marca/Modelo e Ano/Cor lado a lado.
+                const grid = document.createElement("div");
+                grid.className = "vehicle-fields";
+                fields.forEach(definition => grid.appendChild(createField(vehicle, definition)));
+                card.appendChild(grid);
+
+                const options = createTemplateOptions(vehicle, template);
+                if (options) card.appendChild(options);
+
+                const removeButton = document.createElement("button");
+                removeButton.type = "button";
+                removeButton.className = "vehicle-remove";
+                removeButton.textContent = `Remover ${noun.toLocaleLowerCase("pt-PT")}`;
+                removeButton.addEventListener("click", () => remove(vehicle.id));
+                card.appendChild(removeButton);
+            }
 
             host.appendChild(card);
         });
@@ -555,8 +955,13 @@
             onChange = options.onChange || onChange;
             getDefaultService = options.getDefaultService || getDefaultService;
             getCanRequired = options.getCanRequired || getCanRequired;
+            getTemplate = options.getTemplate || getTemplate;
+            getCarwatchDefaults = options.getCarwatchDefaults || getCarwatchDefaults;
+            getMaxVehicles = options.getMaxVehicles || getMaxVehicles;
+            getVisionDefaults = options.getVisionDefaults || getVisionDefaults;
         },
         render,
+        reveal,
         /** Serviços escolhidos explicitamente nas viaturas. */
         servicesInUse: () => [...new Set(vehicles.map(vehicle => vehicle.service).filter(Boolean))],
         load,

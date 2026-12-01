@@ -32,6 +32,8 @@
 
     let contacts = [];
     let onChange = () => {};
+    // 1.ª linha automática do PDF (gerente ou titular): { name, relation, phone } ou null.
+    let getPrimary = () => null;
 
     const createEmpty = () => ({ id: createId("contact"), name: "", relation: "", phone: "" });
 
@@ -70,10 +72,40 @@
         inputs?.[0]?.focus();
     }
 
+    /** Remove o contacto, com "Desfazer" durante alguns segundos. */
     function remove(id) {
-        contacts = contacts.filter(contact => contact.id !== id);
+        const index = contacts.findIndex(contact => contact.id === id);
+        if (index < 0) return;
+
+        const [removed] = contacts.splice(index, 1);
         render();
         onChange();
+
+        root.CTToast?.undoable(`Contacto de emergência${removed.name ? ` ${removed.name}` : ""} removido.`, () => {
+            contacts.splice(Math.min(index, contacts.length), 0, removed);
+            render();
+            onChange();
+        });
+    }
+
+    /** Linha automática (1.ª do PDF), só de leitura. */
+    function renderPrimary(host) {
+        const primary = getPrimary();
+
+        const row = document.createElement("div");
+        row.className = "emergency-contact emergency-contact-auto";
+
+        const title = document.createElement("strong");
+        title.textContent = "1.º contacto (automático)";
+
+        const text = document.createElement("span");
+        text.className = "emergency-contact-auto-text";
+        text.textContent = primary?.name
+            ? [primary.name, primary.relation, primary.phone || "sem telefone"].join(" · ")
+            : primary?.missing || "Preenche o nome para aparecer aqui.";
+
+        row.append(title, text);
+        host.appendChild(row);
     }
 
     function render() {
@@ -81,6 +113,8 @@
         if (!host) return;
 
         host.replaceChildren();
+        renderPrimary(host);
+
         // Desativa o botão quando já existem 2 contactos adicionais.
         const addButton = $("addEmergencyContact");
 
@@ -147,6 +181,7 @@
 
     function init(options = {}) {
         onChange = options.onChange || onChange;
+        getPrimary = options.getPrimary || getPrimary;
         $("addEmergencyContact")?.addEventListener("click", add);
         render();
     }
@@ -157,7 +192,8 @@
         load,
         serialize,
         filled,
-        clearAll
+        clearAll,
+        render
     };
 
 })(globalThis);

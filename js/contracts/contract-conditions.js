@@ -10,9 +10,14 @@
      serviço passa automaticamente para CTG3 + CAN e o CN5 fica
      indisponível (a Imobilização remota funciona com CN5).
 
+   - opções do Vision (instalação por viatura; no Dual Vision AI,
+     câmaras extra e sensor de porta por defeito e os seus preços).
+
    Guardado em contractData.conditions:
    { term, defaultService, prices: { <serviço>: "9,00" },
-     extras: { did, tacografo, imobilizacao, outro } }
+     extras: { did, tacografo, imobilizacao, outro },
+     vision: { installation, cameraMonthly, cameraInstallation,
+               doorSensorMonthly, cameras, doorSensor } }
 
    Depende de: CTUtils, CTContractServices
    Global exposto: CTContractConditions
@@ -33,8 +38,27 @@
             term: Services.DEFAULT_TERM,
             defaultService: Services.DEFAULT_SERVICE,
             prices: Services.basePrices(),
-            extras: Services.defaultExtras()
+            extras: Services.defaultExtras(),
+            vision: Services.defaultVision()
         };
+    }
+
+    /** Opções do Vision guardadas (ou ausentes, em versões antigas). */
+    function loadVision(saved) {
+        const vision = Services.defaultVision();
+        if (!saved) return vision;
+
+        ["installation", "cameraMonthly", "cameraInstallation", "doorSensorMonthly"].forEach(key => {
+            if (typeof saved[key] === "string") vision[key] = saved[key];
+        });
+
+        const cameras = Number(saved.cameras);
+        if (Number.isInteger(cameras) && cameras >= 0 && cameras <= Services.VISION.maxCameras) {
+            vision.cameras = String(cameras);
+        }
+
+        vision.doorSensor = Boolean(saved.doorSensor);
+        return vision;
     }
 
     /** Converte as condições guardadas (ou ausentes, em versões antigas). */
@@ -51,7 +75,8 @@
             term: Services.TERMS.includes(String(saved?.term)) ? String(saved.term) : base.term,
             defaultService: Services.isService(saved?.defaultService) ? saved.defaultService : base.defaultService,
             prices: { ...base.prices, ...(saved?.prices || {}) },
-            extras
+            extras,
+            vision: loadVision(saved?.vision)
         };
 
         render();
@@ -201,6 +226,145 @@
     }
 
     /* ------------------------------------------------------------
+       VISION
+       Só aparece quando o serviço por defeito ou alguma viatura usa
+       um serviço Vision. As câmaras extra e o sensor de porta só
+       quando é usado o Dual Vision AI (são o valor por defeito das
+       viaturas Dual Vision AI; cada cartão pode escolher outro).
+       ------------------------------------------------------------ */
+
+    /** Serviços usados: o serviço por defeito e os escolhidos nas viaturas. */
+    const servicesUsed = () => new Set([state.defaultService, ...getServicesInUse()]);
+
+    /** Linha "Nome  [ valor ] €". */
+    function priceLine(labelText, { read, write, base, suffix, ariaLabel }) {
+        const row = document.createElement("div");
+        row.className = "contract-line";
+
+        const name = document.createElement("span");
+        name.className = "contract-line-name";
+        name.textContent = labelText;
+
+        const hint = makeHint();
+        const { wrapper } = priceInput({ read, write, base, hint, suffix, ariaLabel: ariaLabel || labelText });
+
+        row.append(name, wrapper, hint);
+        return row;
+    }
+
+    function renderVision() {
+        const host = $("contractVisionOptions");
+        if (!host) return;
+
+        const used = [...servicesUsed()];
+        const usesVision = used.some(Services.isVisionService);
+        const usesExtras = used.some(Services.allowsVisionExtras);
+
+        host.replaceChildren();
+        host.hidden = !usesVision;
+        if (!usesVision) return;
+
+        const vision = state.vision;
+        const base = Services.VISION;
+
+        const legend = document.createElement("legend");
+        legend.textContent = "Vision";
+        host.appendChild(legend);
+
+        host.appendChild(priceLine("Instalação por viatura", {
+            read: () => vision.installation,
+            write: value => { vision.installation = value; },
+            base: () => base.installation,
+            suffix: "€ inst.",
+            ariaLabel: "Instalação Vision por viatura"
+        }));
+
+        if (usesExtras) {
+            const title = document.createElement("span");
+            title.className = "contract-field-title";
+            title.textContent = "Dual Vision AI · opções por viatura";
+            host.appendChild(title);
+
+            // Câmaras extra por defeito (0 a 2)
+            const camerasLabel = document.createElement("label");
+            camerasLabel.className = "contract-vision-select";
+            camerasLabel.textContent = "Câmaras extra";
+
+            const cameras = document.createElement("select");
+            for (let n = 0; n <= base.maxCameras; n++) {
+                cameras.appendChild(new Option(Services.camerasLabel(n), String(n)));
+            }
+            cameras.value = vision.cameras;
+            cameras.addEventListener("change", () => {
+                vision.cameras = cameras.value;
+                onChange({ visionDefaultsChanged: true });
+            });
+            camerasLabel.appendChild(cameras);
+            host.appendChild(camerasLabel);
+
+            host.appendChild(priceLine("Câmara extra · mensalidade (cada)", {
+                read: () => vision.cameraMonthly,
+                write: value => { vision.cameraMonthly = value; },
+                base: () => base.cameraMonthly,
+                suffix: "€/mês"
+            }));
+
+            host.appendChild(priceLine("Câmara extra · instalação (cada)", {
+                read: () => vision.cameraInstallation,
+                write: value => { vision.cameraInstallation = value; },
+                base: () => base.cameraInstallation,
+                suffix: "€ inst."
+            }));
+
+            // Sensor de porta por defeito
+            const sensorRow = document.createElement("div");
+            sensorRow.className = "contract-extra";
+            sensorRow.dataset.enabled = String(vision.doorSensor);
+
+            const toggle = document.createElement("label");
+            toggle.className = "contract-extra-toggle";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = vision.doorSensor;
+            toggle.append(checkbox, document.createTextNode("Sensor de porta"));
+
+            const hint = makeHint();
+            const { wrapper } = priceInput({
+                read: () => vision.doorSensorMonthly,
+                write: value => { vision.doorSensorMonthly = value; },
+                base: () => base.doorSensorMonthly,
+                hint,
+                suffix: "€/mês",
+                ariaLabel: "Sensor de porta — mensalidade"
+            });
+
+            checkbox.addEventListener("change", () => {
+                vision.doorSensor = checkbox.checked;
+                sensorRow.dataset.enabled = String(checkbox.checked);
+                onChange({ visionDefaultsChanged: true });
+            });
+
+            sensorRow.append(toggle, wrapper, hint);
+            host.appendChild(sensorRow);
+        }
+
+        const note = document.createElement("p");
+        note.className = "small";
+        note.textContent = (usesExtras
+            ? `Máximo de ${base.maxCameras} câmaras extra, só no Dual Vision AI. Cada viatura pode escolher outra configuração no seu cartão. `
+            : "") +
+            "Os valores de instalação e das opções Vision vão para os Comentários do contrato.";
+        host.appendChild(note);
+    }
+
+    /** Preços dos outros serviços e opções do Vision (dependem dos serviços usados). */
+    function refreshServicePrices() {
+        renderOtherPrices();
+        renderVision();
+    }
+
+    /* ------------------------------------------------------------
        SERVIÇOS ADICIONAIS
        ------------------------------------------------------------ */
 
@@ -317,7 +481,7 @@
         state.defaultService = Services.canService();
         $("contractDefaultService").value = state.defaultService;
         renderDefaultPrice();
-        renderOtherPrices();
+        refreshServicePrices();
         return true;
     }
 
@@ -360,7 +524,7 @@
         }
 
         renderDefaultPrice();
-        renderOtherPrices();
+        refreshServicePrices();
         renderExtras();
     }
 
@@ -376,7 +540,7 @@
         $("contractDefaultService")?.addEventListener("change", event => {
             state.defaultService = event.target.value;
             renderDefaultPrice();
-            renderOtherPrices();
+            refreshServicePrices();
             onChange({ defaultServiceChanged: true });
         });
 
@@ -400,7 +564,7 @@
         reset,
         get,
         /** Volta a desenhar os preços (ex.: uma viatura passou a usar outro serviço). */
-        refreshPrices: renderOtherPrices,
+        refreshPrices: refreshServicePrices,
         /** Há adicionais ativos que exigem um serviço com CAN? */
         canRequired: () => Services.canRequiredBy(state.extras).length > 0
     };

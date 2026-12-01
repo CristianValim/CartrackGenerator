@@ -4,13 +4,16 @@
    - Campos do cliente (empresa, gerente, contactos, morada, IBAN),
      sempre normalizados para MAIÚSCULAS.
    - Gravação/recuperação em chrome.storage.local -> contractData
-     (inclui contractData.vehicles, de contract-vehicles.js,
-     contractData.conditions, de contract-conditions.js, e
-     contractData.emergencyContacts, de contract-emergency.js).
+     (inclui contractData.template, o modelo escolhido,
+     contractData.vehicles, de contract-vehicles.js,
+     contractData.conditions, de contract-conditions.js,
+     contractData.privateConditions, de contract-private-conditions.js,
+     e contractData.emergencyContacts, de contract-emergency.js).
    - Preenchimento a partir da Certidão Permanente, do IBAN e do CRM.
 
    Depende de: CTUtils, CTFormat, CTStorage, CTContractVehicles,
-               CTContractConditions, CTContractEmergency,
+               CTContractConditions, CTContractPrivateConditions,
+               CTContractEmergency, CTContractServices,
                CTCertificateParser (cleanText)
    Global exposto: CTContractForm
    ============================================================ */
@@ -30,6 +33,14 @@
     const Vehicles = root.CTContractVehicles;
     const Conditions = root.CTContractConditions;
     const Emergency = root.CTContractEmergency;
+    const PrivateConditions = root.CTContractPrivateConditions;
+    const Services = root.CTContractServices;
+
+    /** Modelo escolhido ("fleet", "carwatch" ou "mota"). */
+    const getTemplate = () => {
+        const value = $("contractTemplate")?.value;
+        return Services.isTemplate(value) ? value : Services.DEFAULT_TEMPLATE;
+    };
 
     // IDs dos inputs = chaves em contractData.
     const CONTRACT_FIELDS = [
@@ -54,10 +65,8 @@
         locality: "contractLocality"
     };
 
-    const setStatus = message => {
-        const status = $("contractStatus");
-        if (status) status.textContent = message;
-    };
+    /** state: "info" | "success" | "warning" | "error". */
+    const setStatus = (message, state = "info") => root.CTUtils.showStatus($("contractStatus"), message, state);
 
     /* ------------------------------------------------------------
        GRAVAÇÃO E RECUPERAÇÃO
@@ -78,8 +87,10 @@
             if (document.activeElement !== element) element.value = contractData[id];
         });
 
+        contractData.template = getTemplate();
         contractData.vehicles = Vehicles.serialize();
         contractData.conditions = Conditions.serialize();
+        contractData.privateConditions = PrivateConditions.serialize();
         contractData.emergencyContacts = Emergency.serialize();
 
         await root.CTStorage.set({ [KEYS.CONTRACT_DATA]: contractData });
@@ -96,9 +107,14 @@
         if (!contractData) {
             Emergency.load([]);
             Conditions.load(null);
+            PrivateConditions.load(null);
             Vehicles.load([]);
             return;
         }
+
+        // O modelo primeiro: os cartões das viaturas dependem dele.
+        const select = $("contractTemplate");
+        if (select && Services.isTemplate(contractData.template)) select.value = contractData.template;
 
         CONTRACT_FIELDS.forEach(id => {
             const element = $(id);
@@ -112,6 +128,7 @@
 
         // As condições primeiro: os cartões mostram o serviço por defeito.
         Conditions.load(contractData.conditions);
+        PrivateConditions.load(contractData.privateConditions);
         Vehicles.load(contractData.vehicles);
 
         // Preços dos serviços escolhidos nas viaturas (só conhecidos depois de as carregar).
@@ -126,10 +143,14 @@
         });
 
         Conditions.reset();
+        PrivateConditions.reset();
         Emergency.clearAll();
         Vehicles.clearAll();
 
         await root.CTStorage.remove([KEYS.CONTRACT_DATA, KEYS.CONTRACT_LEAD_ID]);
+
+        // O modelo escolhido mantém-se.
+        await root.CTStorage.set({ [KEYS.CONTRACT_DATA]: { template: getTemplate() } });
     }
 
     /** Valores atuais dos campos do cliente, já normalizados (id do input -> valor). */
@@ -225,7 +246,8 @@
         applyCertificate,
         applyIban,
         applyCrm,
-        setStatus
+        setStatus,
+        getTemplate
     };
 
 })(globalThis);

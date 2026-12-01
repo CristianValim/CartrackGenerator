@@ -5,6 +5,8 @@
    é "um módulo produz dados, outro consome". O módulo de
    documentos emite eventos; o de contratos escuta-os.
    Assim, documentos/ não depende de contracts/ (sem ciclos).
+   O mesmo para propostas -> contratos ("Criar contrato a
+   partir desta proposta").
 
    Os nomes dos eventos foram mantidos da versão anterior.
 
@@ -25,7 +27,11 @@
         VEHICLE_LIST_EXTRACTED: "ct:vehicle-list-extracted",
 
         // detail: { fileName, ..., iban }
-        IBAN_EXTRACTED: "ct:iban-extracted"
+        IBAN_EXTRACTED: "ct:iban-extracted",
+
+        // detail: { proposal: estado da proposta (CTProposalForm.currentState()) }
+        // O módulo de contratos responde { ok, message } ou { cancelled: true }.
+        PROPOSAL_TO_CONTRACT: "ct:proposal-to-contract"
     });
 
     /**

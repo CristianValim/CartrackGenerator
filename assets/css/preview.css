@@ -322,3 +322,42 @@ main {
         page-break-after: auto;
     }
 }
+
+
+/* ==================================================
+   MODO ESCURO (js/core/theme.js)
+   Só muda o que está à volta das folhas: as folhas
+   continuam brancas, como o documento Word final.
+   ================================================== */
+
+@media screen {
+    [data-theme="dark"] {
+        color-scheme: dark;
+    }
+
+    [data-theme="dark"] body {
+        background: #121418;
+        color: #e7e9ee;
+    }
+
+    [data-theme="dark"] .bar {
+        background: #1b1f25;
+        color: #e7e9ee;
+    }
+
+    [data-theme="dark"] .live { color: #7fd1a0; }
+    [data-theme="dark"] #tplName { color: #ff9d66; }
+
+    [data-theme="dark"] .warn {
+        border-color: #d99532;
+        background: #2e2414;
+        color: #f3c37a;
+    }
+
+    [data-theme="dark"] .approx { color: #a7b0bd; }
+
+    [data-theme="dark"] .sheet {
+        color: #222;
+        box-shadow: 0 2px 14px rgba(0, 0, 0, .55);
+    }
+}

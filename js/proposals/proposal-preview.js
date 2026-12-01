@@ -447,6 +447,9 @@
     // INICIALIZAÇÃO
     // ======================================================
 
+    // Tema claro/escuro: acompanha o sistema e o botão do painel.
+    globalThis.CTTheme?.init();
+
     // Executa a primeira renderização ao abrir a pré-visualização.
     render();
 

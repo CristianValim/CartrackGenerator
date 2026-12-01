@@ -69,7 +69,10 @@
     }
 
     /** Nomes dos campos obrigatórios ainda vazios. */
-    function requiredMissing(state) {
+    const requiredMissing = state => requiredMissingFields(state).map(([, label]) => label);
+
+    /** Campos obrigatórios ainda vazios: [[id do campo, nome], …]. */
+    function requiredMissingFields(state) {
         const t = templateOf(state);
         const m = coverMode(state);
 
@@ -89,10 +92,44 @@
             need.push(["vehicleCount", "quantidade"]);
         }
 
-        return need
-            .filter(([k]) => !String(state[k] || "").trim())
-            .map(x => x[1]);
+        return need.filter(([k]) => !String(state[k] || "").trim());
     }
+
+    /* ------------------------------------------------------------
+       DATA DA PROPOSTA (dd/mm/aaaa)
+       ------------------------------------------------------------ */
+
+    /** "30/11/2026" é uma data real? */
+    function isValidDate(value) {
+        const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value || "").trim());
+        if (!match) return false;
+
+        const [, d, m, y] = match.map(Number);
+        const date = new Date(y, m - 1, d);
+
+        return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+    }
+
+    /** Enquanto se escreve: "3011" -> "30/11", "30112026" -> "30/11/2026". */
+    function maskDate(value) {
+        const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
+
+        return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8)]
+            .filter(Boolean)
+            .join("/");
+    }
+
+    /* ------------------------------------------------------------
+       DETEÇÃO DAS LINHAS DE SERVIÇO
+       Tolerante a acentos, maiúsculas e espaços, para continuar a
+       funcionar se a descrição da linha for ligeiramente alterada.
+       ------------------------------------------------------------ */
+
+    const LINE_RE = Object.freeze({
+        dualVisionAi: /dual\s*vision\s*a\.?i\b/i,
+        extraCamera: /c[âa]mara(s)?\s*extra/i,
+        doorSensor: /sensor\s*(de\s*)?porta/i
+    });
 
     /* ------------------------------------------------------------
        SERVIÇOS
@@ -127,13 +164,22 @@
         }
 
         const services = state.services || [];
+        const has = re => services.some(s => re.test(s.description || ""));
 
-        if (
-            services.some(s => /câmara extra/i.test(s.description || "")) &&
-            !services.some(s => /dual vision ai/i.test(s.description || ""))
-        ) {
-            errs.push("A Câmara Extra requer a linha Cartrack Dual Vision AI.");
+        if (!has(LINE_RE.dualVisionAi)) {
+            if (has(LINE_RE.extraCamera)) errs.push("A Câmara Extra requer a linha Cartrack Dual Vision AI.");
+            if (has(LINE_RE.doorSensor)) errs.push("O Sensor de porta requer a linha Cartrack Dual Vision AI.");
         }
+
+        if (String(state.date || "").trim() && !isValidDate(state.date)) {
+            errs.push("A data deve ser uma data válida no formato dd/mm/aaaa.");
+        }
+
+        services.forEach((s, index) => {
+            if (!String(s.description || "").trim()) {
+                errs.push(`A linha ${index + 1} da tabela de serviços não tem descrição.`);
+            }
+        });
 
         return errs;
     }
@@ -190,6 +236,10 @@
         coverMode,
         coverFields,
         requiredMissing,
+        requiredMissingFields,
+        isValidDate,
+        maskDate,
+        LINE_RE,
         hasCan,
         cleanSvcs,
         validate,

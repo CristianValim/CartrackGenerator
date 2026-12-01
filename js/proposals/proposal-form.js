@@ -14,7 +14,7 @@
 (function (root) {
     "use strict";
 
-    const { $, today } = root.CTUtils;
+    const { $, today, showStatus } = root.CTUtils;
     const { normalizeCompanyName } = root.CTFormat;
     const CT = root.CT;
     const Services = root.CTProposalServices;
@@ -24,7 +24,8 @@
     let servicesByTpl = {};
     let saveTimer = null;
 
-    const setStatus = message => { $("status").textContent = message; };
+    /** state: "info" | "success" | "warning" | "error". */
+    const setStatus = (message, state = "info") => showStatus($("status"), message, state);
 
     /* ------------------------------------------------------------
        MODELO E ADAPTAÇÃO DO FORMULÁRIO
@@ -69,8 +70,6 @@
         if (!template) return;
 
         $("countLabel").firstChild.textContent = template.labels.count;
-        $("thMonthly").textContent = template.labels.monthly;
-        $("thUnit").textContent = template.labels.unit;
     }
 
     /** Mostra/esconde campos conforme o modelo e o tipo de cliente. */
@@ -178,7 +177,9 @@
 
         await root.CTStorage.set(data);
 
-        setStatus("Dados guardados automaticamente.");
+        // Não tapa um erro ou aviso que o utilizador ainda não leu.
+        const state = $("status")?.dataset.state;
+        if (state !== "error" && state !== "warning") setStatus("Dados guardados automaticamente.");
     }
 
     function scheduleSave() {
@@ -258,12 +259,35 @@
         applyFormMode();
     }
 
+    /**
+     * Assinala os campos com erro (contorno vermelho, aria-invalid) e
+     * limpa os restantes. Devolve o primeiro campo assinalado visível.
+     */
+    function markFields(ids) {
+        FIELDS.forEach(id => $(id)?.setAttribute("aria-invalid", String(ids.includes(id))));
+
+        return ids
+            .map(id => $(id))
+            .find(element => element && !element.closest("[hidden]")) || null;
+    }
+
     /* ------------------------------------------------------------
        EVENTOS DOS CAMPOS
        ------------------------------------------------------------ */
 
     function bindEvents() {
-        FIELDS.forEach(field => $(field)?.addEventListener("input", scheduleSave));
+        FIELDS.forEach(field => $(field)?.addEventListener("input", () => {
+            // O campo foi corrigido: deixa de estar assinalado.
+            $(field).removeAttribute("aria-invalid");
+            scheduleSave();
+        }));
+
+        // Data: "30112026" -> "30/11/2026" enquanto se escreve.
+        $("date").addEventListener("input", event => {
+            if (event.inputType?.startsWith("delete")) return;
+            const masked = CT.maskDate($("date").value);
+            if (masked !== $("date").value) $("date").value = masked;
+        });
 
         $("contact").addEventListener("input", resetGreeting);
         $("company").addEventListener("input", applyFormMode);
@@ -295,7 +319,8 @@
         clear,
         currentState,
         applyCrmData,
-        setStatus
+        setStatus,
+        markFields
     };
 
 })(globalThis);

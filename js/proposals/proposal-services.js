@@ -1,14 +1,15 @@
 /* ============================================================
    CARTRACK — PROPOSTAS / EDITOR DA TABELA DE SERVIÇOS
 
-   Desenha e edita as linhas de serviço da proposta ativa:
-   descrição, preços, sub-pontos, reordenação (▲ ▼), remoção,
-   linhas personalizadas e serviços prontos.
+   Desenha e edita as linhas de serviço da proposta ativa, em
+   cartões (descrição; preços com etiqueta; ações): sub-pontos,
+   reordenação (▲ ▼), remoção com "Desfazer", linhas
+   personalizadas e serviços prontos.
 
    Guarda a lista do modelo ativo; a troca de modelo e a
    gravação são feitas por proposal-form.js (via onChange).
 
-   Depende de: CT (templates, rules, pricing), CTUtils
+   Depende de: CT (templates, rules, pricing), CTUtils, CTToast
    Global exposto: CTProposalServices
    ============================================================ */
 
@@ -59,18 +60,22 @@
 
         let message = "";
 
-        // Câmara Extra: sem duplicados e garante o Dual Vision AI.
-        if (key === "extracam") {
-            if (hasLine(/câmara extra/i)) {
+        // Câmara Extra e Sensor de porta: sem duplicados e garantem o Dual Vision AI.
+        if (key === "extracam" || key === "doorsensor") {
+            const name = key === "extracam" ? "Câmara Extra" : "Sensor de porta";
+
+            if (hasLine(key === "extracam" ? CT.LINE_RE.extraCamera : CT.LINE_RE.doorSensor)) {
                 return {
                     added: false,
-                    message: "A linha Câmara Extra já existe (máximo de 2 câmaras extras)."
+                    message: key === "extracam"
+                        ? "A linha Câmara Extra já existe (o preço é por câmara; máximo de 2 por viatura)."
+                        : "A linha Sensor de porta já existe."
                 };
             }
 
-            if (!hasLine(/dual vision ai/i)) {
+            if (!hasLine(CT.LINE_RE.dualVisionAi)) {
                 insert({ ...CT.SERVICE_PRESETS.dualai, bullets: [] });
-                message = "Adicionei também a linha Cartrack Dual Vision AI (obrigatória para a Câmara Extra).";
+                message = `Adicionei também a linha Cartrack Dual Vision AI (obrigatória para ${name === "Câmara Extra" ? "a Câmara Extra" : "o Sensor de porta"}).`;
             }
         }
 
@@ -112,12 +117,72 @@
         return button;
     }
 
+    /** Assinala as linhas sem descrição (erro de validação). */
+    function markInvalid(indexes) {
+        const inputs = $("services")?.querySelectorAll(".service-description input") || [];
+        inputs.forEach((input, index) => {
+            input.setAttribute("aria-invalid", String(indexes.includes(index)));
+        });
+        return inputs[indexes[0]] || null;
+    }
+
     function swap(a, b) {
         [services[a], services[b]] = [services[b], services[a]];
 
         // Ordem manual: não reaplicar a ordenação automática.
         render();
         onChange();
+    }
+
+    /** Remove a linha, com "Desfazer" durante alguns segundos. */
+    function removeAt(index) {
+        const [removed] = services.splice(index, 1);
+        render();
+        onChange();
+
+        const name = String(removed?.description || "").trim();
+
+        root.CTToast?.undoable(`Linha removida${name ? `: ${name}` : ""}.`, () => {
+            services.splice(Math.min(index, services.length), 0, removed);
+            render();
+            onChange();
+        });
+    }
+
+    /** Campo de texto da linha, com etiqueta visível (lida também por leitores de ecrã). */
+    function lineField(i, key, labelText, className) {
+        const label = document.createElement("label");
+        label.className = className;
+
+        const caption = document.createElement("span");
+        caption.textContent = labelText;
+
+        const input = document.createElement("input");
+        input.value = services[i][key] ?? "";
+        input.placeholder = key === "description" ? "Descrição do serviço" : "Ex.: 9,00 € / OFERTA / N.A";
+
+        input.addEventListener("input", () => {
+            services[i][key] = input.value;
+            onChange();
+        });
+
+        if (key === "description") {
+            // Ao terminar de editar a descrição, reaplica a ordenação.
+            input.addEventListener("change", () => {
+                services[i][key] = input.value;
+                sort();
+                render();
+                onChange();
+            });
+        } else {
+            input.addEventListener("change", () => {
+                input.value = services[i][key] = CT.fmtPrice(input.value);
+                onChange();
+            });
+        }
+
+        label.append(caption, input);
+        return label;
     }
 
     function render() {
@@ -128,66 +193,54 @@
 
         const template = CT.TEMPLATES[templateKey];
 
+        if (!services.length) {
+            const empty = document.createElement("p");
+            empty.className = "empty-message";
+            empty.textContent = "Ainda não há linhas de serviço. Adiciona um serviço pronto ou uma linha personalizada.";
+            host.appendChild(empty);
+        }
+
         services.forEach((svc, i) => {
             svc.bullets = svc.bullets || [];
 
             const wrap = document.createElement("div");
             wrap.className = "service";
 
+            // 1.ª linha: número e descrição
+            const head = document.createElement("div");
+            head.className = "service-head";
+
+            const number = document.createElement("span");
+            number.className = "service-number";
+            number.textContent = String(i + 1);
+            number.setAttribute("aria-hidden", "true");
+
+            head.append(number, lineField(i, "description", `Serviço ${i + 1}`, "service-description"));
+            wrap.appendChild(head);
+
+            // 2.ª linha: preços e ações
             const row = document.createElement("div");
             row.className = "service-row";
 
-            [
-                ["description", "Serviço"],
-                ["monthly", template.labels.monthly],
-                ["unit", template.labels.unit]
-            ].forEach(([key, placeholder]) => {
-                const input = document.createElement("input");
+            row.append(
+                lineField(i, "monthly", template.labels.monthly, "service-price"),
+                lineField(i, "unit", template.labels.unit, "service-price")
+            );
 
-                input.value = svc[key] ?? "";
-                input.placeholder = placeholder;
-                input.setAttribute("aria-label", placeholder);
-
-                input.addEventListener("input", () => {
-                    services[i][key] = input.value;
-                    onChange();
-                });
-
-                if (key === "description") {
-                    // Ao terminar de editar a descrição, reaplica a ordenação.
-                    input.addEventListener("change", () => {
-                        services[i][key] = input.value;
-                        sort();
-                        render();
-                        onChange();
-                    });
-                } else {
-                    input.addEventListener("change", () => {
-                        input.value = services[i][key] = CT.fmtPrice(input.value);
-                        onChange();
-                    });
-                }
-
-                row.appendChild(input);
-            });
-
-            const mover = document.createElement("div");
-            mover.className = "mover";
-            mover.append(
-                makeButton("", "▲", "Mover para cima", i === 0, () => {
+            const actions = document.createElement("div");
+            actions.className = "service-actions";
+            actions.append(
+                makeButton("service-move", "▲", "Mover para cima", i === 0, () => {
                     if (i > 0) swap(i - 1, i);
                 }),
-                makeButton("", "▼", "Mover para baixo", i === services.length - 1, () => {
+                makeButton("service-move", "▼", "Mover para baixo", i === services.length - 1, () => {
                     if (i < services.length - 1) swap(i + 1, i);
-                })
+                }),
+                makeButton("remove", "×", "Remover linha", false, () => removeAt(i))
             );
-            row.appendChild(mover);
 
-            row.appendChild(makeButton("remove", "×", "Remover linha", false, () => {
-                services.splice(i, 1);
-                render();
-                onChange();
-            }));
+            [...actions.children].forEach(button => button.setAttribute("aria-label", button.title));
+            row.appendChild(actions);
 
             wrap.appendChild(row);
 
@@ -222,7 +275,8 @@
         get,
         render,
         addEmptyRow,
-        addPreset
+        addPreset,
+        markInvalid
     };
 
 })(globalThis);

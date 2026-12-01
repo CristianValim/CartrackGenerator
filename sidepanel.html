@@ -12,6 +12,10 @@
     <!-- Estilos: base/layout e componentes (documentos, viaturas, modal). -->
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/components.css">
+    <link rel="stylesheet" href="assets/css/theme-dark.css">
+
+    <!-- Tema aplicado antes de desenhar a página (evita o "flash" claro). -->
+    <script src="js/core/theme.js"></script>
 </head>
 
 <body>
@@ -24,6 +28,12 @@
         <!-- Identidade visual da extensão. As definições estão disponíveis na navegação. -->
         <div class="brand-row">
             <div class="brand">CARTRACK</div>
+
+            <!-- Modo claro/escuro (js/core/theme.js). Por defeito segue o Chrome/sistema. -->
+            <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false"
+                    title="Mudar para modo escuro" aria-label="Mudar para modo escuro">
+                <span class="theme-icon" aria-hidden="true">☾</span>
+            </button>
         </div>
 
     </header>
@@ -263,21 +273,10 @@
 
                 <!-- Instruções para editar e organizar os serviços. -->
                 <p class="small">
-                    Podes alterar, reordenar (▲ ▼), remover ou adicionar linhas e sub-pontos.
-                    Os preços são formatados automaticamente (ex.: 9,00 €).
-                    A quantidade aparece uma só vez na tabela (exceto em Máquinas).
+                    Podes alterar, reordenar (▲ ▼), remover (com "Desfazer") ou adicionar
+                    linhas e sub-pontos. Os preços são formatados automaticamente
+                    (ex.: 9,00 €). A quantidade aparece uma só vez na tabela (exceto em Máquinas).
                 </p>
-
-                <!-- Cabeçalho das colunas da tabela de serviços. -->
-                <div class="table-head">
-
-                    <span>Serviço</span>
-                    <span id="thMonthly">Mensal / viatura</span>
-                    <span id="thUnit">Preço unidade</span>
-                    <span>Ordem</span>
-                    <span></span>
-
-                </div>
 
                 <!-- Área onde o JavaScript apresenta as linhas de serviços. -->
                 <div id="services"></div>
@@ -329,31 +328,38 @@
                  ESTADO E AÇÕES DAS PROPOSTAS
                  ============================================== -->
 
-            <!-- Mensagens de estado, gravação e validação. -->
-            <div class="status" id="status">
-                Os dados são guardados automaticamente neste Chrome.
+            <!-- Barra fixa de ações: estado, ação principal primeiro, "Limpar" afastado. -->
+            <div class="action-bar" id="proposalActions">
+
+                <!-- Mensagens de estado, gravação e validação. -->
+                <div class="status" id="status" role="status" aria-live="polite">
+                    Os dados são guardados automaticamente neste Chrome.
+                </div>
+
+                <!-- Gera o documento Word preenchido. -->
+                <button id="generate" type="button">
+                    Gerar documento Word preenchido
+                </button>
+
+                <div class="action-secondary">
+                    <!-- Abre a pré-visualização da proposta. -->
+                    <button id="preview" class="secondary" type="button">
+                        <span aria-hidden="true">▢</span> Pré-visualizar
+                    </button>
+
+                    <!-- Passa os dados desta proposta para um contrato Empresa / Frota. -->
+                    <button id="proposalToContract" class="secondary" type="button"
+                            title="Criar um contrato Empresa / Frota com os dados desta proposta">
+                        <span aria-hidden="true">▣</span> Criar contrato
+                    </button>
+                </div>
+
+                <!-- Limpa os dados da proposta atual (pede confirmação). -->
+                <button class="danger-outline" id="clear" type="button">
+                    Limpar proposta
+                </button>
+
             </div>
-
-            <!-- Abre a pré-visualização da proposta. -->
-            <button
-                id="preview"
-                class="secondary"
-            >
-                👁 Pré-visualizar proposta
-            </button>
-
-            <!-- Gera o documento Word preenchido. -->
-            <button id="generate">
-                Gerar documento Word preenchido
-            </button>
-
-            <!-- Limpa os dados da proposta atual. -->
-            <button
-                class="secondary"
-                id="clear"
-            >
-                Limpar proposta
-            </button>
 
         </div>
         <!-- FIM DA ABA DE PROPOSTAS -->
@@ -365,8 +371,8 @@
         <div id="contractsPanel" hidden>
 
             <p class="hint">
-                Preenche os dados do cliente e das viaturas para gerar
-                automaticamente o contrato de Gestão de Frotas.
+                Escolhe o modelo de contrato e preenche os dados do cliente
+                e das viaturas para gerar automaticamente o contrato PDF.
             </p>
 
 
@@ -374,7 +380,7 @@
                 MODELO DE CONTRATO
                 ============================================== -->
 
-            <section class="panel">
+            <section class="panel" data-section="model">
 
                 <h2>Modelo de contrato</h2>
 
@@ -382,11 +388,19 @@
                     Tipo de contrato
 
                     <select id="contractTemplate">
-                        <option value="fleet">
-                            Empresa / Frota
-                        </option>
+                        <option value="fleet">Empresa / Frota</option>
+                        <option value="carwatch">Particular — Carro (Carwatch)</option>
+                        <option value="mota">Particular — Mota</option>
                     </select>
                 </label>
+
+                <p class="small" data-templates="carwatch">
+                    Contrato Carwatch para particulares: até 5 viaturas, cada uma
+                    com o plano Quick Base, Silver ou Gold e 36 ou 12 meses.
+                </p>
+                <p class="small" data-templates="mota">
+                    Contrato para motociclos de particulares: até 3 motas.
+                </p>
 
             </section>
 
@@ -394,11 +408,11 @@
     IMPORTAÇÃO DE DOCUMENTOS
     ============================================== -->
 
-<section class="panel document-ai-panel">
+<section class="panel document-ai-panel" data-section="documents">
 
     <h2>Importar documentos do cliente</h2>
 
-    <p class="small">
+    <p class="small" data-text-private="Seleciona todos os ficheiros de uma só vez: os DUA das viaturas e o comprovativo de IBAN do cliente. São aceites PDFs, documentos Word, ficheiros de texto e fotografias. A leitura é processada localmente nesta extensão.">
         Seleciona todos os ficheiros de uma só vez, incluindo a
         Certidão Permanente e os DUA das viaturas. São aceites PDFs,
         documentos Word, ficheiros de texto e fotografias.
@@ -433,7 +447,7 @@
         Seleciona os documentos para começar.
     </div>
 
-    <p class="small">
+    <p class="small" data-text-private="De cada DUA são extraídos a matrícula, marca, modelo, ano e cor. Do comprovativo de IBAN é extraído o IBAN, apenas quando o dígito de controlo é válido. Os dados pessoais do cliente (nome, NIF, morada) preenchem-se à mão ou a partir do CRM.">
         Da Certidão Permanente serão extraídos, quando reconhecidos, o NIF,
         nome da empresa, morada, localidade e gerente. De cada DUA serão
         extraídos a matrícula, marca, modelo, ano e cor. Do comprovativo de
@@ -446,7 +460,7 @@
                 DADOS DO CLIENTE
                 ============================================== -->
 
-            <section class="panel contract-client-panel">
+            <section class="panel contract-client-panel" data-section="client">
 
                 <h2>Dados do Cliente</h2>
 
@@ -464,11 +478,11 @@
                 </button>
 
                 <div class="contract-data-group">
-                    <h3>Dados da empresa</h3>
+                    <h3 data-text-private="Dados do cliente">Dados da empresa</h3>
 
                     <label>
-                        Nome da empresa
-                        <input id="contractCompany" placeholder="Nome da empresa">
+                        <span data-text-private="Nome completo">Nome da empresa</span>
+                        <input id="contractCompany" placeholder="Nome">
                     </label>
 
                     <label>
@@ -476,7 +490,7 @@
                         <input id="contractNif" inputmode="numeric" placeholder="Número de contribuinte">
                     </label>
 
-                    <label>
+                    <label data-templates="fleet">
                         Gerente
                         <input id="contractContact" placeholder="Nome do gerente">
                     </label>
@@ -494,7 +508,7 @@
                     <!-- Contactos de emergência (contract-emergency.js) -->
                     <div class="emergency-contacts">
                         <span class="emergency-contacts-title">Contactos de emergência</span>
-                        <p class="small">
+                        <p class="small" data-text-private="O cliente entra automaticamente como 1.º contacto (primeiro e último nome, o seu telefone, &quot;TITULAR&quot;). O contrato tem 3 linhas.">
                             O gerente entra automaticamente como 1.º contacto
                             (primeiro e último nome, telefone da empresa).
                             O contrato tem 3 linhas.
@@ -507,7 +521,7 @@
                 </div>
 
                 <div class="contract-data-group">
-                    <h3>Morada da empresa</h3>
+                    <h3 data-text-private="Morada">Morada da empresa</h3>
 
                     <label>
                         Morada / Rua
@@ -529,7 +543,7 @@
                     <h3>Dados bancários</h3>
 
                     <label>
-                        IBAN da empresa
+                        <span data-text-private="IBAN do cliente">IBAN da empresa</span>
                         <input
                             id="contractIban"
                             type="text"
@@ -547,7 +561,7 @@
         CONDIÇÕES DO CONTRATO
         ============================================== -->
 
-    <section class="panel contract-conditions-panel">
+    <section class="panel contract-conditions-panel" data-templates="fleet" data-section="conditions">
 
         <h2>Condições do contrato</h2>
 
@@ -574,6 +588,9 @@
         <!-- Outros serviços escolhidos nas viaturas (contract-conditions.js) -->
         <div id="contractServicePrices"></div>
 
+        <!-- Vision: instalação, câmaras extra e sensor de porta (contract-conditions.js) -->
+        <fieldset id="contractVisionOptions" class="contract-extras contract-vision" hidden></fieldset>
+
         <!-- Serviços adicionais (contract-conditions.js) -->
         <fieldset class="contract-extras">
             <legend>Serviços adicionais</legend>
@@ -583,10 +600,26 @@
         <p class="small">
             Todas as viaturas usam o serviço por defeito, exceto se escolheres
             outro no cartão da viatura. Com CTG3 + CAN, a linha Canbus fica
-            "OFERTA". Valores a 0,00 € saem como OFERTA no contrato. A
-            instalação fica a 0,00 € se nenhum adicional tiver custo de
-            instalação.
+            "OFERTA". Os serviços Vision (Road Vision, Dual Vision e Dual
+            Vision AI) têm instalação por viatura, e os seus valores vão para
+            os Comentários do contrato. Valores a 0,00 € saem como OFERTA no
+            contrato. A instalação fica a 0,00 € se nenhum serviço ou
+            adicional tiver custo de instalação.
         </p>
+
+    </section>
+
+
+    <!-- ==============================================
+        CONDIÇÕES DOS PARTICULARES (contract-private-conditions.js)
+        ============================================== -->
+
+    <section class="panel contract-conditions-panel" data-templates="carwatch mota" data-section="conditions" hidden>
+
+        <h2>Condições do contrato</h2>
+
+        <div id="carwatchConditions" data-templates="carwatch"></div>
+        <div id="motaConditions" data-templates="mota" hidden></div>
 
     </section>
 
@@ -595,15 +628,18 @@
         DADOS DAS VIATURAS
         ============================================== -->
 
-    <section class="panel">
+    <section class="panel" data-section="vehicles">
 
-        <h2>Viaturas</h2>
+        <h2 data-text-mota="Motociclos">Viaturas</h2>
 
-        <p class="small">
+        <p class="small" data-text-mota="As motas identificadas nos DUA carregados acima serão adicionadas automaticamente. Também podes preencher ou corrigir os dados manualmente.">
             As viaturas identificadas nos DUA carregados acima
             serão adicionadas automaticamente. Também podes
             preencher ou corrigir os dados manualmente.
         </p>
+
+        <!-- Recolher/expandir e "Aplicar a todas" (contract-vehicles.js) -->
+        <div id="contractVehicleBulk" class="vehicle-bulk" hidden></div>
 
         <div id="contractVehicles"></div>
 
@@ -619,21 +655,44 @@
 
 
             <!-- ==============================================
-                ESTADO E GERAÇÃO DO CONTRATO
+                RESUMO DO CONTRATO (contract-review.js)
                 ============================================== -->
 
-            <div class="status" id="contractStatus">
-                Importa os dados do CRM ou preenche os campos manualmente.
+            <section class="panel contract-summary" data-section="summary">
+                <h2>Resumo do contrato</h2>
+                <p class="small">O que vai ser escrito nos campos principais do PDF.</p>
+                <dl id="contractSummary" class="summary-list"></dl>
+            </section>
+
+
+            <!-- ==============================================
+                BARRA FIXA: PENDENTES, ESTADO E GERAÇÃO
+                ============================================== -->
+
+            <div class="action-bar" id="contractActions">
+
+                <!-- Pendentes (erros e avisos); cada um leva ao campo. -->
+                <div class="action-issues">
+                    <button id="contractIssuesToggle" class="issues-toggle" type="button"
+                            aria-expanded="false" aria-controls="contractIssueList">
+                        A verificar…
+                    </button>
+                    <ul id="contractIssueList" class="issue-list" hidden></ul>
+                </div>
+
+                <div class="status" id="contractStatus" role="status" aria-live="polite">
+                    Importa os dados do CRM ou preenche os campos manualmente.
+                </div>
+
+                <button id="generateContract" type="button">
+                    Gerar contrato PDF
+                </button>
+
+                <button id="clearContract" class="danger-outline" type="button">
+                    Limpar dados
+                </button>
+
             </div>
-            <button id="clearContract" class="secondary" type="button">
-                Limpar dados
-            </button>
-            <button
-                id="generateContract"
-                type="button"
-            >
-                Gerar contrato PDF
-            </button>
 
         </div>
         <!-- FIM DA ABA DE CONTRATOS -->
@@ -652,8 +711,6 @@
             </div>
         </section>
     </div>
-        </section>
-    </div>
 
     <!-- ==================================================
          BIBLIOTECAS E SCRIPTS
@@ -668,12 +725,14 @@
     <script src="lib/pdf-lib.min.js"></script>
 
     <!-- Core: utilitários e serviços partilhados -->
+    <script src="js/core/catalog.js"></script>
     <script src="js/core/utils.js"></script>
     <script src="js/core/formatters.js"></script>
     <script src="js/core/validators.js"></script>
     <script src="js/core/events.js"></script>
     <script src="js/core/storage.js"></script>
     <script src="js/core/dialog.js"></script>
+    <script src="js/core/toast.js"></script>
     <script src="js/core/crm.js"></script>
     <script src="js/core/navigation.js"></script>
 
@@ -705,12 +764,15 @@
     <script src="js/contracts/contract-services.js"></script>
     <script src="js/contracts/contract-validation.js"></script>
     <script src="js/contracts/contract-conditions.js"></script>
+    <script src="js/contracts/contract-private-conditions.js"></script>
     <script src="js/contracts/contract-emergency.js"></script>
     <script src="js/contracts/vehicle-classifier.js"></script>
     <script src="js/contracts/contract-vehicles.js"></script>
     <script src="js/contracts/contract-form.js"></script>
     <script src="js/contracts/contract-registry.js"></script>
     <script src="js/contracts/contract-generator.js"></script>
+    <script src="js/contracts/contract-from-proposal.js"></script>
+    <script src="js/contracts/contract-review.js"></script>
     <script src="js/contracts/contracts.js"></script>
 
     <!-- Dashboard e definições -->

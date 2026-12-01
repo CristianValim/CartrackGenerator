@@ -18,7 +18,20 @@ Os dados já guardados (propostas, contrato, assinatura) são mantidos: as chave
 
 - **Início**: atalhos para uma nova proposta ou um novo contrato.
 - **Propostas**: escolhe o modelo, importa os dados do CRM (ou preenche-os à mão), ajusta os serviços e gera o Word. A pré-visualização abre num separador e atualiza-se sozinha enquanto editas.
-- **Contratos**: arrasta a Certidão Permanente, os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato PDF** (ver abaixo).
+  - Cada linha de serviço é um cartão (descrição; preços com etiqueta; ▲ ▼ ×). Remover uma linha mostra **"Desfazer"** durante alguns segundos.
+  - Ao gerar, aparecem **todos** os problemas de uma vez; os campos em falta ficam assinalados a vermelho e o painel leva ao primeiro.
+  - A data aceita só dígitos ("01122026" → "01/12/2026") e tem de ser uma data real.
+  - Serviços prontos do Vision: **Câmara Extra** e **Sensor de porta** (acrescentam a linha Dual Vision AI se faltar).
+  - **Criar contrato**: passa a proposta para um contrato Empresa / Frota (cliente, NIF, fidelização, serviço e preço, câmara extra/sensor, Tacógrafo, Driver ID, Imobilização e cartões vazios para as viaturas). Se o contrato tiver outro cliente, pede confirmação e limpa-o primeiro.
+  - "Limpar proposta" pede confirmação.
+- **Contratos** (resumo das ajudas ao preenchimento):
+  - Cada secção (Dados do Cliente, Condições, Viaturas) tem um indicador ("✓", "1 aviso", "2 erros") e pode ser recolhida.
+  - A **barra fixa** no fundo mostra os pendentes ("4 erros · 2 avisos por rever"): cada um leva ao campo ou à viatura. A verificação é a mesma de "Gerar contrato PDF" e corre enquanto se preenche.
+  - O **Resumo do contrato** mostra o que vai para os campos principais do PDF (serviço mensal, instalação, adicionais, comentários…).
+  - Viaturas: cartões que se recolhem numa linha de resumo ("AA-11-BB · RENAULT CLIO · CN5 · Ligeiro Merc."), Marca/Modelo e Ano/Cor lado a lado, e **"Aplicar a todas"** (tipologia e serviço no Fleet; plano e tempo no Carwatch), com "Desfazer". Remover uma viatura ou um contacto também tem "Desfazer".
+  - A 1.ª linha dos contactos de emergência (gerente ou titular) aparece no painel, só de leitura.
+  - Mudar para um modelo com menos linhas do que as viaturas do contrato pede confirmação.
+- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato PDF** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
 
 ### Contrato PDF
 
@@ -33,6 +46,11 @@ Ao clicar em **Gerar contrato PDF**, a extensão verifica primeiro os dados:
 - Período de fidelização: 24 ou 36 meses (assinala a caixa correspondente no PDF).
 - Serviço por defeito das viaturas (CN5 a 9,00 € ou CTG3 + CAN a 11,00 €), com o valor mensal por viatura ao lado, editável. Se uma viatura usar outro serviço, aparece também o valor desse serviço.
 - Serviços adicionais (para todas as viaturas): DID (0,00 €/mês por defeito), Tacógrafo (3,00 €/mês), Imobilização remota (100,00 € de instalação, sem mensalidade) e "Outro" (nome, valor e se é mensal ou de instalação). Os valores são editáveis; **um valor de 0,00 € sai como OFERTA** no contrato.
+- **Serviços Vision** (preços do modelo de proposta Vision): Road Vision (18,00 €/mês), Dual Vision (24,00 €/mês) e Dual Vision AI (42,00 €/mês), todos com **90,00 € de instalação por viatura**. Podem ser o serviço por defeito ou o serviço de uma viatura. Quando há Vision aparece no painel o bloco **Vision**, com o valor da instalação e, se houver Dual Vision AI:
+  - **Câmaras extra** (0, 1 ou 2 por viatura): 2,00 €/mês e 50,00 € de instalação cada;
+  - **Sensor de porta**: 1,50 €/mês.
+
+  As câmaras e o sensor do bloco Vision são o valor por defeito das viaturas Dual Vision AI. Cada cartão Dual Vision AI pode escolher outro ("Igual ao contrato" por defeito). As câmaras extra e o sensor só existem no Dual Vision AI.
 - **DID, Tacógrafo e Outro exigem CTG3 + CAN**: ao ativá-los, o serviço do contrato passa automaticamente para CTG3 + CAN, as viaturas com CN5 escolhido à mão voltam ao serviço do contrato e o CN5 fica indisponível. A Imobilização remota funciona com CN5.
 
 **Contactos de emergência** (Dados do Cliente, a seguir ao e-mail): adiciona contactos com nome, relação/posição e número (normalizado para "123 456 789"). No PDF, o gerente entra sempre em 1.º lugar (primeiro e último nome, telefone da empresa, "GERENTE"), seguido dos contactos adicionados (o PDF tem 3 linhas).
@@ -54,23 +72,73 @@ Campos preenchidos no PDF (`Contrato Fleet.pdf`):
 | Período de fidelização (12/24/36/48) | Fidelização escolhida (só essa caixa fica assinalada) |
 | Serviço Mensal | Valor por viatura: "€ 11,00"; com serviços diferentes, "€ 9,00 (CN5) / € 11,00 (CTG3 + CAN)" |
 | Canbus | "OFERTA" quando alguma viatura tem CTG3 + CAN |
-| Custo da Instalação | Soma dos adicionais com instalação (ex.: € 100,00); € 0,00 se nenhum |
+| Custo da Instalação | Instalação por viatura: Vision (90,00 €) + câmaras extra + adicionais com instalação (ex.: € 190,00); € 0,00 se nenhum. Se for diferente entre viaturas: "VER COMENTÁRIOS" |
 | Identificação de condutor | Valor do DID ("OFERTA" a 0,00 €), e coluna DID assinalada em cada viatura |
 | Imobilização de viatura | "€ 100,00 INSTALAÇÃO" com o adicional Imobilização remota |
-| Linhas "Outros" dos periféricos | Tacógrafo e o adicional "Outro": nome alinhado à direita, valor ao lado |
+| Linhas "Outros" dos periféricos | Tacógrafo, o adicional "Outro" e a câmara extra ("€ 2,00 / MÊS + € 50,00 INST."): nome alinhado à direita, valor ao lado |
+| Sensor de porta | "€ 1,50 / MÊS" quando alguma viatura Dual Vision AI tem sensor |
+| Comentários | Só com Vision: uma linha por configuração (ex.: "DUAL VISION AI + 2 CÂMARAS EXTRA (3 VIATURAS): MENSALIDADE € 46,00 · INSTALAÇÃO € 190,00 POR VIATURA") e os valores da instalação Vision, da câmara extra e do sensor de porta. O texto é quebrado em linhas e a letra reduzida até caber |
 | Contactos de emergência | Gerente (1.ª linha) e contactos adicionados: Nome, Relação/Posição, Nº Prioritário |
 | Matrícula, Marca, Modelo, Ano, Cor (21 linhas) | Viaturas |
 | Ligeiro/Pesado — Merc/Pass | Tipologia da viatura (caixa) |
 | Outros — Indique Tipologia | Descrição quando a tipologia é "Outros" |
 | Tipos de Periféricos — CAN | Assinalado se o serviço da viatura inclui CAN |
-| Tipos de Periféricos — Outros | Adicionais da viatura: "TACÓGRAFO", "IMOB. REMOTA" e o nome do "Outro" (vazio se não houver) |
+| Tipos de Periféricos — Outros | Serviço Vision e as suas opções ("DUAL VISION AI / 2 CÂM. EXTRA / SENSOR PORTA") e os adicionais da viatura: "TACÓGRAFO", "IMOB. REMOTA" e o nome do "Outro" (vazio se não houver) |
 
 Com mais de 21 viaturas, as restantes vão para folhas anexas a seguir à página do anexo, e fica assinalada a caixa "listagem de Veículos preenchida em folha Anexa".
 
 As **datas** (páginas 1, 2 e 4) ficam **em branco**, para o cliente preencher.
 
-O PDF continua editável. Ficam como no modelo, para completar à mão: Agente, Modalidade (Aluguer), custo do equipamento, restantes periféricos, autocolante, comentários, Nº secundário dos contactos, Local, assinaturas e contorno do corta-corrente de cada viatura. O gerente identificado na Certidão não tem campo próprio neste modelo.
+O PDF continua editável. Ficam como no modelo, para completar à mão: Agente, Modalidade (Aluguer), custo do equipamento, restantes periféricos, autocolante, comentários (quando não há Vision), Nº secundário dos contactos, Local, assinaturas e contorno do corta-corrente de cada viatura. O gerente identificado na Certidão não tem campo próprio neste modelo.
+
+### Contratos de particulares (Carwatch e Mota)
+
+Com um modelo de particular, o painel adapta-se: os Dados do Cliente passam a "Nome completo" (sem Gerente), o **titular** entra como 1.º contacto de emergência (primeiro e último nome, o seu telefone, "TITULAR"), as Condições do contrato mudam para as do modelo e os cartões das viaturas deixam de ter tipologia e serviço. Não há folhas anexas: o número de viaturas fica limitado às linhas do PDF (o botão "Adicionar" desativa-se no limite e a geração é bloqueada se houver a mais).
+
+A verificação antes de gerar é a mesma do Fleet (nome, NIF, morada, código postal, localidade, matrículas, IBAN…), mais:
+
+- **Carwatch**: os 9 preços da tabela têm de ser válidos.
+- **Mota**: com alertas temporários, a hora de início e a de fim são obrigatórias.
+
+**Particular — Carro** (`Contrato Carwatch.pdf`, até **5 viaturas**):
+
+- Plano por defeito: Quick Base, Quick Silver ou Quick Gold; fidelização por defeito: 36 meses ou 12 meses + instalação. Cada viatura pode escolher outro plano ou tempo de contrato no seu cartão ("Igual ao contrato" por defeito).
+- Tabela de preços (€ + IVA) editável, com os valores do modelo por defeito:
+
+| Plano | 36 meses · mensalidade | 12 meses · instalação | 12 meses · mensalidade |
+|---|---|---|---|
+| Quick Base | 8,50 | 79,90 | 6,00 |
+| Quick Silver | 10,50 | 79,90 | 8,00 |
+| Quick Gold | 12,50 | 109,90 | 9,00 |
+
+**Particular — Mota** (`Contrato Mota.pdf`, até **3 motas**, sem cor):
+
+- Opção de fidelização (as 4 colunas impressas no PDF): 12 meses (80 € + 13 €/mês), 24 meses (80 € + 11 €/mês), 36 meses (80 € + 8 €/mês) ou 36 meses sem instalação (0 € + 11 €/mês, por defeito). Os valores estão impressos no PDF e não são editáveis.
+- Tipo de instalação: com (por defeito) ou sem ligação direta na bateria.
+- Janela dos alertas telefónicos: 24 horas por dia (por defeito) ou alertas temporários com hora de início e de fim.
+
+Campos preenchidos nos PDF dos particulares:
+
+| No PDF | Origem |
+|---|---|
+| Nome, Morada, Código Postal (2 campos: código e localidade), Nº Contribuinte | Dados do Cliente |
+| Telemóvel | Telefone, no formato "123 456 789" (qualquer número: o modelo só tem Telemóvel) |
+| e-mail envio de fatura **e** e-mail envio de alertas | E-mail |
+| Gestor de conta | Nome da assinatura (Config.) |
+| IBAN | IBAN do cliente |
+| Contactos de emergência (Nome, Relação/Posição, N.º Prioritário) | Titular (1.ª linha) e contactos adicionados |
+| Carwatch — quadro de preços (Mensalidade 36 m, Instalação e Mensalidade 12 m) | Tabela de preços: "8,50€ + IVA" |
+| Carwatch — Matrícula, Marca, Modelo, Ano, Cor (5 linhas) | Viaturas |
+| Carwatch — Serviço (Quick Base/Silver/Gold) e Tempo de Contrato (36/12 meses) | Plano e tempo de cada viatura (caixas) |
+| Mota — Período de fidelização, custo de instalação e serviço mensal | Opção escolhida (as 3 caixas da coluna) |
+| Mota — Tipo de instalação | Com/sem ligação direta na bateria (caixa) |
+| Mota — Janela horária | "24 horas por dia" (caixa) ou hora de início/fim (h e m) |
+| Mota — Matrícula, Marca, Modelo, Ano (3 linhas) | Motas |
+
+Ficam para completar à mão: Data, Local, assinaturas, Observações, N.º Secundário dos contactos e, no Carwatch, a Password Segurança e a Password Emergência.
 - **Config.**: edita a assinatura (nome e telemóvel; o e-mail é gerado automaticamente).
+- **Mensagens**: a linha de estado tem cor e ícone conforme o tipo (informação, sucesso, aviso, erro); é anunciada por leitores de ecrã.
+- **Modo escuro**: por defeito segue o tema do Chrome/sistema (também na pré-visualização da proposta). O botão ☾/☀ no cabeçalho (à direita de CARTRACK) troca entre claro e escuro, e a escolha fica guardada. Se voltares ao tema do sistema, a escolha é apagada e o painel volta a segui-lo.
 
 ---
 
@@ -87,17 +155,21 @@ Cartrack-Document-Workspace/
 │   ├── css/
 │   │   ├── style.css          base, layout, navegação, dashboard, propostas, tema
 │   │   ├── components.css     documentos, viaturas, dados do cliente, modal, progresso
+│   │   ├── theme-dark.css     cores do modo escuro (html[data-theme="dark"])
 │   │   └── preview.css        pré-visualização
 │   └── icons/
 │
 ├── templates/
 │   ├── proposals/             template.docx, template-vision.docx, template-vision-tvde.docx
-│   └── contracts/             Contrato Fleet.pdf
+│   └── contracts/             Contrato Fleet.pdf, Contrato Carwatch.pdf, Contrato Mota.pdf
 │
 ├── lib/                       bibliotecas externas (JSZip, PDF.js, pdf-lib, Tesseract) — não editar
 │
 └── js/
     ├── core/                  partilhado por todos os módulos
+    │   ├── theme.js           modo claro/escuro (carregado no <head>)
+    │   ├── catalog.js         preços partilhados por propostas e contratos (Vision)
+    │   ├── toast.js           aviso temporário com "Desfazer"
     │   ├── utils.js           $, datas, IDs, leitura de recursos, descargas
     │   ├── formatters.js      maiúsculas, nome da empresa, matrículas, cores
     │   ├── validators.js      NIF, matrícula, IBAN (MOD 97)
@@ -133,8 +205,10 @@ Cartrack-Document-Workspace/
     │   └── document-ai.js         orquestrador: ler → classificar → interpretar → emitir
     │
     ├── contracts/
-    │   ├── contract-services.js   serviços (CN5, CTG3 + CAN), preços base, fidelizações, tipologias
-    │   ├── contract-conditions.js fidelização, serviço por defeito, preços e adicionais
+    │   ├── contract-services.js   modelos de contrato; Fleet: serviços, preços, fidelizações, tipologias;
+    │   │                          Carwatch: planos e preços; Mota: opções e tipo de instalação
+    │   ├── contract-conditions.js fidelização, serviço por defeito, preços e adicionais (Fleet)
+    │   ├── contract-private-conditions.js condições do Carwatch e da Mota
     │   ├── contract-emergency.js  contactos de emergência
     │   ├── vehicle-classifier.js  tipologia automática (DUA e marca/modelo)
     │   ├── contract-validation.js avisos das viaturas e verificação antes de gerar
@@ -142,6 +216,8 @@ Cartrack-Document-Workspace/
     │   ├── contract-form.js       dados do cliente, IBAN, gravação/recuperação
     │   ├── contract-registry.js   campos do PDF ↔ dados do contrato
     │   ├── contract-generator.js  preenchimento do PDF AcroForm (pdf-lib) e folhas anexas
+    │   ├── contract-from-proposal.js proposta -> dados do contrato (funções puras)
+    │   ├── contract-review.js     indicadores das secções, pendentes, resumo
     │   └── contracts.js           liga documentos, CRM, gerar PDF, adicionar e limpar
     │
     ├── dashboard/dashboard.js     atalhos do Início
@@ -166,6 +242,16 @@ Cartrack-Document-Workspace/
 | Os campos do cliente do contrato | `js/contracts/contract-form.js` e `sidepanel.html` |
 | Um serviço do contrato ou adicional, o seu preço base ou as fidelizações | `js/contracts/contract-services.js` |
 | Que dados vão para cada campo do contrato PDF | `js/contracts/contract-registry.js` (e `buildContractValues` em `contracts.js`) |
+| Um novo modelo de contrato | `templates/contracts/`, `TEMPLATES` em `contract-services.js`, o registo em `contract-registry.js` e a opção em `sidepanel.html` |
+| Os planos/preços do Carwatch ou as opções da Mota | `js/contracts/contract-services.js` |
+| Os preços Vision (propostas **e** contratos: serviços, instalação, câmara extra, sensor de porta) | `js/core/catalog.js` |
+| O que passa de uma proposta para o contrato | `js/contracts/contract-from-proposal.js` |
+| O resumo do contrato | `describeContract` em `js/contracts/contracts.js` |
+| Para onde leva cada pendente | o 2.º argumento de cada `errors.push`/`warnings.push` em `checkContract` (`contract-validation.js`) |
+| O texto dos Comentários do contrato (Vision) | `visionComments` em `js/contracts/contracts.js` |
+| As cores do modo escuro | `assets/css/theme-dark.css` |
+| O painel de condições dos particulares | `js/contracts/contract-private-conditions.js` |
+| O que muda no painel com o modelo escolhido | atributos `data-templates` e `data-text-*` em `sidepanel.html` (aplicados por `applyTemplateView` em `contracts.js`) |
 | A sugestão de ligeiro/pesado e mercadorias/passageiros | `js/contracts/vehicle-classifier.js` |
 | O que impede ou avisa antes de gerar o contrato | `checkContract` em `js/contracts/contract-validation.js` |
 | A leitura do CRM | `js/core/crm.js` |
@@ -185,10 +271,10 @@ Cartrack-Document-Workspace/
 
 | Global | Ficheiro |
 |---|---|
-| `CTUtils`, `CTFormat`, `CTValidators`, `CTEvents`, `CTStorage`, `CTDialog`, `CTCrm`, `CTNavigation` | `js/core/` |
+| `CTTheme`, `CTCatalog`, `CTToast`, `CTUtils`, `CTFormat`, `CTValidators`, `CTEvents`, `CTStorage`, `CTDialog`, `CTCrm`, `CTNavigation` | `js/core/` |
 | `CT`, `CTStore`, `CTDoc`, `CTProposalServices`, `CTProposalForm`, `CTProposals` | `js/proposals/` |
 | `CTOcr`, `CTDocumentReader`, `CTDuaOcr`, `CTDocumentClassifier`, `CTCertificateParser`, `CTDuaParser`, `CTVehicleListParser`, `CTIbanParser`, `CTDocumentList`, `CTDocumentAI` | `js/documents/` |
-| `CTContractServices`, `CTContractValidation`, `CTContractConditions`, `CTContractEmergency`, `CTVehicleClassifier`, `CTContractVehicles`, `CTContractForm`, `CTContractRegistry`, `CTContractGen`, `CTContracts` | `js/contracts/` |
+| `CTContractServices`, `CTContractValidation`, `CTContractConditions`, `CTContractPrivateConditions`, `CTContractEmergency`, `CTVehicleClassifier`, `CTContractVehicles`, `CTContractForm`, `CTContractRegistry`, `CTContractGen`, `CTContractFromProposal`, `CTContractReview`, `CTContracts` | `js/contracts/` |
 | `CTDashboard`, `CTSettings` | `js/dashboard/`, `js/settings/` |
 
 ### Eventos (documentos → contratos)
@@ -198,6 +284,7 @@ Cartrack-Document-Workspace/
 | `ct:document-extracted` | `candidates` da Certidão Permanente |
 | `ct:dua-extracted` | `vehicle` { matricula, marca, modelo, ano, cor }, `confidence` { matricula, modelo } |
 | `ct:vehicle-list-extracted` | `vehicles` [ … ] |
+| `ct:proposal-to-contract` | `proposal` (estado da proposta); resposta `{ ok, message }` ou `{ cancelled }` |
 | `ct:iban-extracted` | `iban` (já validado) |
 
 ### Armazenamento (`chrome.storage.local`)

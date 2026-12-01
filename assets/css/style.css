@@ -507,8 +507,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 header { border-top-color: var(--ct-orange); border-bottom-color: var(--ct-orange); }
 .brand { color: var(--ct-ink); }
 .sub, .eyebrow, .panel h2 { color: var(--ct-orange-dark); }
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action) { background: var(--ct-orange); }
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):hover { background: var(--ct-orange-hover); }
+/* Botão principal (laranja). Os botões com estilo próprio ficam de fora:
+   sem esta exclusão eram pintados de laranja (ex.: "×" e "Remover" com
+   texto vermelho sobre laranja, quase ilegíveis). */
+button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close) { background: var(--ct-orange); }
+button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):hover { background: var(--ct-orange-hover); }
 button.secondary { background: #f3e8e1; color: #633b27; }
 button.secondary:hover { background: #f0ddd0; }
 input:focus, select:focus, textarea:focus,
@@ -534,3 +537,29 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .quick-arrow { color: var(--ct-orange); }
 .local-pill { background: #fff5ef; color: #9c4a20; }
+
+/* ---------- Botão de modo claro/escuro (cabeçalho, à direita) ----------
+   Com ID para não herdar o fundo laranja da regra genérica dos botões. */
+#themeToggle.theme-toggle {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #e3e7ee;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--ct-ink);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .16s, border-color .16s, color .16s;
+}
+
+#themeToggle.theme-toggle:hover {
+    border-color: var(--ct-orange);
+    background: var(--ct-orange-soft);
+    color: var(--ct-orange-dark);
+}
