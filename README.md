@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.5.0
+# CARTRACK DOCUMENT WORKSPACE — v2.6.0
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -303,11 +303,23 @@ Cartrack-Document-Workspace/
 - O contrato PDF não preenche a modalidade, o custo do equipamento nem os restantes periféricos (botão de pânico, sensores, MiFleet…): ficam os valores do modelo, editáveis no PDF.
 - O IBAN só é preenchido automaticamente para IBAN portugueses (PT, 25 caracteres) com dígito de controlo válido.
 - A lista de documentos fica só em memória durante a sessão; os bytes dos ficheiros não são guardados.
-- O seletor "Tipo de contrato" tem apenas o contrato Fleet.
+- Os contratos de particulares (Carwatch e Mota) não têm folhas anexas: o número de viaturas fica limitado às linhas do PDF (5 e 3).
+- Os dados pessoais dos particulares (nome, NIF, morada) não são lidos de documentos: preenchem-se à mão ou a partir do CRM.
 
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.6.0 — CONTRATOS DE PARTICULARES, VISION, MODO ESCURO E UX
+
+- Novos modelos de contrato para particulares: **Carwatch** (carros; planos Quick Base/Silver/Gold, 36 ou 12 meses, preços editáveis, até 5 viaturas) e **Mota** (4 opções de fidelização, com/sem ligação à bateria, janela de alertas, até 3 motas). O modelo escolhido fica guardado.
+- **Vision** no contrato Empresa / Frota: Road Vision, Dual Vision e Dual Vision AI (instalação 90,00 € por viatura); no Dual Vision AI, até 2 câmaras extra (2,00 €/mês + 50,00 € de instalação cada) e sensor de porta (1,50 €/mês). Os valores vão para os Comentários, Custo da Instalação, Sensor de porta e linhas "Outros" do PDF.
+- **Modo escuro** que segue o Chrome/sistema, com botão no cabeçalho (também na pré-visualização).
+- Contratos: indicadores por secção e secções recolhíveis, barra fixa com pendentes que levam ao campo, resumo do contrato, cartões de viatura recolhíveis com resumo, "Aplicar a todas", "Desfazer" ao remover, 1.ª linha dos contactos de emergência visível, confirmação ao trocar de modelo.
+- Propostas: linhas de serviço em cartões, todos os erros de uma vez com campos assinalados, máscara e validação da data, confirmação ao limpar, serviço pronto "Sensor de porta" e botão **"Criar contrato"** a partir da proposta.
+- Preços Vision partilhados por propostas e contratos (`js/core/catalog.js`).
+- Mensagens de estado com tipo (informação, sucesso, aviso, erro) e anunciadas por leitores de ecrã; texto informativo com pelo menos 11px.
+- Corrigido: botões "Remover viatura", "×" das linhas e "+ sub-pontos" pintados de laranja pela regra genérica dos botões (pouco contraste); nome do ficheiro descarregado com nomes acentuados ("JoãO"); dois fechos de tag soltos no `sidepanel.html`.
 
 ### VERSÃO 2.5.0 — ADICIONAIS COM CAN, TIPOLOGIA AUTOMÁTICA E TELEFONES
 
