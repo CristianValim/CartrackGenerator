@@ -8,7 +8,7 @@
      lista; cada pendente leva ao campo, à secção ou à viatura;
    - o "Resumo do contrato" (o que vai ser escrito no PDF).
 
-   A verificação é a mesma de "Gerar contrato PDF"
+   A verificação é a mesma de "Gerar contrato"
    (CTContractValidation.checkContract), corrida com um pequeno
    atraso depois de cada alteração (schedule()).
 

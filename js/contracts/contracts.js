@@ -805,14 +805,30 @@
         return rows;
     }
 
-    async function generateContract() {
-        const button = $("generateContract");
+    const GENERATE_BUTTONS = {
+        compressed: { id: "generateContract", label: "Gerar contrato comprimido" },
+        editable: { id: "generateContractEditable", label: "Gerar contrato editável" }
+    };
+
+    /** Mensagem final: num PDF comprimido os campos em branco preenchem-se à mão. */
+    function generatedStatus(values, result) {
+        const message = generatedMessage(values, result);
+        return result.editable
+            ? message + "\n(PDF editável.)"
+            : message.replace("Completa no PDF", "PDF comprimido, não editável: completa no papel");
+    }
+
+    async function generateContract(mode = "compressed") {
+        const editable = mode === "editable";
+        const { id, label } = GENERATE_BUTTONS[editable ? "editable" : "compressed"];
+        const button = $(id);
+        const buttons = Object.values(GENERATE_BUTTONS).map(item => $(item.id)).filter(Boolean);
         const template = Form.getTemplate();
         const definition = root.CTContractRegistry.get(template);
 
         if (!button || !definition) return;
 
-        button.disabled = true;
+        buttons.forEach(item => { item.disabled = true; });
         button.textContent = "A verificar dados…";
 
         try {
@@ -848,22 +864,22 @@
             button.textContent = "A preencher o contrato…";
 
             const pdfBytes = await fetchAsset(definition.file);
-            const result = await root.CTContractGen.fill(definition, values, pdfBytes);
+            const result = await root.CTContractGen.fill(definition, values, pdfBytes, { editable });
 
             downloadBlob(
                 new Blob([result.bytes], { type: "application/pdf" }),
                 definition.downloadName(safeFileName(values.company))
             );
 
-            Form.setStatus(generatedMessage(values, result), "success");
+            Form.setStatus(generatedStatus(values, result), "success");
 
         } catch (error) {
             console.error("[Cartrack Contratos] Erro ao gerar o contrato:", error);
             Form.setStatus("Erro ao gerar o contrato: " + error.message, "error");
 
         } finally {
-            button.disabled = false;
-            button.textContent = "Gerar contrato PDF";
+            buttons.forEach(item => { item.disabled = false; });
+            button.textContent = label;
         }
     }
 
@@ -1012,7 +1028,8 @@
         $("addContractVehicle")?.addEventListener("click", () => Vehicles.add());
         $("clearContract")?.addEventListener("click", clearContract);
         $("importContractCrm")?.addEventListener("click", importFromCrm);
-        $("generateContract")?.addEventListener("click", generateContract);
+        $("generateContract")?.addEventListener("click", () => generateContract("compressed"));
+        $("generateContractEditable")?.addEventListener("click", () => generateContract("editable"));
 
         on(NAMES.CERTIFICATE_EXTRACTED, event =>
             respond(event, () => applyCertificate(event.detail.candidates)));

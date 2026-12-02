@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cartrack Proposal Generator",
-  "version": "2.9.2",
+  "version": "2.9.3",
   "description": "Cartrack — gestão de propostas, contratos e automatização documental local",
   "permissions": [
     "storage",

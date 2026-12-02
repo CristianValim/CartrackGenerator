@@ -711,8 +711,13 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         flushParagraph();
         flushList();
 
-        return blocks.join("");
+        // O editor do MiCRM (e muitos clientes de email) mostra os <p> sem margem:
+        // a linha em branco entre parágrafos tem de ser um parágrafo vazio, como
+        // fica quando se escreve à mão no CRM (Enter duas vezes).
+        return blocks.join(EMPTY_PARAGRAPH);
     }
+
+    const EMPTY_PARAGRAPH = "<p>&nbsp;</p>";
 
     root.CTShareTemplates = {
         CATEGORIES,

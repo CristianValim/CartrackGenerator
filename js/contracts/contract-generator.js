@@ -194,6 +194,116 @@
     }
 
     /* ------------------------------------------------------------
+       PDF NÃO EDITÁVEL (flatten)
+       O pdf-lib só consegue "achatar" um campo que tenha aparência.
+       Os campos do modelo que ficaram vazios e sem aparência recebem
+       uma (vazia); campos de outros tipos sem aparência (ex.: assinatura
+       digital) são removidos — no papel assina-se à mão.
+       ------------------------------------------------------------ */
+
+    function flattenForm(form, fonts) {
+        const { PDFTextField, PDFCheckBox, PDFRadioGroup, PDFRef, PDFDict, PDFName } = root.PDFLib;
+        const isToggle = field => field instanceof PDFCheckBox || field instanceof PDFRadioGroup;
+
+        /** A mesma verificação que o pdf-lib faz antes de achatar um widget. */
+        function canFlatten(field, widget) {
+            try {
+                const normal = widget.getNormalAppearance();
+                if (normal instanceof PDFRef) return true;
+                if (isToggle(field) && normal instanceof PDFDict) {
+                    const state = field.acroField.getValue();
+                    return (normal.get(state) ?? normal.get(PDFName.of("Off"))) instanceof PDFRef;
+                }
+                return false;
+            } catch (_) {
+                return false;   // sem aparência nenhuma
+            }
+        }
+
+        const ready = field => field.acroField.getWidgets().every(widget => canFlatten(field, widget));
+        const isChecked = field => {
+            try { return field instanceof PDFCheckBox ? field.isChecked() : Boolean(field.getSelected?.()); }
+            catch (_) { return false; }
+        };
+
+        // Aparência vazia (ex.: caixa por assinalar sem estado "Off"): no papel fica igual.
+        // Nota: o removeField do pdf-lib faz a mesma verificação e falharia nestes campos.
+        const context = form.doc.context;
+        const blank = widget => {
+            const rect = widget.getRectangle();
+            const stream = context.formXObject([], {
+                BBox: context.obj([0, 0, Math.abs(rect.width), Math.abs(rect.height)])
+            });
+            widget.setNormalAppearance(context.register(stream));
+        };
+
+        // Vários widgets do modelo têm o retângulo invertido (canto superior primeiro,
+        // altura negativa). Os leitores normalizam-no, mas o flatten do pdf-lib desenha
+        // a aparência a partir desse canto: o visto ficava uma caixa acima do sítio.
+        form.getFields().forEach(field => {
+            field.acroField.getWidgets().forEach(widget => {
+                const rect = widget.getRectangle();
+                if (rect.width >= 0 && rect.height >= 0) return;
+
+                widget.setRectangle({
+                    x: Math.min(rect.x, rect.x + rect.width),
+                    y: Math.min(rect.y, rect.y + rect.height),
+                    width: Math.abs(rect.width),
+                    height: Math.abs(rect.height)
+                });
+            });
+        });
+
+        // Os leitores de PDF mostram um fundo claro atrás das caixas de seleção,
+        // que se perde ao achatar. Guarda-se onde estão para o desenhar depois.
+        const pageOf = new Map();
+        form.doc.getPages().forEach(page => {
+            const annots = page.node.Annots();
+            if (!annots) return;
+            for (let i = 0; i < annots.size(); i++) pageOf.set(annots.lookup(i), page);
+        });
+
+        const shades = [];
+        form.getFields().filter(isToggle).forEach(field => {
+            field.acroField.getWidgets().forEach(widget => {
+                const page = pageOf.get(widget.dict);
+                if (page) shades.push({ page, rect: widget.getRectangle() });
+            });
+        });
+
+        const hasText = field => {
+            try { return Boolean(field.getText()); } catch (_) { return false; }
+        };
+
+        form.getFields().forEach(field => {
+            if (ready(field)) return;
+
+            // Só se gera aparência para campos com conteúdo. Num campo vazio, a
+            // aparência gerada pinta o fundo/contorno do campo (faixas brancas
+            // por cima da tabela); fica antes uma aparência vazia, como no papel.
+            try {
+                if (field instanceof PDFTextField && hasText(field)) field.updateAppearances(fonts.regular);
+                else if (isToggle(field) && isChecked(field)) field.defaultUpdateAppearances();
+            } catch (error) {
+                console.warn(`[Cartrack PDF] Não foi possível gerar a aparência de ${field.getName()}:`, error);
+            }
+
+            field.acroField.getWidgets().forEach(widget => {
+                if (!canFlatten(field, widget)) blank(widget);
+            });
+        });
+
+        form.flatten({ updateFieldAppearances: false });
+
+        // Fundo claro das caixas, por cima do que o flatten desenhou mas em modo
+        // "Multiply": tinge o branco da caixa e o visto continua preto e visível.
+        const { rgb, BlendMode } = root.PDFLib;
+        shades.forEach(({ page, rect: { x, y, width, height } }) => {
+            page.drawRectangle({ x, y, width, height, color: rgb(0.91, 0.92, 0.97), blendMode: BlendMode.Multiply });
+        });
+    }
+
+    /* ------------------------------------------------------------
        PREENCHIMENTO
        ------------------------------------------------------------ */
 
@@ -202,9 +312,11 @@
      * values: { <chave>: texto, vehicles: [{ matricula, marca, modelo, ano, cor }] }
      * bytes:  ArrayBuffer do PDF original
      *
-     * Devolve { bytes: Uint8Array, annexPages, vehicleCount }.
+     * options: { editable: true } mantém o formulário editável (sem flatten).
+     *
+     * Devolve { bytes: Uint8Array, annexPages, vehicleCount, editable }.
      */
-    async function fill(def, values, bytes) {
+    async function fill(def, values, bytes, { editable = false } = {}) {
         const { PDFDocument, StandardFonts } = root.PDFLib;
 
         const pdf = await PDFDocument.load(bytes);
@@ -362,9 +474,18 @@
 
         // Só os campos preenchidos têm a aparência regenerada (o PDF abre igual
         // em qualquer leitor); os restantes ficam exatamente como no modelo.
-        const output = await pdf.save({ updateFieldAppearances: false });
+        // Comprimido (por defeito): os campos passam a fazer parte da página e o
+        // PDF deixa de ser editável. Editável: o formulário fica como no modelo.
+        let output;
 
-        return { bytes: output, annexPages, vehicleCount: vehicles.length };
+        if (editable) {
+            output = await pdf.save({ updateFieldAppearances: false });
+        } else {
+            flattenForm(form, fonts);
+            output = await pdf.save({ updateFieldAppearances: false, useObjectStreams: true });
+        }
+
+        return { bytes: output, annexPages, vehicleCount: vehicles.length, editable };
     }
 
     root.CTContractGen = { fill };

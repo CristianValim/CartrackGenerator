@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.9.2
+# CARTRACK DOCUMENT WORKSPACE — v2.9.3
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -26,12 +26,12 @@ Os dados já guardados (propostas, contrato, assinatura) são mantidos: as chave
   - "Limpar proposta" pede confirmação.
 - **Contratos** (resumo das ajudas ao preenchimento):
   - Cada secção (Dados do Cliente, Condições, Viaturas) tem um indicador ("✓", "1 aviso", "2 erros") e pode ser recolhida.
-  - A **barra fixa** no fundo mostra os pendentes ("4 erros · 2 avisos por rever"): cada um leva ao campo ou à viatura. A verificação é a mesma de "Gerar contrato PDF" e corre enquanto se preenche.
+  - A **barra fixa** no fundo mostra os pendentes ("4 erros · 2 avisos por rever"): cada um leva ao campo ou à viatura. A verificação é a mesma de "Gerar contrato" e corre enquanto se preenche.
   - O **Resumo do contrato** mostra o que vai para os campos principais do PDF (serviço mensal, instalação, adicionais, comentários…).
   - Viaturas: cartões que se recolhem numa linha de resumo ("AA-11-BB · RENAULT CLIO · CN5 · Ligeiro Merc."), Marca/Modelo e Ano/Cor lado a lado, e **"Aplicar a todas"** (tipologia e serviço no Fleet; plano e tempo no Carwatch), com "Desfazer". Remover uma viatura ou um contacto também tem "Desfazer".
   - A 1.ª linha dos contactos de emergência (gerente ou titular) aparece no painel, só de leitura.
   - Mudar para um modelo com menos linhas do que as viaturas do contrato pede confirmação.
-- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), o Cartão de Cidadão ou Passaporte, os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato PDF** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
+- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), o Cartão de Cidadão ou Passaporte, os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato comprimido** (PDF não editável) ou **Gerar contrato editável** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
 
 ### Enviar pelo CRM (MiCRM) e por WhatsApp
 
@@ -47,7 +47,7 @@ Nas barras de ações de Propostas e Contratos há **Enviar pelo CRM** e **Envia
 
 ### Contrato PDF
 
-Ao clicar em **Gerar contrato PDF**, a extensão verifica primeiro os dados:
+Ao clicar em **Gerar contrato comprimido** ou **Gerar contrato editável**, a extensão verifica primeiro os dados:
 
 - **Impedem a geração** (aparecem na linha de estado): faltar o nome, NIF válido, morada, código postal (0000-000) ou localidade; não haver viaturas; uma viatura sem matrícula válida (incluindo as provisórias); IBAN preenchido mas inválido.
 - **Pedem confirmação** (janela "Gerar o contrato com avisos?"): sem IBAN, telefone ou e-mail; e-mail com formato estranho; viatura sem marca, modelo, ano, cor ou tipologia; tipologia "Outros" sem descrição; serviço a 0,00 €; leitura OCR ainda por confirmar.
@@ -333,6 +333,17 @@ Cartrack-Document-Workspace/
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.9.3 — CONTRATO COMPRIMIDO OU EDITÁVEL E OPÇÕES SL3/SL4
+
+- Dois botões: **Gerar contrato comprimido** e **Gerar contrato editável**.
+  - **Comprimido:** o PDF é **achatado** (flatten), ou seja, os campos do formulário passam a fazer parte da página e o ficheiro deixa de ser editável. É também gravado comprimido (object streams). Os campos em branco (data, local, assinaturas…) completam-se no papel.
+  - **Editável:** o PDF sai como até aqui, com o formulário editável.
+- No PDF comprimido, os vistos (✓) ficam no sítio certo. Vários campos do modelo têm o retângulo invertido e, sem esta correção, o visto saía uma caixa acima.
+- No PDF comprimido, os campos vazios já não pintam faixas brancas por cima da tabela de viaturas.
+- Email pelo CRM (e "copiar email"): os parágrafos passam a ficar separados por uma linha em branco. O editor do MiCRM mostra os parágrafos sem espaço entre eles e, sem esta linha, o texto aparecia todo junto.
+- No PDF comprimido, as caixas de seleção mantêm o fundo lilás muito claro que os leitores de PDF mostram nos formulários. Assim continua a ver-se onde se assinala, também no papel.
+- Contrato de motas: as opções passam a chamar-se **Com ligação direta na bateria (SL4)** e **Sem ligação direta na bateria (SL3)**.
 
 ### VERSÃO 2.9.2 — CLIENTES SEM DOCUMENTO PORTUGUÊS E VIATURAS SEM DUA
 

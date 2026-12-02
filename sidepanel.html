@@ -809,9 +809,17 @@
                     Importa os dados do CRM ou preenche os campos manualmente.
                 </div>
 
-                <button id="generateContract" type="button">
-                    Gerar contrato PDF
-                </button>
+                <!-- Comprimido: PDF achatado, não editável. Editável: formulário do modelo. -->
+                <div class="action-secondary action-generate">
+                    <button id="generateContract" type="button"
+                            title="PDF comprimido e não editável (os campos passam a fazer parte da página)">
+                        Gerar contrato comprimido
+                    </button>
+                    <button id="generateContractEditable" class="secondary" type="button"
+                            title="PDF com os campos do formulário editáveis">
+                        Gerar contrato editável
+                    </button>
+                </div>
 
                 <!-- Envio do contrato / pedido de documentos pelo MiCRM ou WhatsApp (js/sharing/). -->
                 <div class="action-secondary action-share">

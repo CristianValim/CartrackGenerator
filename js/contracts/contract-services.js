@@ -230,8 +230,8 @@
     };
 
     const MOTA_BATTERY = {
-        com: { id: "com", label: "Com ligação direta na bateria", hint: "A bateria do equipamento está sempre carregada; risco de descarga da bateria da mota em paragens prolongadas." },
-        sem: { id: "sem", label: "Sem ligação direta na bateria", hint: "O equipamento só carrega com a ignição ligada; risco de descarga da bateria do equipamento após paragem." }
+        com: { id: "com", label: "Com ligação direta na bateria (SL4)", hint: "A bateria do equipamento está sempre carregada; risco de descarga da bateria da mota em paragens prolongadas." },
+        sem: { id: "sem", label: "Sem ligação direta na bateria (SL3)", hint: "O equipamento só carrega com a ignição ligada; risco de descarga da bateria do equipamento após paragem." }
     };
 
     const motaDefaults = () => ({
