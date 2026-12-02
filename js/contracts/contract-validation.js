@@ -302,9 +302,17 @@
         // Serviços adicionais
         const extras = values.extras || {};
 
-        ["did", "tacografo", "imobilizacao"].forEach(id => {
+        ["did", "tacografo", "imobilizacao", "inibicao"].forEach(id => {
             if (extras[id]?.enabled && Number.isNaN(Services.parsePrice(extras[id].price))) {
                 errors.push(`Indica um valor válido para o adicional ${Services.EXTRAS[id].label}.`, "contractExtras");
+            }
+        });
+
+        // Adicionais que dependem de outro (Inibição de arranque -> DID).
+        Services.EXTRA_ORDER.forEach(id => {
+            const requires = Services.EXTRAS[id].requires;
+            if (requires && extras[id]?.enabled && !extras[requires]?.enabled) {
+                errors.push(`${Services.EXTRAS[id].label} requer ${Services.EXTRAS[requires].label}: ativa-o.`, "contractExtras");
             }
         });
 

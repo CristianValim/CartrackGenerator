@@ -451,6 +451,29 @@
                 row.dataset.enabled = String(extra.enabled);
                 if (definition.billing === "escolha") controls.hidden = !extra.enabled;
 
+                // Dependências (ex.: Inibição de arranque requer DID): liga o requisito
+                // ao ativar; desliga o dependente quando o requisito é desligado.
+                let dependencyChanged = false;
+                if (extra.enabled && definition.requires && !state.extras[definition.requires]?.enabled) {
+                    state.extras[definition.requires].enabled = true;
+                    dependencyChanged = true;
+                }
+                if (!extra.enabled) {
+                    Services.EXTRA_ORDER.forEach(otherId => {
+                        if (Services.EXTRAS[otherId].requires === id && state.extras[otherId]?.enabled) {
+                            state.extras[otherId].enabled = false;
+                            dependencyChanged = true;
+                        }
+                    });
+                }
+                if (dependencyChanged) {
+                    const switched = extra.enabled && definition.requiresCan && ensureCanService();
+                    renderExtras();
+                    refreshCanState(switched);
+                    onChange({ canRequired: true, defaultServiceChanged: switched });
+                    return;
+                }
+
                 // DID, Tacógrafo e Outro só existem com CTG3 + CAN: muda o serviço.
                 const switched = extra.enabled && definition.requiresCan && ensureCanService();
 
@@ -459,6 +482,14 @@
             });
 
             row.append(toggle, controls, hint);
+
+            if (definition.note) {
+                const note = document.createElement("small");
+                note.className = "contract-extra-note";
+                note.textContent = definition.note;
+                row.appendChild(note);
+            }
+
             host.appendChild(row);
         });
 

@@ -494,7 +494,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 /* Ocultação de secções controlada pela navegação */
-#dashboardPanel[hidden], #proposalsPanel[hidden], #contractsPanel[hidden], #profileEditor[hidden] {
+#dashboardPanel[hidden], #proposalsPanel[hidden], #contractsPanel[hidden], #profileEditor[hidden], #shareTemplatesEditor[hidden] {
     display: none !important;
 }
 

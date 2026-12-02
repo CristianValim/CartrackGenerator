@@ -690,6 +690,14 @@ label.contract-extra-toggle {
     color: #3d4757;
 }
 
+.private-price-value {
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 .private-price-grid input {
     width: 100%;
     margin: 0;
@@ -901,6 +909,59 @@ button.emergency-contact-remove {
 
 .vehicle-card input.vehicle-type-other {
     margin-top: 6px;
+}
+
+/* Tipologia numa linha de botões (contract-vehicles.js) */
+.vehicle-card .vehicle-type-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.vehicle-card label.vehicle-type-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    margin: 0;
+    padding: 4px 9px;
+    border: 1px solid #e3d6cd;
+    border-radius: 999px;
+    background: #fff;
+    color: #4a5568;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.vehicle-card label.vehicle-type-chip:hover { border-color: var(--ct-orange-border, #f5c5a8); }
+
+.vehicle-card label.vehicle-type-chip input[type="radio"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.vehicle-card label.vehicle-type-chip:has(input:checked) {
+    border-color: var(--ct-orange, #f47735);
+    background: var(--ct-orange-soft, #fff1e8);
+    color: var(--ct-orange-dark, #c9531d);
+}
+
+.vehicle-card label.vehicle-type-chip:has(input:focus-visible) {
+    outline: 2px solid var(--ct-orange, #f47735);
+    outline-offset: 1px;
+}
+
+/* Nota de um adicional (ex.: Inibição de arranque requer DID) */
+.contract-extra-note {
+    display: block;
+    margin-top: 2px;
+    color: #657080;
+    font-size: 11px;
 }
 
 .vehicle-card label.vehicle-service {

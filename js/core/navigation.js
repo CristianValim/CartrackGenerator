@@ -20,7 +20,7 @@
         dashboard: { panel: "dashboardPanel", tab: "tabDashboard" },
         proposals: { panel: "proposalsPanel", tab: "tabProposals" },
         contracts: { panel: "contractsPanel", tab: "tabContracts" },
-        settings: { panel: "profileEditor", tab: "tabSettings" }
+        settings: { panel: ["profileEditor", "shareTemplatesEditor"], tab: "tabSettings" }
     };
 
     const enterHooks = {};
@@ -30,10 +30,13 @@
 
         Object.entries(VIEWS).forEach(([key, { panel, tab }]) => {
             const active = key === view;
-            const panelElement = $(panel);
             const button = $(tab);
 
-            if (panelElement) panelElement.hidden = !active;
+            // Uma vista pode ter vários painéis (Config.: assinatura + modelos de mensagem).
+            [].concat(panel).forEach(id => {
+                const panelElement = $(id);
+                if (panelElement) panelElement.hidden = !active;
+            });
 
             if (button) {
                 button.classList.toggle("active", active);

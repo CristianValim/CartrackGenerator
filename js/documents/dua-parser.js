@@ -43,7 +43,20 @@
         [/\bSKODA\b/i, "SKODA"], [/\bSEAT\b/i, "SEAT"],
         [/\bVOLKSWAGEN\b|\bVW\b/i, "VOLKSWAGEN"],
         [/\bBMW\b/i, "BMW"], [/\bAUDI\b/i, "AUDI"],
-        [/\bDACIA\b/i, "DACIA"]
+        [/\bDACIA\b/i, "DACIA"],
+        [/\bMAZDA\b/i, "MAZDA"], [/\bTESLA\b/i, "TESLA"], [/\bMINI\b/i, "MINI"],
+        [/\bPORSCHE\b/i, "PORSCHE"], [/\bLAND\s*ROVER\b/i, "LAND ROVER"], [/\bJEEP\b/i, "JEEP"],
+        [/\bALFA\s*ROMEO\b/i, "ALFA ROMEO"], [/\bLEXUS\b/i, "LEXUS"], [/\bSUBARU\b/i, "SUBARU"],
+        [/\bCUPRA\b/i, "CUPRA"], [/\bSMART\b/i, "SMART"], [/\bJAGUAR\b/i, "JAGUAR"],
+        [/\bCHEVROLET\b/i, "CHEVROLET"], [/\bBYD\b/i, "BYD"], [/\bPOLESTAR\b/i, "POLESTAR"],
+        // Motos
+        [/\bMV\s*AGUSTA\b/i, "MV AGUSTA"], [/\bYAMAHA\b/i, "YAMAHA"], [/\bKAWASAKI\b/i, "KAWASAKI"],
+        [/\bSUZUKI\b/i, "SUZUKI"], [/\bDUCATI\b/i, "DUCATI"], [/\bKTM\b/i, "KTM"],
+        [/\bTRIUMPH\b/i, "TRIUMPH"], [/\bHARLEY[- ]?DAVIDSON\b/i, "HARLEY-DAVIDSON"],
+        [/\bAPRILIA\b/i, "APRILIA"], [/\bPIAGGIO\b/i, "PIAGGIO"], [/\bVESPA\b/i, "VESPA"],
+        [/\bBENELLI\b/i, "BENELLI"], [/\bROYAL\s*ENFIELD\b/i, "ROYAL ENFIELD"], [/\bKYMCO\b/i, "KYMCO"],
+        [/\bSYM\b/i, "SYM"], [/\bHUSQVARNA\b/i, "HUSQVARNA"], [/\bMOTO\s*GUZZI\b/i, "MOTO GUZZI"],
+        [/\bCF\s*MOTO\b/i, "CFMOTO"], [/\bZONTES\b/i, "ZONTES"], [/\bVOGE\b/i, "VOGE"]
     ];
 
     // Modelos sem algarismos aceites no campo D.3.
@@ -107,7 +120,9 @@
             .replace(/[OQD]/g, "0")
             .replace(/[IL|]/g, "1")
             .replace(/S/g, "5")
-            .replace(/B/g, "8");
+            .replace(/B/g, "8")
+            .replace(/Z/g, "7")   // "BAZORI" -> BA-70-…
+            .replace(/G/g, "6");
 
         for (const format of PLATE_FORMATS) {
             const candidate = groups.map((group, index) =>
@@ -165,7 +180,12 @@
         const dateValue = findLineValue(/^B\s*[.:)\-–]?\s*(.*)$/i) ||
             (source.match(/(?:^|\s)B\s+(.{1,24}?)(?=\s+(?:C|D\s*[.]?\s*1|I)\b|$)/im)?.[1] || "");
 
-        return String(dateValue).match(/\b(?:19|20)\d{2}\b/)?.[0] || "";
+        const year = String(dateValue).match(/\b(?:19|20)\d{2}\b/)?.[0];
+        if (year) return year;
+
+        // Cartão novo: o OCR lê muitas vezes o código "B" como "8"
+        // ("8 2012-05-08 1 2023-05-09"); a 1.ª data dessa linha é a 1.ª matrícula.
+        return source.match(/^\s*[B8]\s*[.:)\-–]?\s*((?:19|20)\d{2})-\d{2}-\d{2}\b/m)?.[1] || "";
     }
 
     /* ------------------------------------------------------------
@@ -176,7 +196,39 @@
         const makeValue = findLineValue(/^D\s*[.]?\s*1\s*[:.)\-–]?\s*(.*)$/i) ||
             (source.match(/(?:^|\s)D\s*[.]?\s*1\s+(.{1,45}?)(?=\s+D\s*[.]?\s*[23]\b|\s+E\b|\s+F[.]|$)/im)?.[1] || "");
 
-        return firstRuleMatch(MAKE_RULES, makeValue);
+        return firstRuleMatch(MAKE_RULES, makeValue) || nearMake(makeValue);
+    }
+
+    // Marcas para a correção de uma letra trocada pelo OCR ("AMW" -> BMW).
+    const FUZZY_MAKES = [
+        "RENAULT", "SCANIA", "MERCEDES", "VOLVO", "IVECO", "FORD", "PEUGEOT", "CITROEN", "FIAT",
+        "TOYOTA", "OPEL", "NISSAN", "MITSUBISHI", "ISUZU", "HONDA", "HYUNDAI", "SKODA", "SEAT",
+        "VOLKSWAGEN", "BMW", "AUDI", "DACIA"
+    ];
+
+    /** Uma letra trocada, a mais ou a menos. */
+    function oneEditApart(a, b) {
+        if (Math.abs(a.length - b.length) > 1) return false;
+        let i = 0, j = 0, edits = 0;
+        while (i < a.length && j < b.length) {
+            if (a[i] === b[j]) { i++; j++; continue; }
+            if (++edits > 1) return false;
+            if (a.length > b.length) i++;
+            else if (a.length < b.length) j++;
+            else { i++; j++; }
+        }
+        return edits + (a.length - i) + (b.length - j) <= 1;
+    }
+
+    /** Primeira palavra do D.1 a uma letra de uma única marca conhecida. */
+    function nearMake(value) {
+        const word = String(value).toUpperCase().match(/[A-Z]{3,}/)?.[0] || "";
+        if (!word) return "";
+
+        const hits = FUZZY_MAKES.filter(make => oneEditApart(word, make));
+        if (hits.length !== 1) return "";
+
+        return firstRuleMatch(MAKE_RULES, hits[0] === "MERCEDES" ? "MERCEDES-BENZ" : hits[0] === "CITROEN" ? "CITROËN" : hits[0]);
     }
 
     /* ------------------------------------------------------------
@@ -242,6 +294,15 @@
 
         for (const candidate of candidates) {
             const modelo = cleanModel(candidate);
+            if (modelo) return modelo;
+        }
+
+        // Lixo do OCR à direita do valor ("116ed Ppa enna 5"): tenta só a
+        // primeira palavra, se tiver letras e algarismos (ex.: "116ED", "A3").
+        for (const candidate of candidates) {
+            const first = String(candidate).trim().split(/\s+/)[0] || "";
+            if (!/\d/.test(first) || !/[A-Z]/i.test(first)) continue;
+            const modelo = cleanModel(first);
             if (modelo) return modelo;
         }
 
@@ -338,7 +399,7 @@
         // Linhas sem compactar espaços (usadas no D.3).
         const rawLines = source.split("\n").map(line => line.replace(/\t/g, "   "));
 
-        return {
+        const result = {
             matricula: extractPlate(source, findLineValues),
             marca: extractMake(source, findLineValue),
             modelo: extractModel(source, rawLines),
@@ -346,6 +407,61 @@
             cor: extractColor(source, findLineValue),
             typeHints: extractTypeHints(source)
         };
+
+        return fillFromLabels(result, lines);
+    }
+
+    /* ------------------------------------------------------------
+       DOCUMENTOS SEM CÓDIGOS DO DUA
+       Declaração de compra do stand, livrete antigo…: campos com
+       rótulo ("MARCA MV AGUSTA", "MODELO SUPERVELOCE S", "COR CINZA &
+       OUTRAS", "MATRÍCULA CM-50-ST", "DATA MATRÍCULA 14/10/2026").
+       Só preenchem o que os códigos não deram.
+       ------------------------------------------------------------ */
+
+    function fillFromLabels(result, lines) {
+        // Valor de um campo com rótulo: "MARCA MV AGUSTA", "MARCA: MV AGUSTA"
+        // ou o rótulo sozinho numa linha e o valor na seguinte.
+        const label = (name, maxLength = 40) => {
+            const inline = new RegExp(String.raw`^(?:${name})\s*[:.]?\s+(.{1,${maxLength}})$`, "i");
+            const bare = new RegExp(String.raw`^(?:${name})\s*[:.]?$`, "i");
+
+            for (let i = 0; i < lines.length; i++) {
+                const match = lines[i].match(inline);
+                if (match && match[1].trim()) return match[1].trim();
+                if (bare.test(lines[i]) && lines[i + 1] && lines[i + 1].length <= maxLength) return lines[i + 1].trim();
+            }
+            return "";
+        };
+
+        const clean = value => String(value).replace(/\s+/g, " ").replace(/[|¦].*$/, "").trim().toUpperCase();
+
+        if (!result.marca) {
+            const value = label("marca");
+            if (value.length >= 2) result.marca = firstRuleMatch(MAKE_RULES, value) || clean(value);
+        }
+
+        if (!result.modelo) {
+            const value = label("modelo|designa[çc][ãa]o comercial");
+            if (value) result.modelo = clean(value);
+        }
+
+        if (!result.cor) {
+            const value = label("cor");
+            if (value.length >= 3) result.cor = firstRuleMatch(COLOR_RULES, value.replace(/\s*(?:&|E)\s+OUTRAS?\b.*$/i, ""));
+        }
+
+        if (!result.matricula) {
+            const plate = strictPlate(label("matr[íi]cula", 12));
+            if (plate) result.matricula = plate.match(/.{2}/g).join("-");
+        }
+
+        if (!result.ano) {
+            const value = label(String.raw`data\s+(?:da\s+)?(?:1\.?ª\s+|primeira\s+)?matr[íi]cula`, 60);
+            result.ano = value.match(/\b(?:19|20)\d{2}\b/)?.[0] || "";
+        }
+
+        return result;
     }
 
     root.CTDuaParser = { parse };

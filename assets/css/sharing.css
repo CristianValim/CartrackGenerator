@@ -1,0 +1,255 @@
+/* ============================================================
+   CARTRACK — ENVIO PELO MiCRM / WHATSAPP (js/sharing/)
+
+   Janela "Enviar" (#shareSheet), botões nas barras de ações,
+   atalho no Início e editor de modelos (Config.).
+   Inclui as cores do modo escuro no fim do ficheiro.
+   ============================================================ */
+
+/* ---------- Botões nas barras de ações ---------- */
+
+.action-share { margin-top: 6px; }
+
+.message-icon { color: #8a4b12; background: #fff1e0; }
+
+/* ---------- Janela ---------- */
+
+.share-backdrop {
+    align-items: stretch;
+    padding: 10px;
+}
+
+.share-sheet {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;               /* sem isto o conteúdo alarga a janela para lá do painel */
+    max-width: 560px;
+    max-height: 100%;
+    margin: 0 auto;
+    border: 1px solid #f1dfd4;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 18px 55px rgba(20, 28, 38, .24);
+    overflow: hidden;
+    animation: ct-modal-in .16s ease-out;
+}
+
+.share-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px 6px;
+}
+
+.share-head h2 {
+    margin: 0;
+    color: var(--ct-ink);
+    font-size: 16px;
+}
+
+button.share-close {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent !important;
+    color: #657080;
+    font-size: 22px;
+    line-height: 1;
+}
+
+button.share-close:hover { background: #f1f3f6 !important; color: #26313b; }
+
+.share-channels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 0 14px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #f1f3f6;
+}
+
+button.share-channel {
+    margin: 0;
+    padding: 8px 6px;
+    border-radius: 6px;
+    background: transparent !important;
+    color: #4a5568;
+    font-size: 12px;
+}
+
+button.share-channel[aria-selected="true"] {
+    background: #fff !important;
+    color: var(--ct-orange-dark);
+    box-shadow: 0 1px 3px rgba(24, 39, 75, .15);
+}
+
+.share-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 14px 10px;
+    overflow-y: auto;
+}
+
+.share-actions {
+    padding: 8px 14px 12px;
+    border-top: 1px solid #e4e8ef;
+    background: #f4f6fa;
+}
+
+.share-actions button { margin: 0 0 4px; }
+.share-actions .small { margin: 4px 0 0; }
+
+label.share-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+label.share-check input {
+    display: inline-block;
+    width: auto;
+    margin: 0;
+    padding: 0;
+}
+
+label.share-check-inline { align-self: flex-end; margin-bottom: 10px; }
+
+/* ---------- Campos ---------- */
+
+.share-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+}
+
+.share-row > label { flex: 0 0 auto; }
+.share-row > .share-grow { flex: 1 1 160px; }
+
+.share-textarea {
+    display: block;
+    width: 100%;
+    margin-top: 5px;
+    padding: 9px;
+    border: 1px solid #d8dee8;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+    font: 12.5px/1.5 Arial, sans-serif;
+    resize: vertical;
+}
+
+.share-hint {
+    display: block;
+    margin-top: 3px;
+    color: #657080;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+/* display:flex/block nas classes acima anulariam o atributo hidden */
+.share-row[hidden],
+.share-hint[hidden] { display: none; }
+
+button.share-small-button {
+    width: auto;
+    margin: 8px 0;
+    padding: 6px 10px;
+    font-size: 11px;
+}
+
+#shareStatus:empty,
+#shareEditStatus:empty { display: none; }
+
+.share-tokens code {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #f1f3f6;
+    font-size: 11px;
+}
+
+
+/* ---------- Ícone do WhatsApp (SVG injetado por sharing.js) ---------- */
+
+.wa-icon {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-right: 5px;
+    vertical-align: -3px;
+}
+
+/* ---------- Propostas de particulares (documento fixo) ---------- */
+
+.fixed-proposals {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 1px dashed #d8dee8;
+    border-radius: 8px;
+}
+
+.fixed-proposals-title {
+    display: block;
+    margin-bottom: 6px;
+    color: #4a5568;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.fixed-proposals-title small { color: #657080; font-weight: 400; }
+
+.fixed-proposals-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.fixed-proposals-buttons button { margin: 0; padding: 7px 6px; font-size: 12px; }
+
+/* ---------- Lembrete do anexo manual ---------- */
+
+.share-attach-reminder {
+    margin: 8px 0 0;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--ct-orange-soft);
+    color: #8a4b12;
+}
+/* ---------- Modo escuro ---------- */
+
+[data-theme="dark"] .message-icon { color: #ffb38a; background: #3a2519; }
+
+[data-theme="dark"] .share-sheet {
+    border-color: var(--dk-border);
+    background: var(--dk-surface);
+}
+
+[data-theme="dark"] button.share-close { color: var(--dk-muted); }
+[data-theme="dark"] button.share-close:hover { background: var(--dk-surface-2) !important; color: var(--dk-text); }
+
+[data-theme="dark"] .share-channels { background: var(--dk-surface-2); }
+[data-theme="dark"] button.share-channel { color: var(--dk-muted); }
+[data-theme="dark"] button.share-channel[aria-selected="true"] { background: var(--dk-surface-3) !important; }
+
+[data-theme="dark"] .share-actions {
+    border-top-color: var(--dk-border);
+    background: var(--dk-bg);
+}
+
+[data-theme="dark"] .share-hint { color: var(--dk-faint); }
+
+[data-theme="dark"] .share-tokens code { background: var(--dk-surface-2); }
+
+[data-theme="dark"] .fixed-proposals { border-color: var(--dk-border); }
+[data-theme="dark"] .fixed-proposals-title { color: var(--dk-text); }
+[data-theme="dark"] .fixed-proposals-title small { color: var(--dk-faint); }
+[data-theme="dark"] .share-attach-reminder { background: #3a2519; color: #ffb38a; }

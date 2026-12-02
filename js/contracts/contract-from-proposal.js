@@ -38,7 +38,8 @@
         can: /can[\s-]?bus/i,
         tacho: /tac[óo]grafo/i,
         driverId: /driver\s*id/i,
-        immobilizer: /imobiliza[çc][ãa]o/i
+        immobilizer: /imobiliza[çc][ãa]o/i,
+        starterInhibit: /inibi[çc][ãa]o\s*(de\s*)?arranque/i
     };
 
     const find = (services, re) => services.find(line => re.test(line.description || ""));
@@ -144,6 +145,13 @@
         const immobilizer = find(services, LINES.immobilizer);
         if (immobilizer) {
             next.extras.imobilizacao = { enabled: true, price: priceOf(immobilizer.unit) || Services.EXTRAS.imobilizacao.price };
+        }
+
+        // Inibição de arranque (requer DID: ativa-o também).
+        const inhibit = find(services, LINES.starterInhibit);
+        if (inhibit) {
+            next.extras.inibicao = { enabled: true, price: priceOf(inhibit.unit) || Services.EXTRAS.inibicao.price };
+            if (!next.extras.did?.enabled) next.extras.did = { enabled: true, price: Services.EXTRAS.did.price };
         }
 
         // DID e Tacógrafo exigem CTG3 + CAN.

@@ -27,6 +27,7 @@
         root.CTProposals.init();
         root.CTDocumentAI.init();
         root.CTContracts.init();
+        root.CTSharing?.init();
 
         // 2. Abrir no Início; os dados são recuperados em segundo plano.
         root.CTNavigation.go("dashboard");

@@ -89,16 +89,19 @@
         did: { id: "did", label: "DID — Identificação de condutor", short: "DID", billing: "mensal", price: "0,00", requiresCan: true },
         tacografo: { id: "tacografo", label: "Tacógrafo", short: "TACÓGRAFO", vehicleLabel: "TACÓGRAFO", billing: "mensal", price: "3,00", requiresCan: true },
         imobilizacao: { id: "imobilizacao", label: "Imobilização remota", short: "IMOB. REMOTA", vehicleLabel: "IMOB. REMOTA", billing: "instalacao", price: "100,00", requiresCan: false },
+        // Só funciona com Driver ID: ativá-la ativa o DID (e, por isso, exige CTG3 + CAN).
+        inibicao: { id: "inibicao", label: "Inibição de arranque", short: "INIB. ARRANQUE", vehicleLabel: "INIB. ARRANQUE", billing: "instalacao", price: "100,00", requiresCan: true, requires: "did", note: "Requer DID (Driver ID): é ativado automaticamente." },
         outro: { id: "outro", label: "Outro", short: "", billing: "escolha", price: "", requiresCan: true }
     };
 
-    const EXTRA_ORDER = ["did", "tacografo", "imobilizacao", "outro"];
+    const EXTRA_ORDER = ["did", "tacografo", "imobilizacao", "inibicao", "outro"];
 
     /** Estado inicial dos adicionais (todos desligados, preços base). */
     const defaultExtras = () => ({
         did: { enabled: false, price: EXTRAS.did.price },
         tacografo: { enabled: false, price: EXTRAS.tacografo.price },
         imobilizacao: { enabled: false, price: EXTRAS.imobilizacao.price },
+        inibicao: { enabled: false, price: EXTRAS.inibicao.price },
         outro: { enabled: false, name: "", price: "", billing: "mensal" }
     });
 
@@ -173,7 +176,7 @@
 
     /* ------------------------------------------------------------
        CARWATCH (particulares — carros)
-       Preços sem IVA, como no modelo PDF (podem ser alterados no painel):
+       Preços FIXOS sem IVA, como no modelo PDF (não se alteram no painel):
        m36 = mensalidade com 36 meses de fidelização;
        i12 / m12 = instalação e mensalidade com 12 meses.
        ------------------------------------------------------------ */
@@ -193,8 +196,8 @@
     ];
 
     const CARWATCH_TERMS = {
-        "36": { id: "36", label: "36 meses" },
-        "12": { id: "12", label: "12 meses + instalação" }
+        "36": { id: "36", label: "36 meses — sem custo de instalação" },
+        "12": { id: "12", label: "12 meses — com instalação" }
     };
 
     const CARWATCH_TERM_ORDER = ["36", "12"];

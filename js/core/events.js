@@ -29,6 +29,9 @@
         // detail: { fileName, ..., iban }
         IBAN_EXTRACTED: "ct:iban-extracted",
 
+        // detail: { fileName, ..., identity: { kind: "cc"|"passport", name, surname, givenNames, nif } }
+        IDENTITY_EXTRACTED: "ct:identity-extracted",
+
         // detail: { proposal: estado da proposta (CTProposalForm.currentState()) }
         // O módulo de contratos responde { ok, message } ou { cancelled: true }.
         PROPOSAL_TO_CONTRACT: "ct:proposal-to-contract"

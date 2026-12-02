@@ -5,13 +5,14 @@
 
    Carwatch (carros):
    - plano por defeito (Quick Base / Silver / Gold) e fidelização
-     por defeito (36 meses, ou 12 meses + instalação); cada viatura
-     pode escolher outro plano ou fidelização no seu cartão;
-   - tabela de preços (+ IVA) de cada plano, editável: os 9 valores
+     por defeito (36 meses sem instalação, ou 12 meses com
+     instalação); cada viatura pode escolher outro plano ou
+     fidelização no seu cartão;
+   - tabela de preços (+ IVA) FIXA, só de leitura: os 9 valores
      são escritos no quadro de preços do PDF.
 
-   Mota:
-   - opção de fidelização (as 4 colunas impressas no PDF);
+   Mota (valores fixos, impressos no PDF):
+   - fidelização e instalação (as 4 colunas do PDF);
    - tipo de instalação (com/sem ligação direta na bateria);
    - janela dos alertas telefónicos (24 h ou horário).
 
@@ -46,19 +47,12 @@
         const carwatch = saved?.carwatch || {};
         const mota = saved?.mota || {};
 
-        const prices = base.carwatch.prices;
-        Services.CARWATCH_PLAN_ORDER.forEach(plan => {
-            Services.CARWATCH_PRICE_KEYS.forEach(({ id }) => {
-                const value = carwatch.prices?.[plan]?.[id];
-                if (typeof value === "string") prices[plan][id] = value;
-            });
-        });
-
         state = {
             carwatch: {
                 plan: pick(carwatch.plan, Services.CARWATCH_PLAN_ORDER, base.carwatch.plan),
                 term: pick(carwatch.term, Services.CARWATCH_TERM_ORDER, base.carwatch.term),
-                prices
+                // Preços fixos: valores alterados em versões anteriores são ignorados.
+                prices: base.carwatch.prices
             },
             mota: {
                 option: pick(mota.option, Services.MOTA_OPTION_ORDER, base.mota.option),
@@ -113,48 +107,18 @@
 
     /* ------------------------------------------------------------
        CARWATCH
+       Os valores são fixos (tabela do modelo PDF): o cliente só
+       escolhe o plano e a fidelização (36 meses sem instalação ou
+       12 meses com instalação).
        ------------------------------------------------------------ */
 
-    /** Campo de preço da tabela: assinala valores inválidos ou alterados. */
+    /** Célula só de leitura da tabela de preços. */
     function priceCell(plan, key) {
         const definition = Services.CARWATCH_PLANS[plan];
         const keyLabel = Services.CARWATCH_PRICE_KEYS.find(item => item.id === key).label;
-        const base = definition.prices[key];
-
-        const input = el("input", {
-            type: "text",
-            inputMode: "decimal",
-            autocomplete: "off",
-            value: state.carwatch.prices[plan][key],
-            placeholder: base
-        });
-        input.setAttribute("aria-label", `${definition.label} — ${keyLabel} (€ + IVA)`);
-
-        const refresh = () => {
-            const price = Services.parsePrice(input.value);
-            const invalid = Number.isNaN(price);
-            input.setAttribute("aria-invalid", String(invalid));
-            input.dataset.changed = String(!invalid && price !== Services.parsePrice(base));
-            input.title = invalid
-                ? "Valor inválido (ex.: 8,50)"
-                : (input.dataset.changed === "true" ? `Alterado — base ${base} €` : "");
-        };
-
-        input.addEventListener("input", () => {
-            state.carwatch.prices[plan][key] = input.value.trim();
-            refresh();
-            onChange();
-        });
-
-        input.addEventListener("change", () => {
-            const formatted = Services.formatPrice(input.value);
-            if (formatted) input.value = state.carwatch.prices[plan][key] = formatted;
-            refresh();
-            onChange();
-        });
-
-        refresh();
-        return input;
+        const cell = el("span", { className: "private-price-value", textContent: `${definition.prices[key]} €` });
+        cell.title = `${definition.label} — ${keyLabel} (€ + IVA)`;
+        return cell;
     }
 
     function renderCarwatch() {
@@ -175,12 +139,12 @@
         });
         planField.appendChild(planHint);
 
-        const termField = selectField("Fidelização por defeito", terms, state.carwatch.term, value => {
+        const termField = selectField("Fidelização e instalação por defeito", terms, state.carwatch.term, value => {
             state.carwatch.term = value;
             onChange({ defaultsChanged: true });
         });
 
-        // Tabela de preços: plano × (36 m mensal, 12 m instalação, 12 m mensal)
+        // Tabela de preços fixos: plano × (36 m mensal, 12 m instalação, 12 m mensal)
         const grid = el("div", { className: "private-price-grid" });
         grid.appendChild(el("span"));
         Services.CARWATCH_PRICE_KEYS.forEach(({ short }) =>
@@ -192,7 +156,7 @@
         });
 
         const prices = el("fieldset", { className: "contract-extras" },
-            el("legend", { textContent: "Preços (€ + IVA)" }),
+            el("legend", { textContent: "Preços fixos (€ + IVA)" }),
             grid);
 
         host.replaceChildren(
@@ -201,8 +165,8 @@
             prices,
             el("p", {
                 className: "small",
-                textContent: "Todas as viaturas usam o plano e a fidelização por defeito, exceto se escolheres " +
-                    "outros no cartão da viatura. Os preços da tabela são escritos no quadro de preços do contrato. " +
+                textContent: "Os valores são fixos. O cliente escolhe o plano e se quer 36 meses sem instalação " +
+                    "ou 12 meses com instalação; cada viatura pode ter outra escolha no seu cartão. " +
                     "O modelo tem 5 linhas de viaturas."
             })
         );
@@ -219,7 +183,7 @@
         const mota = state.mota;
         const options = Services.MOTA_OPTION_ORDER.map(id => [id, Services.motaOptionLabel(id)]);
 
-        const optionField = selectField("Período de fidelização · custos", options, mota.option, value => {
+        const optionField = selectField("Fidelização e instalação (valores fixos)", options, mota.option, value => {
             mota.option = value;
             onChange();
         });
@@ -262,7 +226,7 @@
             optionField,
             battery,
             alerts,
-            el("p", { className: "small", textContent: "Os valores estão impressos no contrato. O modelo tem 3 linhas de motociclos." })
+            el("p", { className: "small", textContent: "Os valores são fixos e estão impressos no contrato: o cliente só escolhe a fidelização e se paga instalação. O modelo tem 3 linhas de motociclos." })
         );
     }
 

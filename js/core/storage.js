@@ -12,6 +12,9 @@
                  (lista mantida em js/proposals/proposal-store.js)
    - Contratos:  contractData { contract*, vehicles[] }, contractLeadId
    - Definições: userProfile { name, phone, email, configured }
+   - Envio (js/sharing/): shareTemplates { overrides, custom },
+                          shareSettings { whatsappSignature, whatsappMode },
+                          (shareFixedDocs: versões antigas, apagado no arranque)
 
    Global exposto: CTStorage
    ============================================================ */
@@ -23,7 +26,10 @@
         USER_PROFILE: "userProfile",
         CONTRACT_DATA: "contractData",
         CONTRACT_LEAD_ID: "contractLeadId",
-        PROPOSAL_LEAD_ID: "leadId"
+        PROPOSAL_LEAD_ID: "leadId",
+        SHARE_TEMPLATES: "shareTemplates",
+        SHARE_SETTINGS: "shareSettings",
+        SHARE_FIXED_DOCS: "shareFixedDocs"
     });
 
     const area = () => chrome.storage.local;

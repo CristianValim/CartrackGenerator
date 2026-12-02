@@ -1,0 +1,322 @@
+/* ============================================================
+   CARTRACK — DOCUMENTOS / CARTÃO DE CIDADÃO E PASSAPORTE
+
+   Extrai o nome do titular (e o NIF, se estiver no verso do CC)
+   a partir do texto lido (PDF, fotografia com OCR, etc.).
+
+   Duas fontes, por esta ordem:
+   1. Zona visual: as linhas a seguir a "APELIDO(S) / SURNAME" e
+      "NOME(S) / GIVEN NAME(S)" (mantém os acentos).
+   2. Zona de leitura ótica (MRZ), as linhas com "<<":
+      - CC (TD1, 3 linhas): a 3.ª linha é APELIDOS<<NOMES;
+      - Passaporte (TD3, 2 linhas): P<PRTAPELIDOS<<NOMES na 1.ª.
+      Sem acentos; serve para completar o que faltar na zona visual.
+
+   Função pura (sem DOM). PRIVACIDADE: nada é guardado nem
+   registado na consola.
+
+   Global exposto: CTIdentityParser
+   ============================================================ */
+
+(function (root) {
+    "use strict";
+
+    const fold = value => String(value || "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase();
+
+    const SURNAME_LABEL = /apelido|surname/;
+    const GIVEN_LABEL = /given\s*name|\bnome\s*\(?s\)?|\bnomes?\s+propri/;
+
+    // Palavras inteiras de outros campos: uma linha com elas não é um nome
+    // (palavras inteiras: "RICARDO" contém "card").
+    const OTHER_LABELS = new RegExp("\\b(" + [
+        "apelidos?", "surnames?", "given", "names?", "nomes?", "proprios?", "sexo", "sex", "altura", "height",
+        "nacionalidade", "nationality", "nascimento", "birth", "data", "date", "validade", "expiry",
+        "documento", "document", "filiacao", "parents", "assinatura", "signature", "cartao", "card",
+        "citizen", "cidadao", "republica", "portuguesa", "portugal", "portuguese", "passaporte", "passport",
+        "tipo", "type", "codigo", "code", "numero", "number", "emissao", "issue", "issuing", "autoridade",
+        "authority", "local", "place", "identificacao", "fiscal", "tax", "utente", "seguranca", "social"
+    ].join("|") + ")\\b");
+
+    // Partículas válidas no meio de um nome ("DA", "DE", "E"…).
+    const PARTICLES = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]);
+
+    /** Palavra de nome: 2+ letras maiúsculas (o CC e o passaporte escrevem tudo em maiúsculas). */
+    const isNameWord = word => /^[A-ZÀ-ÖØ-Þ'’-]{2,}$/.test(word) || PARTICLES.has(word);
+
+    /**
+     * Linha que parece um nome. Tira o lixo do OCR nas pontas
+     * ("Há VIEIRA MOREIRA" -> "VIEIRA MOREIRA", "É A PEDRO MIGUEL" ->
+     * "PEDRO MIGUEL"); se sobrar alguma palavra que não seja de nome,
+     * a linha é rejeitada. Devolve "" se não for um nome.
+     */
+    function asName(line) {
+        const raw = String(line || "").replace(/[.,;:'"`´^~*_=>\-–—]+/g, " ").trim();
+        if (!raw || /[\d<\/|\\()[\]{}]/.test(raw)) return "";
+        if (OTHER_LABELS.test(fold(raw))) return "";
+
+        const words = raw.split(/\s+/).filter(Boolean);
+
+        while (words.length && (!isNameWord(words[0]) || words[0] === "E")) words.shift();
+        while (words.length && (!isNameWord(words[words.length - 1]) || PARTICLES.has(words[words.length - 1]))) words.pop();
+
+        if (!words.length || !words.every(isNameWord)) return "";
+        if (words.join("").replace(/[^A-ZÀ-Þ]/g, "").length < 2) return "";
+
+        return words.join(" ").toLocaleUpperCase("pt-PT");
+    }
+
+    // Linhas que já são dos campos seguintes (sexo, altura…): param a procura.
+    const NEXT_FIELDS = /\b(sexo|sex|altura|height|nacionalidade|nationality|nascimento|birth)\b/;
+
+    /**
+     * Valor a seguir a um rótulo: no resto da linha ou numa das 2 linhas
+     * seguintes. Devolve { value, index } (index = linha do valor) ou null.
+     */
+    function valueAfter(lines, labelRegex, exclude) {
+        for (let i = 0; i < lines.length; i++) {
+            const folded = fold(lines[i]);
+            if (!labelRegex.test(folded)) continue;
+            if (exclude && exclude.test(folded)) continue;
+
+            // "APELIDO(S) / SURNAME  SILVA SANTOS": o valor na mesma linha.
+            const sameLine = lines[i].replace(/^.*?(surname|given\s*names?\s*(\(s\))?|name\s*\(s\))\s*/i, "");
+            if (sameLine !== lines[i]) {
+                const inline = asName(sameLine);
+                if (inline) return { value: inline, index: i };
+            }
+
+            for (let j = i + 1; j < Math.min(lines.length, i + 3); j++) {
+                if (NEXT_FIELDS.test(fold(lines[j]))) break;
+                const name = asName(lines[j]);
+                if (name) return { value: name, index: j };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Nomes próprios quando o rótulo "NOME(S) / GIVEN NAME(S)" saiu
+     * ilegível no OCR: a primeira linha com nome depois do apelido
+     * (até 3 linhas, antes de "SEXO / NACIONALIDADE…").
+     */
+    function namesAfter(lines, index) {
+        for (let j = index + 1; j < Math.min(lines.length, index + 4); j++) {
+            if (NEXT_FIELDS.test(fold(lines[j]))) break;
+            const name = asName(lines[j]);
+            if (name) return name;
+        }
+        return "";
+    }
+
+    /* ------------------------------------------------------------
+       MRZ
+       ------------------------------------------------------------ */
+
+    function mrzLines(text) {
+        return String(text || "")
+            .split(/\r?\n/)
+            .map(line => line
+                .replace(/[«»]/g, "<<")
+                .replace(/[‹›]/g, "<")
+                .replace(/\s+/g, "")
+                .toUpperCase())
+            .filter(line => line.length >= 15 && /^[A-Z0-9<]+$/.test(line) && line.includes("<"));
+    }
+
+    /** "SILVA<SANTOS<<JOAO<PEDRO<<<<" -> { surname, given } */
+    function splitMrzName(field) {
+        const trimmed = field.replace(/<+[<K]*$/, "");
+        const index = trimmed.indexOf("<<");
+        if (index < 0) return null;
+
+        const surname = trimmed.slice(0, index).replace(/<+/g, " ").trim();
+        const given = trimmed.slice(index + 2).replace(/<+/g, " ").trim();
+
+        if (!/^[A-Z ]+$/.test(surname + given) || !surname) return null;
+        return { surname, given };
+    }
+
+    function parseMrz(text) {
+        const lines = mrzLines(text);
+
+        // Passaporte (TD3, 44 caracteres): "P<" + país + nome na 1.ª linha.
+        for (const line of lines) {
+            const match = line.length >= 36 && line.match(/^P<[A-Z]{3}([A-Z<]{10,})$/);
+            if (match) {
+                const name = splitMrzName(match[1]);
+                if (name) return { ...name, passport: true };
+            }
+        }
+
+        // CC (TD1): a linha do nome só tem letras e "<" (as outras têm números).
+        for (const line of lines) {
+            if (!/^[A-Z<]+$/.test(line) || !line.includes("<<")) continue;
+
+            const name = splitMrzName(line);
+            if (name) return { ...name, passport: false };
+        }
+
+        return null;
+    }
+
+    /* ------------------------------------------------------------
+       NIF (verso do CC)
+       ------------------------------------------------------------ */
+
+    function isValidNif(value) {
+        const digits = String(value || "");
+        if (!/^\d{9}$/.test(digits)) return false;
+
+        let sum = 0;
+        for (let i = 0; i < 8; i++) sum += Number(digits[i]) * (9 - i);
+        const check = 11 - (sum % 11);
+        return (check >= 10 ? 0 : check) === Number(digits[8]);
+    }
+
+    function parseNif(text) {
+        const source = String(text || "");
+        const folded = fold(source);
+        const label = folded.search(/identificacao fiscal|\bnif\b|tax\s*n/);
+        if (label < 0) return "";
+
+        // Primeiro número de 9 algarismos válido logo a seguir ao rótulo.
+        const after = source.slice(label, label + 160);
+        const candidates = after.match(/\d(?:[\s.]?\d){8}/g) || [];
+        return candidates.map(value => value.replace(/\D/g, "")).find(isValidNif) || "";
+    }
+
+    /* ------------------------------------------------------------
+       PRINCIPAL
+       ------------------------------------------------------------ */
+
+    /**
+     * Devolve { kind: "cc"|"passport", name, partial, surname, givenNames, nif, source }.
+     * name = "NOMES APELIDOS" em maiúsculas, só quando há nomes próprios E
+     * apelidos; com só uma das partes, name = "" e partial = a parte lida
+     * (ex.: frente do CC mal lida — o verso completa-o pela MRZ).
+     */
+    function parse(text) {
+        if (isTaxCertificate(text)) return parseTaxCertificate(text);
+
+        const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        const folded = fold(text);
+
+        const surnameHit = valueAfter(lines, SURNAME_LABEL, /given/);
+        const givenHit = valueAfter(lines, GIVEN_LABEL, /apelido|surname/);
+        const mrz = parseMrz(text);
+
+        const visualSurname = surnameHit?.value || "";
+        // Rótulo dos nomes próprios ilegível: a linha com nome a seguir ao apelido.
+        const visualGiven = givenHit?.value || (surnameHit ? namesAfter(lines, surnameHit.index) : "");
+
+        const surname = visualSurname || mrz?.surname || "";
+        const givenNames = visualGiven || mrz?.given || "";
+        const complete = Boolean(surname && givenNames);
+        const joined = [givenNames, surname].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+
+        const passport = /passaporte|passport/.test(folded) || Boolean(mrz?.passport);
+
+        return {
+            kind: passport ? "passport" : "cc",
+            name: complete ? joined : "",
+            partial: complete ? "" : joined,
+            surname,
+            givenNames,
+            nif: passport ? "" : parseNif(text),
+            source: visualSurname || visualGiven ? (mrz ? "visual+mrz" : "visual") : (mrz ? "mrz" : "")
+        };
+    }
+
+    /* ------------------------------------------------------------
+       CERTIDÃO DE NIF (Autoridade Tributária)
+       Cliente sem documento português: "certifica que <NOME>",
+       "NIF <n.º>". Pode ter um representante (outro nome e outro
+       NIF): o NIF do cliente é o que se repete (também aparece em
+       "Nº Contribuinte" dos elementos para validação).
+       ------------------------------------------------------------ */
+
+    const isTaxCertificate = text =>
+        /autoridade tributaria|servico de financas|finance service|portaldasfinancas/.test(fold(text)) &&
+        /\bnif\b|contribuinte|tax identification/.test(fold(text));
+
+    function parseTaxCertificate(text) {
+        const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+
+        let name = "";
+        for (let i = 0; i < lines.length && !name; i++) {
+            if (!/certifica que|certifies that/.test(fold(lines[i]))) continue;
+            for (let j = i + 1; j < Math.min(lines.length, i + 4) && !name; j++) name = asName(lines[j]);
+        }
+
+        // NIF mais repetido (o do representante aparece uma só vez).
+        const counts = new Map();
+        (String(text).match(/\b\d{9}\b/g) || []).filter(isValidNif)
+            .forEach(nif => counts.set(nif, (counts.get(nif) || 0) + 1));
+        const nif = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+
+        // Ordem do texto diferente: o nome costuma estar logo antes de "NIF <n.º do cliente>".
+        if (!name && nif) {
+            const index = lines.findIndex(line => /\bnif\b/i.test(line) && line.includes(nif));
+            for (let j = index - 1; j >= Math.max(0, index - 3) && !name; j--) name = asName(lines[j]);
+        }
+
+        return { kind: "nif", name: name.split(" ").length >= 2 ? name : "", partial: "", surname: "", givenNames: "", nif, source: "tax" };
+    }
+
+    /* ------------------------------------------------------------
+       TITULAR NUMA DECLARAÇÃO (ex.: declaração de compra do stand,
+       "em nome de: Nome: … Morada: … Contribuinte: …").
+       Devolve { name, nif, street, postalCode, locality } ou null.
+       ------------------------------------------------------------ */
+
+    function parseHolder(text) {
+        const source = String(text || "");
+        if (!/em nome de|adquirente|comprador|titular/.test(fold(source))) return null;
+
+        const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        const valueOf = regex => {
+            const index = lines.findIndex(line => regex.test(fold(line)));
+            if (index < 0) return { value: "", index };
+            const inline = lines[index].replace(/^[^:]*:\s*/, "").trim();
+            return { value: inline && inline !== lines[index] ? inline : (lines[index + 1] || ""), index };
+        };
+
+        const nameHit = valueOf(/^nome\s*:/);
+        const name = asName(nameHit.value);
+        if (!name || name.split(" ").length < 2) return null;
+
+        const addressHit = valueOf(/^morada\s*:/);
+        let street = addressHit.value.replace(/\s+/g, " ").trim();
+        let postalCode = "";
+        let locality = "";
+
+        // Código postal na própria linha da morada ou na seguinte.
+        const postalLines = [addressHit.value, lines[addressHit.index + 1] || ""];
+        for (const line of postalLines) {
+            const match = line.match(/\b(\d{4})\s*-\s*(\d{3})\s+(.+)$/);
+            if (match) {
+                postalCode = `${match[1]}-${match[2]}`;
+                locality = match[3].trim();
+                if (line === addressHit.value) street = line.slice(0, match.index).replace(/[,\s-]+$/, "").trim();
+                break;
+            }
+        }
+
+        const nifText = valueOf(/^(contribuinte|nif|n\.?\s*º?\s*contribuinte)\b/).value;
+        const nif = (nifText.replace(/\D/g, "").match(/\d{9}/) || [""])[0];
+
+        return {
+            name,
+            nif: isValidNif(nif) ? nif : "",
+            street: street.toLocaleUpperCase("pt-PT"),
+            postalCode,
+            locality: locality.toLocaleUpperCase("pt-PT")
+        };
+    }
+
+    root.CTIdentityParser = { parse, parseMrz, parseHolder, isTaxCertificate, isValidNif };
+
+})(globalThis);

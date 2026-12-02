@@ -267,13 +267,23 @@
      * Devolve { created, applied, hasValidPlate, plate }.
      */
     function applyDua(candidate, confidence, sourceFile = "") {
-        const hasValidPlate = Boolean(candidate.matricula);
+        const hasPlate = Boolean(candidate.matricula);
+        const hasVehicleData = Boolean(candidate.marca || candidate.modelo || candidate.cor);
 
-        let vehicle = hasValidPlate
+        // O cartão de matrícula vem muitas vezes em dois ficheiros:
+        // frente (matrícula, ano) e verso (marca, modelo, cor, tipologia).
+        // Se só houver UMA viatura à espera da outra metade, junta-as.
+        const single = list => (list.length === 1 ? list[0] : null);
+        const waitingBack = () => single(vehicles.filter(item => item.duaPart === "front" && !item.marca && !item.modelo));
+        const waitingFront = () => single(vehicles.filter(item => item.duaReview && !item.matricula && item.duaSource !== sourceFile));
+
+        let vehicle = hasPlate
             ? findByPlate(candidate.matricula) ||
               // Nova análise de um DUA que antes ficou sem matrícula.
-              vehicles.find(item => item.duaReview && !item.matricula && sourceFile && item.duaSource === sourceFile)
-            : vehicles.find(item => item.duaReview && !item.matricula && item.duaSource === sourceFile);
+              vehicles.find(item => item.duaReview && !item.matricula && sourceFile && item.duaSource === sourceFile) ||
+              (!hasVehicleData ? waitingFront() : null)
+            : vehicles.find(item => item.duaReview && !item.matricula && item.duaSource === sourceFile) ||
+              waitingBack();
 
         let created = false;
 
@@ -283,11 +293,16 @@
             created = true;
         }
 
-        vehicle.matricula = hasValidPlate ? candidate.matricula : "";
+        if (hasPlate) vehicle.matricula = candidate.matricula;
+        const hasValidPlate = Boolean(vehicle.matricula);
         vehicle.duaReview = !hasValidPlate;
 
         if (hasValidPlate) delete vehicle.duaSource;
         else vehicle.duaSource = sourceFile;
+
+        // Frente sem dados da viatura: fica à espera do verso.
+        if (hasPlate && !hasVehicleData && !(vehicle.marca || vehicle.modelo)) vehicle.duaPart = "front";
+        else delete vehicle.duaPart;
 
         let applied = 0;
 
@@ -300,13 +315,17 @@
             applied++;
         }
 
-        vehicle.ocrConfidence = cleanConfidence(confidence);
+        // Junta a confiança das duas metades (a do verso não traz a da matrícula).
+        const incoming = { ...(confidence || {}) };
+        if (!hasPlate) delete incoming.matricula;
+        if (!candidate.modelo) delete incoming.modelo;
+        vehicle.ocrConfidence = cleanConfidence({ ...(created ? {} : vehicle.ocrConfidence || {}), ...incoming });
 
         suggestType(vehicle, candidate.typeHints);
 
         render();
 
-        return { created, applied, hasValidPlate, plate: candidate.matricula };
+        return { created, applied, hasValidPlate, plate: vehicle.matricula };
     }
 
     /**
@@ -459,13 +478,6 @@
         }
         fieldset.appendChild(legend);
 
-        const grid = document.createElement("div");
-        grid.className = "vehicle-type-grid";
-        grid.setAttribute("role", "radiogroup");
-        grid.append(document.createElement("span"),
-            Object.assign(document.createElement("span"), { textContent: "Mercadorias", className: "vehicle-type-head" }),
-            Object.assign(document.createElement("span"), { textContent: "Passageiros", className: "vehicle-type-head" }));
-
         const groupName = `tipologia-${vehicle.id}`;
 
         const otherInput = document.createElement("input");
@@ -501,23 +513,29 @@
             return input;
         };
 
-        ["Ligeiro", "Pesado"].forEach(group => {
-            grid.appendChild(Object.assign(document.createElement("span"), { textContent: group, className: "vehicle-type-row" }));
+        // Uma só linha de botões compactos (rádios), em vez da matriz 2 × 2.
+        const SHORT_LABELS = {
+            "ligeiro-merc": "Lig. Merc.",
+            "ligeiro-pass": "Lig. Pass.",
+            "pesado-merc": "Pes. Merc.",
+            "pesado-pass": "Pes. Pass.",
+            outros: "Outros"
+        };
 
-            Services.VEHICLE_TYPES
-                .filter(type => type.group === group)
-                .forEach(type => {
-                    const cell = document.createElement("label");
-                    cell.className = "vehicle-type-cell";
-                    cell.appendChild(radio(type));
-                    grid.appendChild(cell);
-                });
+        const chips = document.createElement("div");
+        chips.className = "vehicle-type-chips";
+        chips.setAttribute("role", "radiogroup");
+        chips.setAttribute("aria-label", "Tipologia");
+
+        Services.VEHICLE_TYPES.forEach(type => {
+            const chip = document.createElement("label");
+            chip.className = "vehicle-type-chip";
+            chip.title = type.id === "outros" ? "Outros" : `${type.group} — ${type.label}`;
+            chip.append(radio(type), Object.assign(document.createElement("span"), {
+                textContent: SHORT_LABELS[type.id] || type.label
+            }));
+            chips.appendChild(chip);
         });
-
-        const otherType = Services.VEHICLE_TYPES.find(type => type.id === "outros");
-        const otherLabel = document.createElement("label");
-        otherLabel.className = "vehicle-type-outros";
-        otherLabel.append(radio(otherType), document.createTextNode("Outros"));
 
         otherInput.addEventListener("input", () => {
             transformInputValue(otherInput, toUpperLive);
@@ -525,7 +543,7 @@
             onChange();
         });
 
-        fieldset.append(grid, otherLabel, otherInput);
+        fieldset.append(chips, otherInput);
 
         // --- Serviço
         const serviceLabel = document.createElement("label");

@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/components.css">
     <link rel="stylesheet" href="assets/css/theme-dark.css">
+    <link rel="stylesheet" href="assets/css/sharing.css">
 
     <!-- Tema aplicado antes de desenhar a página (evita o "flash" claro). -->
     <script src="js/core/theme.js"></script>
@@ -90,6 +91,95 @@
 
 
         <!-- ==============================================
+             MODELOS DE MENSAGEM (js/sharing/sharing.js)
+             Também na vista Config.
+             ============================================== -->
+        <section id="shareTemplatesEditor" class="panel share-editor" hidden>
+
+            <h2>Modelos de mensagem</h2>
+
+            <label for="shareSignature">
+                Nome para assinatura WhatsApp
+                <input id="shareSignature" type="text" autocomplete="off" placeholder="Nome – Cartrack">
+            </label>
+            <small id="shareSignatureHint" class="share-hint"></small>
+
+            <label for="shareWhatsappMode">
+                Abrir o WhatsApp em
+                <select id="shareWhatsappMode">
+                    <option value="app">Aplicação instalada no computador</option>
+                    <option value="web">WhatsApp Web (separador do Chrome)</option>
+                </select>
+            </label>
+
+            <label for="shareEditSelect">
+                Modelo
+                <select id="shareEditSelect"></select>
+            </label>
+            <small id="shareEditKind" class="share-hint"></small>
+
+            <label for="shareEditName">
+                Nome
+                <input id="shareEditName" type="text" autocomplete="off">
+            </label>
+
+            <div class="share-row">
+                <label for="shareEditCategory" class="share-grow">
+                    Categoria
+                    <select id="shareEditCategory">
+                        <option value="proposta">Proposta</option>
+                        <option value="contrato">Contrato</option>
+                        <option value="prospecao">Prospeção</option>
+                    </select>
+                </label>
+                <label class="share-check share-check-inline">
+                    <input id="shareEditAttachment" type="checkbox"> Leva anexo
+                </label>
+            </div>
+
+
+            <label for="shareEditSubject">
+                Assunto do email
+                <input id="shareEditSubject" type="text" autocomplete="off">
+            </label>
+
+            <label for="shareEditEmail">
+                Texto do email
+                <textarea id="shareEditEmail" class="share-textarea" rows="12" spellcheck="true"></textarea>
+            </label>
+
+            <label for="shareEditWhatsapp">
+                Texto WhatsApp
+                <textarea id="shareEditWhatsapp" class="share-textarea" rows="8" spellcheck="true"></textarea>
+            </label>
+
+            <p class="small share-tokens">
+                <code>{cursor}</code> nome do contacto · <code>{Sr}</code> Sr./Sra. ·
+                <code>{lo|la}</code> masculino|feminino (segue Sr./Sra.) ·
+                <code>{saudacao}</code> Bom dia / Boa tarde / Boa noite ·
+                <code>{nome}</code> o teu primeiro nome · <code>{assinatura}</code> assinatura WhatsApp ·
+                <code>{vision_nomes}</code> serviços Vision da proposta · <code>{frota_extras}</code> Driver ID, imobilização…
+                Linhas que começam por <code>{?dualai}</code> só aparecem se a proposta tiver esse serviço
+                (<code>{?!can}</code> = se não tiver). Condições: can, tacografo, driverid, imobilizacao, inibicao,
+                horas, bateria, road, dual, dualai, habitaculo, extracam, sensor, uma_vision, varias_vision,
+                extras_vision, extras_frota.
+                No email: linhas com <code>* </code> ou <code>• </code> são listas, <code>*texto*</code> negrito,
+                <code>_texto_</code> itálico. O MiCRM acrescenta a tua assinatura automática.
+            </p>
+
+            <button id="shareEditSave" type="button">Guardar modelo</button>
+            <div class="action-secondary">
+                <button id="shareEditNew" class="secondary" type="button">＋ Novo modelo</button>
+                <button id="shareEditReset" class="secondary" type="button" hidden>↺ Repor predefinido</button>
+            </div>
+            <button id="shareEditDelete" class="danger-outline" type="button" hidden>Eliminar modelo</button>
+
+            <div id="shareEditStatus" class="status" role="status" aria-live="polite"></div>
+
+        </section>
+
+
+        <!-- ==============================================
              NAVEGAÇÃO PRINCIPAL
              ============================================== -->
 
@@ -124,6 +214,11 @@
                 <button id="startContract" class="quick-action" type="button">
                     <span class="quick-action-icon contract-icon" aria-hidden="true">▣</span>
                     <span><strong>Novo contrato</strong><small>Importar documentos e preparar contrato</small></span>
+                    <span class="quick-arrow" aria-hidden="true">→</span>
+                </button>
+                <button id="startMessage" class="quick-action" type="button">
+                    <span class="quick-action-icon message-icon" aria-hidden="true">✉</span>
+                    <span><strong>Enviar mensagem</strong><small>Prospeção, pedido de documentos ou outra mensagem, por email no MiCRM ou WhatsApp</small></span>
                     <span class="quick-arrow" aria-hidden="true">→</span>
                 </button>
             </div>
@@ -167,6 +262,24 @@
                     Tipo de proposta
                     <select id="template"></select>
                 </label>
+
+                <!-- Propostas fechadas (documento sempre igual para todos): não se geram aqui,
+                     só se envia a mensagem; o PDF anexa-se à mão (js/sharing/). -->
+                <div class="fixed-proposals">
+                    <span class="fixed-proposals-title">Propostas de particulares <small>(documento fixo, anexa-se à mão)</small></span>
+                    <div class="fixed-proposals-buttons">
+                        <button class="secondary" type="button" data-fixed-proposal="carro"
+                                data-heading="Enviar proposta — Carro particular"
+                                title="Enviar a proposta de carro particular por email no MiCRM ou WhatsApp">
+                            <span aria-hidden="true">🚗</span> Enviar Carro particular
+                        </button>
+                        <button class="secondary" type="button" data-fixed-proposal="moto"
+                                data-heading="Enviar proposta — Moto particular"
+                                title="Enviar a proposta de moto particular por email no MiCRM ou WhatsApp">
+                            <span aria-hidden="true">🏍️</span> Enviar Moto particular
+                        </button>
+                    </div>
+                </div>
 
             </section>
 
@@ -354,6 +467,18 @@
                     </button>
                 </div>
 
+                <!-- Envio da proposta pelo MiCRM / WhatsApp (js/sharing/). -->
+                <div class="action-secondary action-share">
+                    <button id="shareProposalCrm" class="secondary" type="button"
+                            title="Preencher o email na ficha do lead no MiCRM (não envia)">
+                        <span aria-hidden="true">✉</span> Enviar pelo CRM
+                    </button>
+                    <button id="shareProposalWhatsapp" class="secondary" type="button" data-wa-icon
+                            title="Abrir o WhatsApp com a mensagem escrita (não envia)">
+                        Enviar por WhatsApp
+                    </button>
+                </div>
+
                 <!-- Limpa os dados da proposta atual (pede confirmação). -->
                 <button class="danger-outline" id="clear" type="button">
                     Limpar proposta
@@ -412,7 +537,7 @@
 
     <h2>Importar documentos do cliente</h2>
 
-    <p class="small" data-text-private="Seleciona todos os ficheiros de uma só vez: os DUA das viaturas e o comprovativo de IBAN do cliente. São aceites PDFs, documentos Word, ficheiros de texto e fotografias. A leitura é processada localmente nesta extensão.">
+    <p class="small" data-text-private="Seleciona todos os ficheiros de uma só vez: os DUA (ou a declaração de compra) das viaturas, o comprovativo de IBAN e o Cartão de Cidadão, Passaporte ou certidão de NIF do cliente. São aceites PDFs, documentos Word, ficheiros de texto e fotografias. A leitura é processada localmente nesta extensão.">
         Seleciona todos os ficheiros de uma só vez, incluindo a
         Certidão Permanente e os DUA das viaturas. São aceites PDFs,
         documentos Word, ficheiros de texto e fotografias.
@@ -447,9 +572,9 @@
         Seleciona os documentos para começar.
     </div>
 
-    <p class="small" data-text-private="De cada DUA são extraídos a matrícula, marca, modelo, ano e cor. Do comprovativo de IBAN é extraído o IBAN, apenas quando o dígito de controlo é válido. Os dados pessoais do cliente (nome, NIF, morada) preenchem-se à mão ou a partir do CRM.">
+    <p class="small" data-text-private="De cada DUA são extraídos a matrícula, marca, modelo, ano e cor. Do comprovativo de IBAN é extraído o IBAN, apenas quando o dígito de controlo é válido. Do Cartão de Cidadão, Passaporte ou certidão de NIF das Finanças é lido o nome do cliente (e o NIF, se o campo estiver vazio). Sem DUA, serve a declaração de compra do stand (viatura e titular).">
         Da Certidão Permanente serão extraídos, quando reconhecidos, o NIF,
-        nome da empresa, morada, localidade e gerente. De cada DUA serão
+        nome da empresa, morada, localidade e gerente; do Cartão de Cidadão ou Passaporte, o gerente. De cada DUA serão
         extraídos a matrícula, marca, modelo, ano e cor. Do comprovativo de
         IBAN é extraído o IBAN, apenas quando o dígito de controlo é válido.
     </p>
@@ -688,6 +813,18 @@
                     Gerar contrato PDF
                 </button>
 
+                <!-- Envio do contrato / pedido de documentos pelo MiCRM ou WhatsApp (js/sharing/). -->
+                <div class="action-secondary action-share">
+                    <button id="shareContractCrm" class="secondary" type="button"
+                            title="Preencher o email na ficha do lead no MiCRM (não envia)">
+                        <span aria-hidden="true">✉</span> Enviar pelo CRM
+                    </button>
+                    <button id="shareContractWhatsapp" class="secondary" type="button" data-wa-icon
+                            title="Abrir o WhatsApp com a mensagem escrita (não envia)">
+                        Enviar por WhatsApp
+                    </button>
+                </div>
+
                 <button id="clearContract" class="danger-outline" type="button">
                     Limpar dados
                 </button>
@@ -698,6 +835,85 @@
         <!-- FIM DA ABA DE CONTRATOS -->
     </main>
 
+
+    <!-- Janela "Enviar" pelo MiCRM / WhatsApp (js/sharing/sharing.js).
+         Fica antes do modal de confirmação para este aparecer por cima. -->
+    <div id="shareSheet" class="ct-modal-backdrop share-backdrop" hidden>
+        <section class="share-sheet" role="dialog" aria-modal="true" aria-labelledby="shareHeading">
+
+            <div class="share-head">
+                <h2 id="shareHeading">Enviar</h2>
+                <button id="shareClose" class="share-close" type="button" aria-label="Fechar">×</button>
+            </div>
+
+            <div class="share-channels" role="tablist" aria-label="Canal de envio">
+                <button id="shareChannelCrm" class="share-channel" type="button" role="tab" aria-selected="true">✉ Email (MiCRM)</button>
+                <button id="shareChannelWhatsapp" class="share-channel" type="button" role="tab" aria-selected="false" data-wa-icon>WhatsApp</button>
+            </div>
+
+            <div class="share-body">
+
+                <label for="shareTemplate">
+                    Modelo de texto
+                    <select id="shareTemplate"></select>
+                </label>
+                <small id="shareServicesHint" class="share-hint" hidden></small>
+                <p id="shareAttachReminder" class="share-hint share-attach-reminder" hidden></p>
+
+                <div id="shareNameRow" class="share-row">
+                    <label for="shareName" class="share-grow">
+                        Nome do contacto
+                        <input id="shareName" type="text" autocomplete="off" placeholder="Nome do contacto">
+                    </label>
+                    <label for="shareSalutation">
+                        Tratamento
+                        <select id="shareSalutation">
+                            <option value="Sr.">Sr.</option>
+                            <option value="Sra.">Sra.</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div data-channel="crm">
+                    <small id="shareEmailTo" class="share-hint"></small>
+                    <label for="shareSubject">
+                        Assunto
+                        <input id="shareSubject" type="text" autocomplete="off">
+                    </label>
+                    <label for="shareEmailText">
+                        Texto do email
+                        <textarea id="shareEmailText" class="share-textarea" rows="14" spellcheck="true"></textarea>
+                    </label>
+                    <small class="share-hint">Entra no início do email, por cima da assinatura automática do MiCRM.</small>
+                    <button id="shareCopyEmail" class="secondary share-small-button" type="button">⧉ Copiar texto do email (com formatação)</button>
+                </div>
+
+                <div data-channel="whatsapp" hidden>
+                    <label for="sharePhone">
+                        Telemóvel do contacto
+                        <input id="sharePhone" type="tel" autocomplete="off" placeholder="912 345 678">
+                    </label>
+                    <label for="shareWhatsappText">
+                        Mensagem WhatsApp
+                        <textarea id="shareWhatsappText" class="share-textarea" rows="10" spellcheck="true"></textarea>
+                    </label>
+                </div>
+
+                <p id="shareKeptHint" class="share-hint" hidden>
+                    Editaste o texto: o nome e o tratamento não foram aplicados ao texto editado.
+                </p>
+                <button id="shareResetText" class="secondary share-small-button" type="button">↺ Repor texto do modelo</button>
+
+                <div id="shareStatus" class="status" role="status" aria-live="polite"></div>
+            </div>
+
+            <div class="share-actions">
+                <button id="shareSend" type="button">Preencher email no MiCRM</button>
+                <p id="shareFootnote" class="small"></p>
+            </div>
+
+        </section>
+    </div>
 
     <!-- Janela de confirmação interna da extensão (texto definido por js/core/dialog.js) -->
     <div id="ctConfirmModal" class="ct-modal-backdrop" hidden>
@@ -757,6 +973,7 @@
     <script src="js/documents/dua-parser.js"></script>
     <script src="js/documents/vehicle-list-parser.js"></script>
     <script src="js/documents/iban-parser.js"></script>
+    <script src="js/documents/identity-parser.js"></script>
     <script src="js/documents/document-list.js"></script>
     <script src="js/documents/document-ai.js"></script>
 
@@ -774,6 +991,13 @@
     <script src="js/contracts/contract-from-proposal.js"></script>
     <script src="js/contracts/contract-review.js"></script>
     <script src="js/contracts/contracts.js"></script>
+
+    <!-- Envio pelo MiCRM / WhatsApp -->
+    <script src="js/sharing/share-templates.js"></script>
+    <script src="js/sharing/share-store.js"></script>
+    <script src="js/sharing/share-crm.js"></script>
+    <script src="js/sharing/share-whatsapp.js"></script>
+    <script src="js/sharing/sharing.js"></script>
 
     <!-- Dashboard e definições -->
     <script src="js/dashboard/dashboard.js"></script>

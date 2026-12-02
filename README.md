@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.6.0
+# CARTRACK DOCUMENT WORKSPACE — v2.9.2
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -31,7 +31,19 @@ Os dados já guardados (propostas, contrato, assinatura) são mantidos: as chave
   - Viaturas: cartões que se recolhem numa linha de resumo ("AA-11-BB · RENAULT CLIO · CN5 · Ligeiro Merc."), Marca/Modelo e Ano/Cor lado a lado, e **"Aplicar a todas"** (tipologia e serviço no Fleet; plano e tempo no Carwatch), com "Desfazer". Remover uma viatura ou um contacto também tem "Desfazer".
   - A 1.ª linha dos contactos de emergência (gerente ou titular) aparece no painel, só de leitura.
   - Mudar para um modelo com menos linhas do que as viaturas do contrato pede confirmação.
-- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato PDF** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
+- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), o Cartão de Cidadão ou Passaporte, os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato PDF** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
+
+### Enviar pelo CRM (MiCRM) e por WhatsApp
+
+Nas barras de ações de Propostas e Contratos há **Enviar pelo CRM** e **Enviar por WhatsApp**; na vista Propostas, **Propostas de particulares (documento fixo)** → **Carro particular** / **Moto particular** abre a janela já com esse modelo; no Início, **Enviar mensagem** (ex.: prospeção, sem documento). **A extensão nunca envia nada**: no MiCRM carregas tu em "Save and Send", no WhatsApp carregas tu em enviar.
+
+- A janela sugere o **modelo de texto** pelo documento (Standard/CN5/Máquinas → Empresas; Tacógrafos; Vision; Vision TVDE; contrato com NIF e IBAN → Envio de contrato; contrato ainda sem esses dados → Documentos contrato empresa/particular; sem documento → Prospeção fria). Podes escolher outro.
+- **O texto segue os serviços da proposta gerada**: uma proposta Vision só com Dual Vision fala só do Dual Vision; sem CAN-BUS (CN5) não se fala de combustível; Driver ID, imobilização, inibição de arranque, câmara extra e sensor de porta só aparecem se estiverem na proposta. Nos modelos isto faz-se com linhas `{?condição}` (ver Config.).
+- **Nome do contacto** e **Sr./Sra.** (sugerido pelo nome) entram na saudação e nas concordâncias ("tê-lo/tê-la", "Exmo./Exma."). A Prospeção fria não usa nome ("Bom dia!"). O assunto e os textos são editáveis antes de enviar.
+- **O documento anexa-se sempre à mão** (proposta, contrato ou PDF fixo de carro/moto). Nos modelos que levam anexo, a janela lembra-o ("📎 …").
+- **MiCRM**: abre primeiro a ficha do lead (`crm-pt.karooooo.com`). A extensão abre "Email → Send an email", preenche o assunto, põe o texto **por cima da assinatura automática** e assinala o contacto do cliente em "To" (se houver vários e nenhum corresponder ao email do cliente, fica por assinalar e a lista aparece na janela). Cada passo é reportado; o documento anexas tu no botão "(Max 20MB)".
+- **WhatsApp**: usa o telemóvel do contacto (9 dígitos → +351). Por defeito abre a **aplicação instalada no computador** (`whatsapp://`; na primeira vez o Chrome pergunta "Abrir WhatsApp?" — marca "Permitir sempre"); o documento arrastas tu para a conversa. Em Config. podes escolher o WhatsApp Web (reutiliza o separador se existir).
+- **Config. → Modelos de mensagem**: editar, criar e repor modelos (com a opção "Leva anexo", que só mostra o lembrete); "Nome para assinatura WhatsApp" (por defeito "Primeiro Último – Cartrack"); aplicação ou WhatsApp Web. As alterações são guardadas à parte dos predefinidos, por isso as atualizações da extensão não as apagam.
 
 ### Contrato PDF
 
@@ -45,7 +57,7 @@ Ao clicar em **Gerar contrato PDF**, a extensão verifica primeiro os dados:
 
 - Período de fidelização: 24 ou 36 meses (assinala a caixa correspondente no PDF).
 - Serviço por defeito das viaturas (CN5 a 9,00 € ou CTG3 + CAN a 11,00 €), com o valor mensal por viatura ao lado, editável. Se uma viatura usar outro serviço, aparece também o valor desse serviço.
-- Serviços adicionais (para todas as viaturas): DID (0,00 €/mês por defeito), Tacógrafo (3,00 €/mês), Imobilização remota (100,00 € de instalação, sem mensalidade) e "Outro" (nome, valor e se é mensal ou de instalação). Os valores são editáveis; **um valor de 0,00 € sai como OFERTA** no contrato.
+- Serviços adicionais (para todas as viaturas): DID (0,00 €/mês por defeito), Tacógrafo (3,00 €/mês), Imobilização remota (100,00 € de instalação, sem mensalidade), **Inibição de arranque** (100,00 € de instalação; requer Driver ID, que é ativado sozinho — e desligar o DID desliga a inibição) e "Outro" (nome, valor e se é mensal ou de instalação). Os valores são editáveis; **um valor de 0,00 € sai como OFERTA** no contrato.
 - **Serviços Vision** (preços do modelo de proposta Vision): Road Vision (18,00 €/mês), Dual Vision (24,00 €/mês) e Dual Vision AI (42,00 €/mês), todos com **90,00 € de instalação por viatura**. Podem ser o serviço por defeito ou o serviço de uma viatura. Quando há Vision aparece no painel o bloco **Vision**, com o valor da instalação e, se houver Dual Vision AI:
   - **Câmaras extra** (0, 1 ou 2 por viatura): 2,00 €/mês e 50,00 € de instalação cada;
   - **Sensor de porta**: 1,50 €/mês.
@@ -75,7 +87,7 @@ Campos preenchidos no PDF (`Contrato Fleet.pdf`):
 | Custo da Instalação | Instalação por viatura: Vision (90,00 €) + câmaras extra + adicionais com instalação (ex.: € 190,00); € 0,00 se nenhum. Se for diferente entre viaturas: "VER COMENTÁRIOS" |
 | Identificação de condutor | Valor do DID ("OFERTA" a 0,00 €), e coluna DID assinalada em cada viatura |
 | Imobilização de viatura | "€ 100,00 INSTALAÇÃO" com o adicional Imobilização remota |
-| Linhas "Outros" dos periféricos | Tacógrafo, o adicional "Outro" e a câmara extra ("€ 2,00 / MÊS + € 50,00 INST."): nome alinhado à direita, valor ao lado |
+| Linhas "Outros" dos periféricos | Tacógrafo, o adicional "Outro", a câmara extra ("€ 2,00 / MÊS + € 50,00 INST.") e a Inibição de arranque ("€ 100,00 INSTALAÇÃO"): nome alinhado à direita, valor ao lado |
 | Sensor de porta | "€ 1,50 / MÊS" quando alguma viatura Dual Vision AI tem sensor |
 | Comentários | Só com Vision: uma linha por configuração (ex.: "DUAL VISION AI + 2 CÂMARAS EXTRA (3 VIATURAS): MENSALIDADE € 46,00 · INSTALAÇÃO € 190,00 POR VIATURA") e os valores da instalação Vision, da câmara extra e do sensor de porta. O texto é quebrado em linhas e a letra reduzida até caber |
 | Contactos de emergência | Gerente (1.ª linha) e contactos adicionados: Nome, Relação/Posição, Nº Prioritário |
@@ -97,7 +109,8 @@ Com um modelo de particular, o painel adapta-se: os Dados do Cliente passam a "N
 
 A verificação antes de gerar é a mesma do Fleet (nome, NIF, morada, código postal, localidade, matrículas, IBAN…), mais:
 
-- **Carwatch**: os 9 preços da tabela têm de ser válidos.
+- **Valores fixos**: no Carwatch a tabela de preços é só de leitura (o cliente escolhe o plano e 36 meses sem instalação ou 12 meses com instalação); na Mota escolhe-se uma das 4 opções impressas (fidelização e se paga instalação).
+- **Cartão de Cidadão / Passaporte**: o nome do cliente é lido da zona visual (com acentos) ou da zona de leitura ótica (linhas com "<<"); do verso do CC também o NIF, se o campo estiver vazio. Se o contrato já tiver outro nome, pede confirmação (uma forma curta do mesmo nome, ex.: do CRM, é substituída sem perguntar). No Fleet, o nome vai para o Gerente.
 - **Mota**: com alertas temporários, a hora de início e a de fim são obrigatórias.
 
 **Particular — Carro** (`Contrato Carwatch.pdf`, até **5 viaturas**):
@@ -201,6 +214,7 @@ Cartrack-Document-Workspace/
     │   ├── dua-parser.js          campos A, B, D.1, D.3 e R do DUA
     │   ├── vehicle-list-parser.js listagens de viaturas
     │   ├── iban-parser.js         IBAN português (validado)
+    │   ├── identity-parser.js     Cartão de Cidadão / Passaporte: nome (zona visual ou MRZ) e NIF
     │   ├── document-list.js       cartões dos documentos e barras de progresso
     │   └── document-ai.js         orquestrador: ler → classificar → interpretar → emitir
     │
@@ -219,6 +233,13 @@ Cartrack-Document-Workspace/
     │   ├── contract-from-proposal.js proposta -> dados do contrato (funções puras)
     │   ├── contract-review.js     indicadores das secções, pendentes, resumo
     │   └── contracts.js           liga documentos, CRM, gerar PDF, adicionar e limpar
+    │
+    ├── sharing/                   envio pelo MiCRM (email) e WhatsApp Web
+    │   ├── share-templates.js     modelos predefinidos, marcadores, sugestão, texto -> HTML
+    │   ├── share-store.js         alterações aos modelos e definições (storage)
+    │   ├── share-crm.js           preenchimento do email no MiCRM (world: "MAIN")
+    │   ├── share-whatsapp.js      número e abertura do WhatsApp Web
+    │   └── sharing.js             janela "Enviar" e editor de modelos (Config.)
     │
     ├── dashboard/dashboard.js     atalhos do Início
     └── settings/settings.js       assinatura e configuração inicial
@@ -286,6 +307,7 @@ Cartrack-Document-Workspace/
 | `ct:vehicle-list-extracted` | `vehicles` [ … ] |
 | `ct:proposal-to-contract` | `proposal` (estado da proposta); resposta `{ ok, message }` ou `{ cancelled }` |
 | `ct:iban-extracted` | `iban` (já validado) |
+| `ct:identity-extracted` | `identity` { kind: "cc"/"passport", name, surname, givenNames, nif } |
 
 ### Armazenamento (`chrome.storage.local`)
 
@@ -295,6 +317,8 @@ Cartrack-Document-Workspace/
 | `contractData` | `contractCompany` … `contractLocality`, `contractIban`, `conditions` { term, defaultService, prices, extras }, `emergencyContacts[]`, `vehicles[]` (com `tipologia`, `tipologiaOutros`, `service` e `ocrConfidence` opcional) |
 | `contractLeadId` | último lead importado para o contrato |
 | `userProfile` | `{ name, phone, email, configured }` |
+| `shareTemplates` | `{ overrides: { <id>: campos alterados }, custom: [modelos criados] }` (os predefinidos ficam no código) |
+| `shareSettings` | `{ whatsappSignature, whatsappMode: "app" \| "web" }` |
 
 ---
 
@@ -304,15 +328,52 @@ Cartrack-Document-Workspace/
 - O IBAN só é preenchido automaticamente para IBAN portugueses (PT, 25 caracteres) com dígito de controlo válido.
 - A lista de documentos fica só em memória durante a sessão; os bytes dos ficheiros não são guardados.
 - Os contratos de particulares (Carwatch e Mota) não têm folhas anexas: o número de viaturas fica limitado às linhas do PDF (5 e 3).
-- Os dados pessoais dos particulares (nome, NIF, morada) não são lidos de documentos: preenchem-se à mão ou a partir do CRM.
+- A morada dos particulares não é lida de documentos (o CC não a tem impressa): preenche-se à mão ou a partir do CRM. A leitura do CC/Passaporte depende da qualidade da fotografia: confirma sempre o nome.
 
 ---
 
 ## Histórico de versões
 
+### VERSÃO 2.9.2 — CLIENTES SEM DOCUMENTO PORTUGUÊS E VIATURAS SEM DUA
+
+- **Certidão de NIF** das Finanças (cliente sem documento português): reconhecida como documento de identificação; preenche o nome do cliente e o NIF (o do cliente, não o do representante).
+- **Declaração de compra** do stand (viatura ainda sem DUA): além da matrícula e do ano, lê marca, modelo e cor dos campos com rótulo ("MARCA MV AGUSTA"…) e os dados do titular ("em nome de": nome, morada, código postal, localidade e contribuinte).
+- Os dados do titular destes dois documentos só se aplicam a contratos de particulares, e a morada e o NIF só em campos vazios.
+- Novas marcas reconhecidas, incluindo motas (MV Agusta, Yamaha, Kawasaki, Suzuki, Ducati, KTM, Triumph, Harley-Davidson, Aprilia, Piaggio, Vespa…) e carros (Mazda, Tesla, Mini, Porsche, Land Rover, Jeep, Cupra…).
+
+### VERSÃO 2.9.1 — LEITURA DE FOTOGRAFIAS DO CC E DO CARTÃO DE MATRÍCULA
+
+- CC (frente): ignora o lixo do OCR nas pontas do nome ("Há VIEIRA MOREIRA") e, se o rótulo "NOME(S) / GIVEN NAME(S)" sair ilegível, usa a linha com nome a seguir ao apelido. Um nome incompleto (só apelidos) já não é preenchido.
+- CC (verso): reconhecido pela filiação + NIF/utente ou pela linha do nome da zona de leitura ótica, mesmo quando o OCR estraga "I<PRT".
+- Cartão de matrícula (Certificado de Matrícula, formato cartão): a frente é reconhecida pelos códigos C.1.1/C.1.2; a data da 1.ª matrícula é lida mesmo com o "B" lido como "8"; matrícula com Z→7 e G→6 corrigidos (fica sempre a pedir confirmação).
+- Verso: marca com uma letra trocada pelo OCR ("AMW" → BMW) e modelo com lixo à direita ("116ed Ppa…" → 116ED).
+- Frente e verso em ficheiros separados juntam-se na mesma viatura (quando só há uma metade à espera da outra).
+
+### VERSÃO 2.9.0 — VALORES FIXOS NOS PARTICULARES E LEITURA DO CC / PASSAPORTE
+
+- Contratos Carwatch: a tabela de preços deixa de ser editável (valores fixos); a fidelização mostra "36 meses — sem custo de instalação" / "12 meses — com instalação". Preços alterados em versões anteriores são ignorados.
+- Contratos Mota: textos clarificados (as 4 opções impressas são fixas; escolhe-se a fidelização e se paga instalação).
+- Documentos: novo tipo **Cartão de Cidadão / Passaporte** (`js/documents/identity-parser.js`, evento `ct:identity-extracted`). Preenche o nome do cliente (particulares) ou o Gerente (Fleet) e, do verso do CC, o NIF se estiver vazio.
+
+### VERSÃO 2.8.0 — PROPOSTAS DE PARTICULARES, ANEXO MANUAL E INIBIÇÃO DE ARRANQUE
+
+- Vista Propostas: **Propostas de particulares (documento fixo)** com **Carro particular** e **Moto particular**, que abrem a janela de envio (email no MiCRM ou WhatsApp) já com esse modelo.
+- O anexo passa a ser sempre manual: a extensão deixou de anexar ficheiros no MiCRM e de guardar documentos fixos. A janela só lembra quando o modelo leva anexo. A chave `shareFixedDocs` de versões anteriores é apagada no arranque e a permissão `unlimitedStorage` foi retirada.
+- Ícone do WhatsApp nos botões "Enviar por WhatsApp", no separador e no botão "Abrir WhatsApp".
+- Contratos: novo adicional **Inibição de arranque** (100,00 € de instalação, requer Driver ID — ativado automaticamente); vai para uma linha "Outros" do PDF e é reconhecido em "Criar contrato" a partir da proposta.
+- Viaturas: a tipologia passa a uma fila de botões compactos (Lig. Merc. · Lig. Pass. · Pes. Merc. · Pes. Pass. · Outros), com o nome completo ao passar o rato.
+
+### VERSÃO 2.7.0 — ENVIO PELO MiCRM E WHATSAPP WEB
+
+- Novo módulo `js/sharing/`: **Enviar pelo CRM** (preenche assunto, texto, anexo e destinatário no MiCRM, sem enviar) e **Enviar por WhatsApp** (abre o WhatsApp Web com a mensagem escrita).
+- 10 modelos de texto predefinidos (email + versão curta para WhatsApp), sugeridos pelo tipo de documento, com Sr./Sra. e concordâncias; editor de modelos em Config.
+- Texto adaptado aos serviços da proposta gerada; documento fixo por modelo para as propostas fechadas (Carro / Moto particular); WhatsApp pela aplicação do computador (ou WhatsApp Web).
+- Novas permissões: `https://web.whatsapp.com/*` (só para o modo WhatsApp Web) e `unlimitedStorage` (documentos fixos).
+- Dados existentes mantidos: só foram acrescentadas as chaves `shareTemplates`, `shareSettings` e `shareFixedDocs`.
+
 ### VERSÃO 2.6.0 — CONTRATOS DE PARTICULARES, VISION, MODO ESCURO E UX
 
-- Novos modelos de contrato para particulares: **Carwatch** (carros; planos Quick Base/Silver/Gold, 36 ou 12 meses, preços editáveis, até 5 viaturas) e **Mota** (4 opções de fidelização, com/sem ligação à bateria, janela de alertas, até 3 motas). O modelo escolhido fica guardado.
+- Novos modelos de contrato para particulares: **Carwatch** (carros; planos Quick Base/Silver/Gold, 36 ou 12 meses, preços editáveis (fixos desde a 2.9.0), até 5 viaturas) e **Mota** (4 opções de fidelização, com/sem ligação à bateria, janela de alertas, até 3 motas). O modelo escolhido fica guardado.
 - **Vision** no contrato Empresa / Frota: Road Vision, Dual Vision e Dual Vision AI (instalação 90,00 € por viatura); no Dual Vision AI, até 2 câmaras extra (2,00 €/mês + 50,00 € de instalação cada) e sensor de porta (1,50 €/mês). Os valores vão para os Comentários, Custo da Instalação, Sensor de porta e linhas "Outros" do PDF.
 - **Modo escuro** que segue o Chrome/sistema, com botão no cabeçalho (também na pré-visualização).
 - Contratos: indicadores por secção e secções recolhíveis, barra fixa com pendentes que levam ao campo, resumo do contrato, cartões de viatura recolhíveis com resumo, "Aplicar a todas", "Desfazer" ao remover, 1.ª linha dos contactos de emergência visível, confirmação ao trocar de modelo.

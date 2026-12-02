@@ -19,6 +19,7 @@
     const ICON_PATHS = {
         certificate: '<path d="M3 21h18"/><path d="M5 21V5l7-2 7 2v16"/><path d="M9 9h6M9 13h6"/>',
         dua: '<path d="M5 17h14l1-5-2-5H6l-2 5 1 5Z"/><path d="M7 17v2m10-2v2M7 12h10"/><circle cx="7.5" cy="16" r="1"/><circle cx="16.5" cy="16" r="1"/>',
+        identity: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2.5"/><path d="M4.5 17c.8-2 2-3 3.5-3s2.7 1 3.5 3M14 9h5M14 13h5"/>',
         iban: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
         unknown: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>'
     };

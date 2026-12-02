@@ -218,6 +218,20 @@
 
 [data-theme="dark"] .vehicle-card .vehicle-type-head { color: var(--dk-faint); }
 
+[data-theme="dark"] .vehicle-card label.vehicle-type-chip {
+    border-color: var(--dk-border);
+    background: var(--dk-surface-2);
+    color: var(--dk-muted);
+}
+
+[data-theme="dark"] .vehicle-card label.vehicle-type-chip:has(input:checked) {
+    border-color: var(--ct-orange);
+    background: var(--ct-orange-soft);
+    color: var(--ct-orange-dark);
+}
+
+[data-theme="dark"] .contract-extra-note { color: var(--dk-faint); }
+
 /* "Remover viatura": contorno vermelho claro sobre fundo escuro */
 [data-theme="dark"] #contractVehicles button.vehicle-remove {
     border-color: #a8443d;

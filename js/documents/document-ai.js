@@ -5,7 +5,8 @@
    1. Leitura do texto (document-reader.js: TXT, DOCX, PDF, OCR).
    2. Classificação (document-classifier.js).
    3. PDFs de DUA (ou não identificados): leitura por zonas (dua-ocr.js).
-   4. Interpretação com o parser do tipo (certidão, DUA, listagem, IBAN).
+   4. Interpretação com o parser do tipo (certidão, CC/passaporte,
+      DUA, listagem, IBAN).
    5. Emissão de um evento com os dados (core/events.js); o módulo
       de contratos aplica-os e responde com o resultado, que entra
       no resumo final.
@@ -206,14 +207,29 @@
                 candidates: root.CTCertificateParser.parse(text)
             }, metadata.fileName),
 
-        [KINDS.DUA]: (text, metadata, readResult, crop) => {
+        async [KINDS.DUA](text, metadata, readResult, crop) {
             const vehicle = root.CTDuaParser.parse(text);
 
-            return publish(NAMES.DUA_EXTRACTED, {
+            const outcome = await publish(NAMES.DUA_EXTRACTED, {
                 ...metadata,
                 vehicle,
                 confidence: duaConfidence(readResult, crop, vehicle)
             }, metadata.fileName);
+
+            // Declaração de compra (moto/carro ainda sem DUA): traz também o titular.
+            const holder = root.CTIdentityParser?.parseHolder(text);
+            if (!holder) return outcome;
+
+            const holderOutcome = await publish(NAMES.IDENTITY_EXTRACTED, {
+                ...metadata,
+                identity: { kind: "declaration", ...holder }
+            }, metadata.fileName);
+
+            return {
+                ...outcome,
+                error: [outcome.error, holderOutcome.error].filter(Boolean).join(" | ") || undefined,
+                notes: [...(outcome.notes || []), ...(holderOutcome.notes || [])]
+            };
         },
 
         async [KINDS.VEHICLE_LIST](text, metadata) {
@@ -250,6 +266,29 @@
                     ? `${metadata.fileName}: o IBAN encontrado não passou a validação (MOD 97); confirma-o manualmente`
                     : `${metadata.fileName}: comprovativo de IBAN identificado, mas não foi encontrado um IBAN português`
             };
+        },
+
+        async [KINDS.IDENTITY](text, metadata) {
+            const identity = root.CTIdentityParser.parse(text);
+            const label = { passport: "Passaporte", nif: "Certidão de NIF" }[identity.kind] || "Cartão de Cidadão";
+
+            if (!identity.name && !identity.nif) {
+                const partial = identity.partial ? ` (só se leu "${identity.partial}")` : "";
+                return {
+                    status: "review",
+                    label: `${label} identificado, nome por confirmar`,
+                    error: `${metadata.fileName}: ${label} lido, mas o nome não ficou completo${partial}. ` +
+                        (identity.kind === "cc"
+                            ? "Junta o verso do CC (lê-se o nome pelas linhas com «<<») ou preenche-o à mão"
+                            : "Preenche-o à mão")
+                };
+            }
+
+            const outcome = await publish(NAMES.IDENTITY_EXTRACTED, { ...metadata, identity }, metadata.fileName);
+
+            return outcome.status === "success"
+                ? { ...outcome, label: `${label}: ${identity.name ? "nome lido" : "NIF lido"} — confirme os dados` }
+                : outcome;
         },
 
         async [KINDS.UNKNOWN](text, metadata) {
@@ -366,7 +405,7 @@
 
         if (input) input.disabled = true;
 
-        const counts = { [KINDS.CERTIFICATE]: 0, [KINDS.IBAN]: 0, [KINDS.DUA]: 0, [KINDS.VEHICLE_LIST]: 0, [KINDS.UNKNOWN]: 0 };
+        const counts = { [KINDS.CERTIFICATE]: 0, [KINDS.IDENTITY]: 0, [KINDS.IBAN]: 0, [KINDS.DUA]: 0, [KINDS.VEHICLE_LIST]: 0, [KINDS.UNKNOWN]: 0 };
         const errors = [];
         const notes = [];
 
@@ -394,6 +433,7 @@
             const summary = [
                 `${selectedFiles.length} ficheiro(s) analisado(s)`,
                 `${counts[KINDS.CERTIFICATE]} Certidão(ões)`,
+                ...(counts[KINDS.IDENTITY] ? [`${counts[KINDS.IDENTITY]} doc. de identificação (CC, passaporte, NIF)`] : []),
                 `${counts[KINDS.IBAN]} comprovativo(s) de IBAN`,
                 `${counts[KINDS.DUA]} DUA`,
                 `${counts[KINDS.VEHICLE_LIST]} listagem(ns) de viaturas`,

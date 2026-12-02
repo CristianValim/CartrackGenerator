@@ -145,6 +145,104 @@
     }
 
     /**
+     * Cartão de Cidadão / Passaporte:
+     * - particular: nome do cliente ("Nome completo") e NIF, se estiver vazio;
+     * - empresa: o documento é do gerente -> campo Gerente.
+     * Um nome já preenchido e diferente só é substituído com confirmação.
+     */
+    async function applyIdentity(identity) {
+        const name = String(identity?.name || "").toLocaleUpperCase("pt-PT").trim();
+        if (!name && !identity?.nif) return { ok: false, message: "Documento de identificação lido, mas sem nome legível: preenche-o à mão." };
+
+        const isPrivate = Services.getTemplate(Form.getTemplate()).private;
+
+        const docLabel = {
+            passport: "Passaporte",
+            nif: "Certidão de NIF",
+            declaration: "Declaração de compra"
+        }[identity.kind] || "Cartão de Cidadão";
+
+        // Certidão de NIF e declaração de compra: dados de um titular particular.
+        // Num contrato de empresa o titular pode ser a própria empresa: não se aplicam.
+        if (!isPrivate && (identity.kind === "nif" || identity.kind === "declaration")) {
+            return { ok: true, message: `${docLabel}: dados do titular não aplicados (contrato de empresa).` };
+        }
+
+        const fieldId = isPrivate ? "contractCompany" : "contractContact";
+        const fieldLabel = isPrivate ? "nome do cliente" : "gerente";
+        const input = $(fieldId);
+        if (!input) return { ok: false, message: "Campo do nome não encontrado." };
+
+        const current = input.value.trim();
+        const notes = [];
+
+        const simplify = value => value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").toUpperCase();
+
+        if (!name) {
+            notes.push(`${docLabel}: nome ilegível neste ficheiro.`);
+        } else if (!current || simplify(current) !== simplify(name)) {
+            let replace = true;
+
+            // "RICARDO SANTOS" (CRM) dentro de "RICARDO JOSÉ SILVA SANTOS": é a mesma pessoa.
+            const docWords = new Set(simplify(name).split(" "));
+            const sameperson = current && simplify(current).split(" ").every(word => docWords.has(word));
+
+            if (current && !sameperson) {
+                replace = await root.CTDialog.confirm({
+                    title: `Substituir o ${fieldLabel}?`,
+                    message: `${docLabel}: o nome é "${name}", mas o contrato tem "${current}". Usar o nome do documento?`,
+                    confirmLabel: "Usar o do documento"
+                });
+            }
+
+            if (replace) {
+                input.value = name;
+                notes.push(`${docLabel}: ${fieldLabel} preenchido (${name}).`);
+            } else {
+                notes.push(`${docLabel}: mantido o ${fieldLabel} "${current}".`);
+            }
+        } else if (current !== name && name !== simplify(name)) {
+            // Mesmo nome, mas o documento tem os acentos (a MRZ não tem).
+            input.value = name;
+            notes.push(`${docLabel}: ${fieldLabel} acentuado (${name}).`);
+        } else {
+            notes.push(`${docLabel}: o ${fieldLabel} já coincide com o documento.`);
+        }
+
+        // NIF (verso do CC, certidão, declaração): só nos particulares e só se o campo estiver vazio.
+        const nifInput = $("contractNif");
+        if (isPrivate && identity.nif && nifInput) {
+            if (!nifInput.value.trim()) {
+                nifInput.value = identity.nif;
+                notes.push(`NIF ${identity.nif} preenchido (${docLabel}).`);
+            } else if (nifInput.value.replace(/\D/g, "") !== identity.nif) {
+                notes.push(`Atenção: ${docLabel} tem o NIF ${identity.nif}, diferente do preenchido.`);
+            }
+        }
+
+        // Morada (declaração de compra): só nos particulares e só nos campos vazios.
+        if (isPrivate && (identity.street || identity.postalCode || identity.locality)) {
+            const filled = [
+                ["contractStreet", identity.street, "morada"],
+                ["contractPostalCode", identity.postalCode, "código postal"],
+                ["contractLocality", identity.locality, "localidade"]
+            ].filter(([id, value]) => {
+                const field = $(id);
+                if (!field || !value || field.value.trim()) return false;
+                field.value = value;
+                return true;
+            }).map(([, , label]) => label);
+
+            if (filled.length) notes.push(`Preenchido: ${filled.join(", ")}.`);
+        }
+
+        Emergency.render();
+        await Form.save();
+
+        return { ok: true, message: notes.join(" ") + " Confirma os dados." };
+    }
+
+    /**
      * "Criar contrato a partir desta proposta": aplica o cliente, a
      * fidelização, o serviço e os adicionais da proposta ao contrato
      * Empresa / Frota (ver contract-from-proposal.js).
@@ -368,6 +466,12 @@
             result.immobilizerText = extraAmount(extras.imobilizacao.price, "instalacao");
             result.installationTotal += Services.parsePrice(extras.imobilizacao.price) || 0;
             result.vehicleLabels.push(Services.EXTRAS.imobilizacao.vehicleLabel);
+        }
+
+        if (extras.inibicao?.enabled) {
+            result.others.push({ label: Services.EXTRAS.inibicao.short, value: extraAmount(extras.inibicao.price, "instalacao") });
+            result.installationTotal += Services.parsePrice(extras.inibicao.price) || 0;
+            result.vehicleLabels.push(Services.EXTRAS.inibicao.vehicleLabel);
         }
 
         if (extras.outro?.enabled) {
@@ -921,6 +1025,9 @@
 
         on(NAMES.IBAN_EXTRACTED, event =>
             respond(event, () => applyIban(event.detail.iban)));
+
+        on(NAMES.IDENTITY_EXTRACTED, event =>
+            respond(event, () => applyIdentity(event.detail.identity || {})));
 
         on(NAMES.PROPOSAL_TO_CONTRACT, event =>
             respond(event, () => applyProposal(event.detail.proposal || {})));
