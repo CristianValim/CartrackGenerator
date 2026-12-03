@@ -557,8 +557,9 @@
         select.appendChild(new Option(`Igual ao contrato (${defaultService.label})`, ""));
         Services.SERVICE_ORDER.forEach(id => {
             const option = new Option(Services.getService(id).label, id);
-            // Com DID/Tacógrafo/Outro ativos, só serviços com CAN.
-            option.disabled = getCanRequired() && !Services.getService(id).can;
+            // Com DID/Tacógrafo/Outro ativos, só serviços com CAN (ou Vision, que não leva adicionais).
+            const service = Services.getService(id);
+            option.disabled = getCanRequired() && !service.can && !service.vision;
             select.appendChild(option);
         });
         select.value = vehicle.service || "";
@@ -999,7 +1000,8 @@
         enforceCanService: () => {
             let changed = 0;
             vehicles.forEach(vehicle => {
-                if (vehicle.service && !Services.getService(vehicle.service).can) {
+                const service = Services.getService(vehicle.service);
+                if (vehicle.service && !service.can && !service.vision) {
                     vehicle.service = "";
                     changed++;
                 }

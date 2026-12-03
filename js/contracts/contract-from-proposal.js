@@ -173,6 +173,11 @@
             };
         }
 
+        // O Vision não admite periféricos: sem serviços adicionais.
+        if (Services.isVisionService(next.defaultService)) {
+            Object.values(next.extras).forEach(extra => { extra.enabled = false; });
+        }
+
         // DID, Tacógrafo e Trackfuel exigem CTG3 + CAN.
         if (Services.canRequiredBy(next.extras).length && !Services.getService(next.defaultService).can) {
             notes.push(`${Services.getService(next.defaultService).label} não tem CAN: os adicionais da proposta (DID, Tacógrafo, Trackfuel) exigem CTG3 + CAN.`);

@@ -92,7 +92,7 @@
         // Só funciona com Driver ID: ativá-la ativa o DID (e, por isso, exige CTG3 + CAN).
         inibicao: { id: "inibicao", label: "Inibição de arranque", short: "INIB. ARRANQUE", vehicleLabel: "INIB. ARRANQUE", billing: "instalacao", price: "100,00", requiresCan: true, requires: "did", note: "Requer DID (Driver ID): é ativado automaticamente." },
         // Monitorização da abertura da tampa do depósito: mensalidade + equipamento por viatura.
-        trackfuel: { id: "trackfuel", label: "Trackfuel — abertura da tampa do depósito", short: "TRACKFUEL", vehicleLabel: "TRACKFUEL", billing: "trackfuel", price: root.CTCatalog.TRACKFUEL.monthly, requiresCan: true, note: "Equipamento por viatura no \"Custo do Equipamento\"; o detalhe vai para os Comentários." },
+        trackfuel: { id: "trackfuel", label: "Trackfuel", short: "TRACKFUEL", vehicleLabel: "TRACKFUEL", billing: "trackfuel", price: root.CTCatalog.TRACKFUEL.monthly, requiresCan: true },
         outro: { id: "outro", label: "Outro", short: "", billing: "escolha", price: "", requiresCan: true }
     };
 

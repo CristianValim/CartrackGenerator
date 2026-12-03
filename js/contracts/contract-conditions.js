@@ -79,6 +79,9 @@
             vision: loadVision(saved?.vision)
         };
 
+        // Contratos antigos com Vision e adicionais ligados: o Vision não os admite.
+        if (Services.isVisionService(state.defaultService)) clearExtras();
+
         render();
     }
 
@@ -374,6 +377,18 @@
 
         host.replaceChildren();
 
+        // O Vision não admite periféricos: sem serviços adicionais.
+        if (Services.isVisionService(state.defaultService)) {
+            const note = document.createElement("p");
+            note.className = "contract-extras-blocked";
+            note.textContent =
+                `${Services.getService(state.defaultService).label} não admite periféricos: ` +
+                "sem serviços adicionais no contrato.";
+            host.appendChild(note);
+            refreshCanState(false);
+            return;
+        }
+
         Services.EXTRA_ORDER.forEach(id => {
             const definition = Services.EXTRAS[id];
             const extra = state.extras[id];
@@ -423,17 +438,41 @@
                     ariaLabel: "Trackfuel — mensalidade por viatura"
                 });
 
-                const total = document.createElement("small");
-                total.className = "contract-extra-note";
+                // Resumo do equipamento por viatura (vai para "Custo do Equipamento").
+                const summary = document.createElement("div");
+                summary.className = "trackfuel-summary";
+                const summaryHead = document.createElement("div");
+                summaryHead.className = "trackfuel-summary-head";
+                const summaryLabel = document.createElement("span");
+                summaryLabel.textContent = "Equipamento por viatura";
+                const summaryTotal = document.createElement("strong");
+                summaryHead.append(summaryLabel, summaryTotal);
+                const summaryParts = document.createElement("small");
+                const summaryNote = document.createElement("small");
+                summaryNote.textContent = "Vai para \"Custo do Equipamento\"; o detalhe das peças vai para os Comentários.";
+                summary.append(summaryHead, summaryParts, summaryNote);
+
                 const refreshTotal = () => {
                     const equipment = Services.trackfuelEquipment(extra);
-                    total.textContent = `Equipamento por viatura: ${Services.formatPrice(equipment.total)} € (` +
-                        equipment.parts.map(part => `${part.qty > 1 ? part.qty + "× " : ""}${part.name}`).join(", ") + ").";
+                    summaryTotal.textContent = `${Services.formatPrice(equipment.total)} €`;
+                    summaryParts.textContent = equipment.parts
+                        .map(part => `${part.qty > 1 ? part.qty + "× " : ""}${part.name}`)
+                        .join(" · ");
                 };
 
-                const quantity = (label, key, min, max) => {
+                /** Campo com o rótulo por cima (mensalidade, tampas, adaptadores). */
+                const field = (caption, control) => {
+                    const box = document.createElement("label");
+                    box.className = "trackfuel-field";
+                    const text = document.createElement("span");
+                    text.textContent = caption;
+                    box.append(text, control);
+                    return box;
+                };
+
+                const quantity = (caption, key, min, max) => {
                     const select = document.createElement("select");
-                    select.setAttribute("aria-label", label);
+                    select.setAttribute("aria-label", `${caption} por viatura`);
                     for (let n = min; n <= max; n++) select.appendChild(new Option(String(n), String(n)));
                     select.value = String(extra[key] ?? min);
                     select.addEventListener("change", () => {
@@ -441,15 +480,19 @@
                         refreshTotal();
                         onChange();
                     });
-
-                    const field = document.createElement("label");
-                    field.className = "contract-extra-qty";
-                    field.append(document.createTextNode(label + " "), select);
-                    return field;
+                    return field(caption, select);
                 };
 
+                const grid = document.createElement("div");
+                grid.className = "trackfuel-grid";
+                grid.append(
+                    field("Mensalidade", wrapper),
+                    quantity("Tampas", "caps", 1, Services.TRACKFUEL_MAX.caps),
+                    quantity("Adapt. Scania", "adapters", 0, Services.TRACKFUEL_MAX.adapters)
+                );
+
                 const siren = document.createElement("label");
-                siren.className = "contract-extra-qty";
+                siren.className = "trackfuel-siren";
                 const sirenBox = document.createElement("input");
                 sirenBox.type = "checkbox";
                 sirenBox.checked = Boolean(extra.siren);
@@ -458,15 +501,12 @@
                     refreshTotal();
                     onChange();
                 });
-                siren.append(sirenBox, document.createTextNode(" Sirene"));
+                siren.append(sirenBox, document.createTextNode(
+                    ` Sirene de segurança (${root.CTCatalog.TRACKFUEL.items.siren.unit} €)`
+                ));
 
-                controls.append(
-                    wrapper,
-                    quantity("Tampas", "caps", 1, Services.TRACKFUEL_MAX.caps),
-                    quantity("Adapt. Scania", "adapters", 0, Services.TRACKFUEL_MAX.adapters),
-                    siren,
-                    total
-                );
+                controls.classList.add("trackfuel-controls");
+                controls.append(grid, siren, summary);
                 refreshTotal();
             }
 
@@ -563,6 +603,18 @@
        ADICIONAIS QUE EXIGEM CTG3 + CAN
        ------------------------------------------------------------ */
 
+    /** Desliga todos os serviços adicionais. Devolve true se algum estava ligado. */
+    function clearExtras() {
+        let changed = false;
+        Object.values(state.extras).forEach(extra => {
+            if (extra.enabled) {
+                extra.enabled = false;
+                changed = true;
+            }
+        });
+        return changed;
+    }
+
     /** Muda o serviço por defeito para um com CAN. Devolve true se mudou. */
     function ensureCanService() {
         if (Services.getService(state.defaultService).can) return false;
@@ -580,7 +632,9 @@
         const select = $("contractDefaultService");
 
         [...(select?.options || [])].forEach(option => {
-            option.disabled = requiredBy.length > 0 && !Services.getService(option.value).can;
+            // Os serviços Vision continuam disponíveis: ao escolhê-los, os adicionais são retirados.
+            const service = Services.getService(option.value);
+            option.disabled = requiredBy.length > 0 && !service.can && !service.vision;
         });
 
         const notice = $("contractCanNotice");
@@ -628,9 +682,14 @@
 
         $("contractDefaultService")?.addEventListener("change", event => {
             state.defaultService = event.target.value;
+
+            // Vision: retira os serviços adicionais (os preços ficam guardados).
+            const extrasRemoved = Services.isVisionService(state.defaultService) && clearExtras();
+
             renderDefaultPrice();
             refreshServicePrices();
-            onChange({ defaultServiceChanged: true });
+            renderExtras();
+            onChange({ defaultServiceChanged: true, canRequired: extrasRemoved });
         });
 
         const defaultPrice = $("contractDefaultPrice");

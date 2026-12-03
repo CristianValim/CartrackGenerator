@@ -396,14 +396,17 @@
             : { mobile: formatted, landline: "" };
     }
 
-    /** "€ 11,00"; um valor de 0 é escrito como OFERTA. */
+    /**
+     * "11,00 €" (símbolo do euro depois do valor). Um valor de 0 é escrito como
+     * OFERTA, exceto no custo da instalação (zeroAsOffer: false -> "0,00 €").
+     */
     function money(value, { zeroAsOffer = true } = {}) {
         const price = Services.parsePrice(value);
         if (zeroAsOffer && price === 0) return "OFERTA";
-        return `€ ${Services.formatPrice(value) || value || "0,00"}`;
+        return `${Services.formatPrice(value) || value || "0,00"} €`;
     }
 
-    /** Valor de um adicional: "€ 3,00 / MÊS", "€ 100,00 INSTALAÇÃO" ou "OFERTA". */
+    /** Valor de um adicional: "3,00 € / MÊS", "100,00 € INSTALAÇÃO" ou "OFERTA". */
     function extraAmount(price, billing) {
         const text = money(price);
         if (text === "OFERTA") return text;
@@ -411,14 +414,24 @@
     }
 
     /**
-     * Texto do "Serviço Mensal" (valor por viatura).
-     * Um só serviço: "€ 11,00". Vários: "€ 9,00 (CN5) / € 11,00 (CTG3 + CAN)".
+     * Texto do "Serviço Mensal": mensalidade TOTAL por viatura (serviço + opções
+     * Vision + adicionais mensais: DID, Tacógrafo, Trackfuel, Outro).
+     * Um valor: "13,00 €". Valor por serviço: "11,00 € (CN5) / 13,00 € (CTG3 + CAN)".
+     * Configurações Vision com valores diferentes: "VER COMENTÁRIOS" (detalhe lá).
      */
-    function monthlyText(serviceIds, prices) {
-        if (serviceIds.length === 1) return money(prices[serviceIds[0]]);
+    function monthlyText(vehicles, serviceIds) {
+        const totals = [...new Set(vehicles.map(vehicle => vehicle.monthlyTotal))];
+        if (totals.length === 1) return money(totals[0]);
 
-        return serviceIds
-            .map(id => `${money(prices[id])} (${Services.getService(id).label})`)
+        const perService = serviceIds.map(id => [
+            id,
+            [...new Set(vehicles.filter(vehicle => vehicle.serviceId === id).map(vehicle => vehicle.monthlyTotal))]
+        ]);
+
+        if (perService.some(([, values]) => values.length > 1)) return "VER COMENTÁRIOS";
+
+        return perService
+            .map(([id, [total]]) => `${money(total)} (${Services.getService(id).label})`)
             .join(" / ");
     }
 
@@ -461,17 +474,19 @@
     function extrasValues(extras) {
         const result = {
             did: false, didText: "", immobilizerText: "", others: [], vehicleLabels: [],
-            installationTotal: 0, equipmentTotal: 0, trackfuelComment: ""
+            installationTotal: 0, monthlyTotal: 0, equipmentTotal: 0, trackfuelComment: ""
         };
 
         if (extras.did?.enabled) {
             result.did = true;
             result.didText = extraAmount(extras.did.price, "mensal");
+            result.monthlyTotal += Services.parsePrice(extras.did.price) || 0;
         }
 
         if (extras.tacografo?.enabled) {
             result.others.push({ label: Services.EXTRAS.tacografo.short, value: extraAmount(extras.tacografo.price, "mensal") });
             result.vehicleLabels.push(Services.EXTRAS.tacografo.vehicleLabel);
+            result.monthlyTotal += Services.parsePrice(extras.tacografo.price) || 0;
         }
 
         if (extras.imobilizacao?.enabled) {
@@ -491,6 +506,7 @@
             const equipment = Services.trackfuelEquipment(extras.trackfuel);
             result.others.push({ label: Services.EXTRAS.trackfuel.short, value: extraAmount(extras.trackfuel.price, "mensal") });
             result.vehicleLabels.push(Services.EXTRAS.trackfuel.vehicleLabel);
+            result.monthlyTotal += Services.parsePrice(extras.trackfuel.price) || 0;
             result.equipmentTotal = equipment.total;
             result.trackfuelComment =
                 `TRACKFUEL (MONITORIZAÇÃO DA ABERTURA DA TAMPA DO DEPÓSITO): ${extraAmount(extras.trackfuel.price, "mensal")} POR VIATURA. ` +
@@ -506,6 +522,7 @@
             result.others.push({ label: extras.outro.name, value: extraAmount(extras.outro.price, billing) });
             result.vehicleLabels.push(extras.outro.name);
             if (billing === "instalacao") result.installationTotal += Services.parsePrice(extras.outro.price) || 0;
+            else result.monthlyTotal += Services.parsePrice(extras.outro.price) || 0;
         }
 
         return result;
@@ -584,9 +601,10 @@
     /**
      * Vision da viatura: câmaras extra e sensor de porta (só Dual Vision AI;
      * "" no cartão = valor por defeito do contrato), mensalidade e instalação
-     * por viatura. A instalação inclui os adicionais com instalação do contrato.
+     * por viatura. A mensalidade e a instalação incluem os adicionais do contrato
+     * (mensais e com instalação, respetivamente).
      */
-    function vehicleVision(vehicle, service, conditions, extrasInstallation) {
+    function vehicleVision(vehicle, service, conditions, extrasInstallation, extrasMonthly = 0) {
         const vision = conditions.vision;
         const extrasAllowed = Boolean(service.visionExtras);
 
@@ -599,7 +617,8 @@
         const monthlyTotal = cents(
             price(conditions.prices[service.id]) +
             cameras * price(vision.cameraMonthly) +
-            (doorSensor ? price(vision.doorSensorMonthly) : 0)
+            (doorSensor ? price(vision.doorSensorMonthly) : 0) +
+            extrasMonthly
         );
 
         const installationTotal = cents(
@@ -626,7 +645,7 @@
      * a mensalidade e a instalação por viatura; depois os valores unitários
      * das opções do Vision usadas.
      */
-    function visionComments(vehicles, conditions) {
+    function visionComments(vehicles, conditions, withExtras = true) {
         if (!vehicles.some(vehicle => Services.isVisionService(vehicle.serviceId))) return "";
 
         const vision = conditions.vision;
@@ -644,24 +663,24 @@
             `MENSALIDADE ${money(vehicle.monthlyTotal)} · INSTALAÇÃO ${money(vehicle.installationTotal, { zeroAsOffer: false })} POR VIATURA.`
         );
 
-        const notes = [`INSTALAÇÃO VISION: ${money(vision.installation, { zeroAsOffer: false })} POR VIATURA.`];
+        const notes = [`INSTALAÇÃO VISION: ${money(vision.installation)} POR VIATURA.`];
 
         if (vehicles.some(vehicle => vehicle.cameras)) {
             notes.push(
-                `CÂMARA EXTRA: ${money(vision.cameraMonthly)} / MÊS + ${money(vision.cameraInstallation, { zeroAsOffer: false })} ` +
-                `DE INSTALAÇÃO CADA (MÁX. ${Services.VISION.maxCameras}, SÓ DUAL VISION AI).`
+                `CÂMARA EXTRA: ${extraAmount(vision.cameraMonthly, "mensal")} + ${extraAmount(vision.cameraInstallation, "instalacao")} ` +
+                `CADA (MÁX. ${Services.VISION.maxCameras}, SÓ DUAL VISION AI).`
             );
         }
 
         if (vehicles.some(vehicle => vehicle.doorSensor)) {
-            notes.push(`SENSOR DE PORTA: ${money(vision.doorSensorMonthly)} / MÊS.`);
+            notes.push(`SENSOR DE PORTA: ${extraAmount(vision.doorSensorMonthly, "mensal")}.`);
         }
 
-        const monthlyExtras = ["did", "tacografo", "trackfuel"].some(id => conditions.extras[id]?.enabled) ||
-            (conditions.extras.outro?.enabled && conditions.extras.outro.billing !== "instalacao");
+        const monthlyExtras = withExtras && (["did", "tacografo", "trackfuel"].some(id => conditions.extras[id]?.enabled) ||
+            (conditions.extras.outro?.enabled && conditions.extras.outro.billing !== "instalacao"));
 
         notes.push(monthlyExtras
-            ? "VALORES POR VIATURA, A QUE ACRESCEM OS SERVIÇOS ADICIONAIS ASSINALADOS E O IVA."
+            ? "VALORES POR VIATURA, COM OS SERVIÇOS ADICIONAIS MENSAIS INCLUÍDOS NAS VIATURAS SEM VISION, A QUE ACRESCE O IVA."
             : "VALORES POR VIATURA, A QUE ACRESCE O IVA.");
 
         return [...lines, notes.join(" ")].join("\n");
@@ -669,13 +688,26 @@
 
     async function buildFleetValues(data) {
         const conditions = Conditions.get();
-        const extras = extrasValues(conditions.extras);
+        const contractVehicles = Vehicles.forContract();
+        const serviceOf = vehicle => vehicle.service || conditions.defaultService;
 
-        const vehicles = Vehicles.forContract().map(vehicle => {
-            const serviceId = vehicle.service || conditions.defaultService;
+        // O Vision não admite periféricos: os serviços adicionais só se aplicam
+        // às viaturas com outro serviço (sem nenhuma, não vão para o contrato).
+        const withPeripherals = contractVehicles.length
+            ? contractVehicles.some(vehicle => !Services.isVisionService(serviceOf(vehicle)))
+            : !Services.isVisionService(conditions.defaultService);
+        const extras = extrasValues(withPeripherals ? conditions.extras : {});
+
+        const vehicles = contractVehicles.map(vehicle => {
+            const serviceId = serviceOf(vehicle);
             const service = Services.getService(serviceId);
             const type = Services.VEHICLE_TYPES.find(item => item.id === vehicle.tipologia);
-            const vision = vehicleVision(vehicle, service, conditions, extras.installationTotal);
+            const ownExtras = !service.vision;
+            const vision = vehicleVision(
+                vehicle, service, conditions,
+                ownExtras ? extras.installationTotal : 0,
+                ownExtras ? extras.monthlyTotal : 0
+            );
 
             // Coluna "Outros" dos periféricos: serviço Vision e as suas opções,
             // depois os adicionais (o serviço CTG3 + CAN já é a coluna CAN).
@@ -683,7 +715,7 @@
                 service.vision ? service.label : "",
                 vision.cameras ? `${vision.cameras} CÂM. EXTRA` : "",
                 vision.doorSensor ? "SENSOR PORTA" : "",
-                ...extras.vehicleLabels
+                ...(ownExtras ? extras.vehicleLabels : [])
             ].filter(Boolean).join(" / ");
 
             return {
@@ -691,7 +723,7 @@
                 serviceId,
                 serviceLabel: service.label,
                 can: service.can,
-                did: extras.did,
+                did: ownExtras && extras.did,
                 ...vision,
                 peripheralsText: peripherals,
                 tipologiaText: vehicle.tipologia === "outros" ? vehicle.tipologiaOutros : "",
@@ -716,7 +748,7 @@
         if (vehicles.some(vehicle => vehicle.cameras)) {
             otherExtras.push({
                 label: "CÂMARA EXTRA",
-                value: `${money(conditions.vision.cameraMonthly)} / MÊS + ${money(conditions.vision.cameraInstallation, { zeroAsOffer: false })} INST.`
+                value: `${extraAmount(conditions.vision.cameraMonthly, "mensal")} + ${extraAmount(conditions.vision.cameraInstallation, "instalacao")}`
             });
         }
 
@@ -727,7 +759,7 @@
             term: conditions.term,
             prices: conditions.prices,
             serviceIds,
-            monthly: serviceIds.length ? monthlyText(serviceIds, conditions.prices) : "",
+            monthly: serviceIds.length ? monthlyText(vehicles, serviceIds) : "",
             canbus: vehicles.some(vehicle => vehicle.can) ? "OFERTA" : "",
 
             // Serviços adicionais
@@ -735,7 +767,7 @@
             didText: extras.didText,
             immobilizerText: extras.immobilizerText,
             otherExtras,
-            // Instalação por viatura: Vision, câmaras extra e adicionais com instalação ("€ 0,00" se nenhum).
+            // Instalação por viatura: Vision, câmaras extra e adicionais com instalação ("0,00 €" se nenhum).
             installation,
             // Custo do equipamento por viatura (Trackfuel); vazio = preenche-se à mão no PDF.
             equipment: extras.equipmentTotal ? money(extras.equipmentTotal, { zeroAsOffer: false }) : "",
@@ -744,7 +776,7 @@
                 : "",
 
             vision: conditions.vision,
-            comments: [visionComments(vehicles, conditions), extras.trackfuelComment].filter(Boolean).join("\n"),
+            comments: [visionComments(vehicles, conditions, withPeripherals), extras.trackfuelComment].filter(Boolean).join("\n"),
 
             vehicles
         };

@@ -335,7 +335,9 @@
 
         // DID, Tacógrafo e Outro só com serviço com CAN (CTG3 + CAN)
         const requiredBy = Services.canRequiredBy(extras);
-        const withoutCan = (values.vehicles || []).filter(vehicle => !vehicle.can);
+        // As viaturas Vision não levam adicionais (não admitem periféricos).
+        const withoutCan = (values.vehicles || [])
+            .filter(vehicle => !vehicle.can && !Services.isVisionService(vehicle.serviceId));
 
         if (requiredBy.length && withoutCan.length) {
             errors.push(

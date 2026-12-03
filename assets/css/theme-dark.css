@@ -286,7 +286,8 @@
 [data-theme="dark"] .contract-extra + .contract-extra,
 [data-theme="dark"] .contract-vision .contract-extra { border-top-color: var(--dk-warm-border); }
 
-[data-theme="dark"] .contract-can-notice {
+[data-theme="dark"] .contract-can-notice,
+[data-theme="dark"] .contract-extras-blocked {
     background: var(--dk-surface-2);
     color: #ffb38a;
 }
@@ -386,3 +387,8 @@
 [data-theme="dark"] .service-fixed-name,
 [data-theme="dark"] .service-fixed-prices { color: var(--dk-faint); }
 [data-theme="dark"] .service-fixed-tag { background: var(--dk-surface-3); color: var(--dk-faint); }
+
+/* Trackfuel nos contratos */
+[data-theme="dark"] .trackfuel-field > span { color: var(--dk-faint); }
+[data-theme="dark"] .trackfuel-summary { background: var(--dk-surface-3); }
+[data-theme="dark"] .trackfuel-summary small { color: var(--dk-faint); }

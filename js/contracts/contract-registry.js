@@ -45,10 +45,10 @@
             .toLocaleLowerCase("pt-PT")
             .replace(/(^|[^\p{L}])(\p{L})/gu, (match, before, letter) => before + letter.toLocaleUpperCase("pt-PT"));
 
-    /** "8,50" -> "8,50€ + IVA" (quadro de preços do Carwatch). */
+    /** "8,50" -> "8,50 € + IVA" (quadro de preços do Carwatch). */
     const priceText = value => {
         const text = String(value ?? "").trim();
-        return text ? `${text}€ + IVA` : "";
+        return text ? `${text} € + IVA` : "";
     };
 
     /** "09:30" -> ["09", "30"]. */
@@ -105,7 +105,7 @@
 
                 // Condições e periféricos
                 "Serviço Mensal": "monthly",              // valor mensal por viatura
-                "Custo da Instalação": "installation",    // € 0,00 se nenhum adicional tiver instalação
+                "Custo da Instalação": "installation",    // 0,00 € se nenhum adicional tiver instalação
                 "Custo do Equipamento": "equipment",      // equipamento Trackfuel por viatura (vazio sem Trackfuel)
                 "Texto5": "canbus",                       // linha "Canbus" (OFERTA com CTG3 + CAN)
                 "Identificação de condutor": "didText",   // DID (OFERTA)

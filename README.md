@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.14.1
+# CARTRACK DOCUMENT WORKSPACE — v2.15.0
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -339,6 +339,16 @@ Cartrack-Document-Workspace/
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.15.0 — VISION SEM ADICIONAIS E VALORES "0,00 €" / OFERTA
+
+- Contrato Empresa / Frota: o Vision (Road Vision, Dual Vision e Dual Vision AI) não admite periféricos. Ao escolher um serviço Vision no contrato, os serviços adicionais (DID, Tacógrafo, Imobilização, Inibição, Trackfuel, Outro) são desligados e o painel mostra "não admite periféricos" (os preços ficam guardados). Viaturas com Vision escolhido no cartão não levam os adicionais (mensalidade, instalação e coluna "Outros") e já não são bloqueadas quando há adicionais que exigem CAN.
+- Valores no contrato com o símbolo do euro depois do valor: "11,00 €" em vez de "€ 11,00". Qualquer valor de 0,00 € vai como **OFERTA** (adicionais, mensalidade, instalação Vision, câmara extra…), exceto o "Custo da Instalação", que fica "0,00 €".
+
+### VERSÃO 2.14.2 — SERVIÇO MENSAL COM OS ADICIONAIS E TRACKFUEL ARRUMADO
+
+- Contrato Empresa / Frota: o "Serviço Mensal" passa a ser a mensalidade total por viatura: serviço (CN5, CTG3 + CAN ou Vision) + opções Vision (câmara extra, sensor de porta) + adicionais mensais (DID, Tacógrafo, Trackfuel e "Outro" mensal). Ex.: CTG3 + CAN 11,00 € + Trackfuel 2,00 € = 13,00 €. As linhas de cada adicional continuam a mostrar o seu valor. Com valores diferentes por serviço, aparece "11,00 € (CN5) / 13,00 € (CTG3 + CAN)"; com configurações Vision diferentes, "VER COMENTÁRIOS".
+- Painel do Trackfuel no contrato reorganizado: mensalidade, tampas e adaptadores lado a lado com o rótulo por cima, sirene numa linha própria e um resumo do equipamento por viatura. O nome é só "Trackfuel".
 
 ### VERSÃO 2.14.1 — MÁXIMO DE 4 TAMPAS E ADAPTADORES POR CAMIÃO
 
