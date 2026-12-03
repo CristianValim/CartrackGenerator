@@ -10,7 +10,8 @@
      da tabela (CN5, CTG3 + CAN, Road Vision, Dual Vision, Dual
      Vision AI);
    - Vision: câmara extra e sensor de porta;
-   - adicionais: Tacógrafo, DID (Driver ID) e Imobilização remota;
+   - adicionais: Tacógrafo, DID (Driver ID), Imobilização remota,
+     Inibição de arranque e Trackfuel (tampas, sirene, adaptadores);
    - quantidade de viaturas (cartões vazios, se ainda não houver).
 
    Funções puras (sem DOM): quem aplica é contracts.js.
@@ -39,7 +40,8 @@
         tacho: /tac[óo]grafo/i,
         driverId: /driver\s*id/i,
         immobilizer: /imobiliza[çc][ãa]o/i,
-        starterInhibit: /inibi[çc][ãa]o\s*(de\s*)?arranque/i
+        starterInhibit: /inibi[çc][ãa]o\s*(de\s*)?arranque/i,
+        trackfuel: /trackfuel/i
     };
 
     const find = (services, re) => services.find(line => re.test(line.description || ""));
@@ -155,9 +157,25 @@
             if (!next.extras.did?.enabled) next.extras.did = { enabled: true, price: Services.EXTRAS.did.price };
         }
 
-        // DID e Tacógrafo exigem CTG3 + CAN.
+        // Trackfuel: linhas "Trackfuel – …" da proposta (tampas, sirene, adaptadores Scania).
+        const trackfuelLines = services.filter(line => LINES.trackfuel.test(line.description || ""));
+        if (trackfuelLines.length) {
+            const quantityOf = re => trackfuelLines
+                .filter(line => re.test(line.description))
+                .reduce((sum, line) => sum + (Number.parseInt((/\((\d+)\s*unidades?\)/i.exec(line.description) || [])[1], 10) || 1), 0);
+
+            next.extras.trackfuel = {
+                enabled: true,
+                price: priceOf(trackfuelLines.find(line => priceOf(line.monthly))?.monthly) || Services.EXTRAS.trackfuel.price,
+                caps: String(Math.min(Services.TRACKFUEL_MAX.caps, Math.max(1, quantityOf(/tampa\s*do\s*dep/i)))),
+                siren: trackfuelLines.some(line => /sirene/i.test(line.description)),
+                adapters: String(Math.min(Services.TRACKFUEL_MAX.adapters, quantityOf(/adaptador/i)))
+            };
+        }
+
+        // DID, Tacógrafo e Trackfuel exigem CTG3 + CAN.
         if (Services.canRequiredBy(next.extras).length && !Services.getService(next.defaultService).can) {
-            notes.push(`${Services.getService(next.defaultService).label} não tem CAN: o DID/Tacógrafo da proposta exige CTG3 + CAN.`);
+            notes.push(`${Services.getService(next.defaultService).label} não tem CAN: os adicionais da proposta (DID, Tacógrafo, Trackfuel) exigem CTG3 + CAN.`);
         }
 
         const fields = {

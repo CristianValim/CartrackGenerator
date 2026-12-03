@@ -33,6 +33,8 @@
     // Preço por unidade de cada peça; mensalidade fixa por viatura.
     const TRACKFUEL = Object.freeze({
         monthly: "2,00",
+        // Máximo de tampas do depósito e de adaptadores Scania por camião.
+        maxPerVehicle: 4,
         items: Object.freeze({
             cap: Object.freeze({ name: "Tampa do depósito", unit: "113,00" }),
             receiver: Object.freeze({ name: "Recetor", unit: "54,00" }),

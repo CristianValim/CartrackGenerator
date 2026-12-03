@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.13.1
+# CARTRACK DOCUMENT WORKSPACE — v2.14.1
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -339,6 +339,18 @@ Cartrack-Document-Workspace/
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.14.1 — MÁXIMO DE 4 TAMPAS E ADAPTADORES POR CAMIÃO
+
+- Trackfuel: no máximo 4 tampas do depósito e 4 adaptadores de tampa Scania por camião. No contrato, as listas vão de 1 a 4 (tampas) e de 0 a 4 (adaptadores). Na proposta, a geração é bloqueada se a quantidade nas linhas do Trackfuel (ex.: "(5 unidades)") passar de 4. Ao passar uma proposta para contrato, a quantidade fica limitada a 4. O máximo está em `js/core/catalog.js`.
+
+### VERSÃO 2.14.0 — TRACKFUEL NOS CONTRATOS
+
+- Novo serviço adicional **Trackfuel** no contrato Empresa / Frota (monitorização da abertura da tampa do depósito). Exige CTG3 + CAN: ao ativá-lo, o serviço do contrato passa para CTG3 + CAN, como o DID e o Tacógrafo.
+- Opções por viatura: mensalidade (2,00 € por defeito), tampas (1 a 4 por camião), adaptadores de tampa Scania (0 a 4 por camião) e sirene. O painel mostra o custo do equipamento por viatura.
+- No PDF: a mensalidade vai para uma linha "Outros" dos periféricos ("TRACKFUEL · € 2,00 / MÊS"), o equipamento por viatura vai para o campo **Custo do Equipamento** (que até aqui ficava em branco) e o detalhe das peças vai para os **Comentários**. A coluna "Outros" de cada viatura mostra TRACKFUEL.
+- "Criar contrato" a partir de uma proposta com Trackfuel ativa-o no contrato com as mesmas quantidades (tampas, sirene e adaptadores) e a mesma mensalidade.
+- Validação: o PDF só tem 4 linhas "Outros"; se houver mais adicionais do que linhas, o contrato não é gerado e é dito quais são.
 
 ### VERSÃO 2.13.1 — LINHAS FIXAS COMPACTAS
 

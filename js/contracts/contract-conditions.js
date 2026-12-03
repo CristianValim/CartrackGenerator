@@ -5,8 +5,8 @@
    - período de fidelização (24 ou 36 meses);
    - serviço por defeito + valor mensal por viatura, lado a lado;
    - valor dos outros serviços escolhidos nas viaturas;
-   - serviços adicionais (DID, Tacógrafo, Imobilização, Outro).
-     DID, Tacógrafo e Outro exigem CTG3 + CAN: ao ativá-los, o
+   - serviços adicionais (DID, Tacógrafo, Imobilização, Trackfuel, Outro).
+     DID, Tacógrafo, Trackfuel e Outro exigem CTG3 + CAN: ao ativá-los, o
      serviço passa automaticamente para CTG3 + CAN e o CN5 fica
      indisponível (a Imobilização remota funciona com CN5).
 
@@ -15,7 +15,7 @@
 
    Guardado em contractData.conditions:
    { term, defaultService, prices: { <serviço>: "9,00" },
-     extras: { did, tacografo, imobilizacao, outro },
+     extras: { did, tacografo, imobilizacao, inibicao, trackfuel, outro },
      vision: { installation, cameraMonthly, cameraInstallation,
                doorSensorMonthly, cameras, doorSensor } }
 
@@ -394,7 +394,7 @@
 
             const controls = document.createElement("div");
             controls.className = "contract-extra-controls";
-            controls.hidden = !extra.enabled && definition.billing === "escolha";
+            controls.hidden = !extra.enabled && (definition.billing === "escolha" || definition.billing === "trackfuel");
 
             const hint = makeHint();
 
@@ -410,6 +410,64 @@
                 input.disabled = !extra.enabled;
                 checkbox.addEventListener("change", () => { input.disabled = !checkbox.checked; });
                 controls.appendChild(wrapper);
+            }
+
+            // Trackfuel: mensalidade + peças por viatura (tampas, sirene, adaptadores Scania).
+            if (definition.billing === "trackfuel") {
+                const { wrapper } = priceInput({
+                    read: () => extra.price,
+                    write: value => { extra.price = value; },
+                    base: () => definition.price,
+                    hint,
+                    suffix: "€/mês",
+                    ariaLabel: "Trackfuel — mensalidade por viatura"
+                });
+
+                const total = document.createElement("small");
+                total.className = "contract-extra-note";
+                const refreshTotal = () => {
+                    const equipment = Services.trackfuelEquipment(extra);
+                    total.textContent = `Equipamento por viatura: ${Services.formatPrice(equipment.total)} € (` +
+                        equipment.parts.map(part => `${part.qty > 1 ? part.qty + "× " : ""}${part.name}`).join(", ") + ").";
+                };
+
+                const quantity = (label, key, min, max) => {
+                    const select = document.createElement("select");
+                    select.setAttribute("aria-label", label);
+                    for (let n = min; n <= max; n++) select.appendChild(new Option(String(n), String(n)));
+                    select.value = String(extra[key] ?? min);
+                    select.addEventListener("change", () => {
+                        extra[key] = select.value;
+                        refreshTotal();
+                        onChange();
+                    });
+
+                    const field = document.createElement("label");
+                    field.className = "contract-extra-qty";
+                    field.append(document.createTextNode(label + " "), select);
+                    return field;
+                };
+
+                const siren = document.createElement("label");
+                siren.className = "contract-extra-qty";
+                const sirenBox = document.createElement("input");
+                sirenBox.type = "checkbox";
+                sirenBox.checked = Boolean(extra.siren);
+                sirenBox.addEventListener("change", () => {
+                    extra.siren = sirenBox.checked;
+                    refreshTotal();
+                    onChange();
+                });
+                siren.append(sirenBox, document.createTextNode(" Sirene"));
+
+                controls.append(
+                    wrapper,
+                    quantity("Tampas", "caps", 1, Services.TRACKFUEL_MAX.caps),
+                    quantity("Adapt. Scania", "adapters", 0, Services.TRACKFUEL_MAX.adapters),
+                    siren,
+                    total
+                );
+                refreshTotal();
             }
 
             if (definition.billing === "escolha") {
@@ -449,7 +507,7 @@
             checkbox.addEventListener("change", () => {
                 extra.enabled = checkbox.checked;
                 row.dataset.enabled = String(extra.enabled);
-                if (definition.billing === "escolha") controls.hidden = !extra.enabled;
+                if (definition.billing === "escolha" || definition.billing === "trackfuel") controls.hidden = !extra.enabled;
 
                 // Dependências (ex.: Inibição de arranque requer DID): liga o requisito
                 // ao ativar; desliga o dependente quando o requisito é desligado.

@@ -628,7 +628,8 @@ label.contract-extra-toggle {
 
 .contract-extra-controls[hidden] { display: none; }
 
-.contract-extra[data-extra="outro"] .contract-extra-controls {
+.contract-extra[data-extra="outro"] .contract-extra-controls,
+.contract-extra[data-extra="trackfuel"] .contract-extra-controls {
     flex-basis: 100%;
 }
 
@@ -1663,3 +1664,15 @@ button.emergency-contact-remove,
     font-size: 10px;
     font-weight: 600;
 }
+
+/* ---------- Trackfuel nos contratos (quantidades por viatura) ---------- */
+.contract-extra-qty {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+}
+.contract-extra-qty input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--ct-orange, #f47735); }
+.contract-extra[data-extra="trackfuel"] .contract-extra-controls > small { flex-basis: 100%; }

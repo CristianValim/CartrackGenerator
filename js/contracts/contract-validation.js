@@ -302,7 +302,17 @@
         // Serviços adicionais
         const extras = values.extras || {};
 
-        ["did", "tacografo", "imobilizacao", "inibicao"].forEach(id => {
+        // O PDF só tem 4 linhas "Outros" (Tacógrafo, Inibição, Trackfuel, Outro, câmara extra).
+        const otherSlots = root.CTContractRegistry?.get?.("fleet")?.otherExtraSlots?.length || 4;
+        if ((values.otherExtras || []).length > otherSlots) {
+            errors.push(
+                `O PDF só tem ${otherSlots} linhas "Outros" para adicionais e há ${values.otherExtras.length} ` +
+                `(${values.otherExtras.map(extra => extra.label).join(", ")}). Desliga um deles.`,
+                "contractExtras"
+            );
+        }
+
+        ["did", "tacografo", "imobilizacao", "inibicao", "trackfuel"].forEach(id => {
             if (extras[id]?.enabled && Number.isNaN(Services.parsePrice(extras[id].price))) {
                 errors.push(`Indica um valor válido para o adicional ${Services.EXTRAS[id].label}.`, "contractExtras");
             }

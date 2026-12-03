@@ -459,7 +459,10 @@
      * vehicleLabels: coluna "Outros" dos periféricos de cada viatura.
      */
     function extrasValues(extras) {
-        const result = { did: false, didText: "", immobilizerText: "", others: [], vehicleLabels: [], installationTotal: 0 };
+        const result = {
+            did: false, didText: "", immobilizerText: "", others: [], vehicleLabels: [],
+            installationTotal: 0, equipmentTotal: 0, trackfuelComment: ""
+        };
 
         if (extras.did?.enabled) {
             result.did = true;
@@ -481,6 +484,21 @@
             result.others.push({ label: Services.EXTRAS.inibicao.short, value: extraAmount(extras.inibicao.price, "instalacao") });
             result.installationTotal += Services.parsePrice(extras.inibicao.price) || 0;
             result.vehicleLabels.push(Services.EXTRAS.inibicao.vehicleLabel);
+        }
+
+        // Trackfuel: mensalidade numa linha "Outros"; equipamento por viatura em "Custo do Equipamento".
+        if (extras.trackfuel?.enabled) {
+            const equipment = Services.trackfuelEquipment(extras.trackfuel);
+            result.others.push({ label: Services.EXTRAS.trackfuel.short, value: extraAmount(extras.trackfuel.price, "mensal") });
+            result.vehicleLabels.push(Services.EXTRAS.trackfuel.vehicleLabel);
+            result.equipmentTotal = equipment.total;
+            result.trackfuelComment =
+                `TRACKFUEL (MONITORIZAÇÃO DA ABERTURA DA TAMPA DO DEPÓSITO): ${extraAmount(extras.trackfuel.price, "mensal")} POR VIATURA. ` +
+                "EQUIPAMENTO POR VIATURA: " +
+                equipment.parts
+                    .map(part => `${part.qty > 1 ? part.qty + " × " : ""}${part.name.toLocaleUpperCase("pt-PT")} ${money(part.unit, { zeroAsOffer: false })}`)
+                    .join(" + ") +
+                ` = ${money(equipment.total, { zeroAsOffer: false })}.`;
         }
 
         if (extras.outro?.enabled) {
@@ -639,7 +657,7 @@
             notes.push(`SENSOR DE PORTA: ${money(vision.doorSensorMonthly)} / MÊS.`);
         }
 
-        const monthlyExtras = ["did", "tacografo"].some(id => conditions.extras[id]?.enabled) ||
+        const monthlyExtras = ["did", "tacografo", "trackfuel"].some(id => conditions.extras[id]?.enabled) ||
             (conditions.extras.outro?.enabled && conditions.extras.outro.billing !== "instalacao");
 
         notes.push(monthlyExtras
@@ -719,12 +737,14 @@
             otherExtras,
             // Instalação por viatura: Vision, câmaras extra e adicionais com instalação ("€ 0,00" se nenhum).
             installation,
+            // Custo do equipamento por viatura (Trackfuel); vazio = preenche-se à mão no PDF.
+            equipment: extras.equipmentTotal ? money(extras.equipmentTotal, { zeroAsOffer: false }) : "",
             doorSensorText: vehicles.some(vehicle => vehicle.doorSensor)
                 ? extraAmount(conditions.vision.doorSensorMonthly, "mensal")
                 : "",
 
             vision: conditions.vision,
-            comments: visionComments(vehicles, conditions),
+            comments: [visionComments(vehicles, conditions), extras.trackfuelComment].filter(Boolean).join("\n"),
 
             vehicles
         };
@@ -748,7 +768,9 @@
 
         return `Contrato PDF preenchido e descarregado: ${result.vehicleCount} viatura(s), ` +
             `fidelização de ${values.term} meses, serviço mensal ${values.monthly}${annex}` +
-            "\nCompleta no PDF a modalidade, o custo do equipamento e as assinaturas.";
+            (values.equipment
+                ? "\nCompleta no PDF a modalidade e as assinaturas."
+                : "\nCompleta no PDF a modalidade, o custo do equipamento e as assinaturas.");
     }
 
     const bulletList = items => items.map(item => `• ${item}`).join("\n");
@@ -776,6 +798,8 @@
                 ["Serviço mensal", values.monthly],
                 ["Custo da instalação", values.installation]
             );
+
+            if (values.equipment) rows.push(["Custo do equipamento", `${values.equipment} por viatura`]);
 
             const extras = [
                 values.didText && `DID ${values.didText}`,

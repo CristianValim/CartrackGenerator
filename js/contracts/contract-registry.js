@@ -19,7 +19,7 @@
    Campos do PDF que NÃO estão aqui ficam como no modelo,
    para serem preenchidos à mão no PDF (o formulário continua
    editável). Fleet: Agente, Modalidade (Aluguer), custo do
-   equipamento, restantes periféricos, autocolante, comentários
+   equipamento (sem Trackfuel), restantes periféricos, autocolante, comentários
    (quando não há serviços Vision), nº
    secundário dos contactos, local, assinaturas e contorno
    do corta-corrente das viaturas. Particulares: data, local,
@@ -106,6 +106,7 @@
                 // Condições e periféricos
                 "Serviço Mensal": "monthly",              // valor mensal por viatura
                 "Custo da Instalação": "installation",    // € 0,00 se nenhum adicional tiver instalação
+                "Custo do Equipamento": "equipment",      // equipamento Trackfuel por viatura (vazio sem Trackfuel)
                 "Texto5": "canbus",                       // linha "Canbus" (OFERTA com CTG3 + CAN)
                 "Identificação de condutor": "didText",   // DID (OFERTA)
                 "Imobilização de viatura": "immobilizerText",

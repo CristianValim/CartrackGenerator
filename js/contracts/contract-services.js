@@ -6,7 +6,7 @@
    - Frota: serviços por viatura e preço mensal base (CN5,
      CTG3 + CAN e Vision: Road Vision, Dual Vision, Dual Vision AI),
      opções do Vision (instalação, câmaras extra, sensor de porta),
-     serviços adicionais (DID, Tacógrafo, Imobilização, Outro),
+     serviços adicionais (DID, Tacógrafo, Imobilização, Trackfuel, Outro),
      períodos de fidelização e tipologias de viatura;
    - Carwatch: planos Quick Base/Silver/Gold e preços;
    - Mota: opções de fidelização e tipo de instalação.
@@ -91,10 +91,38 @@
         imobilizacao: { id: "imobilizacao", label: "Imobilização remota", short: "IMOB. REMOTA", vehicleLabel: "IMOB. REMOTA", billing: "instalacao", price: "100,00", requiresCan: false },
         // Só funciona com Driver ID: ativá-la ativa o DID (e, por isso, exige CTG3 + CAN).
         inibicao: { id: "inibicao", label: "Inibição de arranque", short: "INIB. ARRANQUE", vehicleLabel: "INIB. ARRANQUE", billing: "instalacao", price: "100,00", requiresCan: true, requires: "did", note: "Requer DID (Driver ID): é ativado automaticamente." },
+        // Monitorização da abertura da tampa do depósito: mensalidade + equipamento por viatura.
+        trackfuel: { id: "trackfuel", label: "Trackfuel — abertura da tampa do depósito", short: "TRACKFUEL", vehicleLabel: "TRACKFUEL", billing: "trackfuel", price: root.CTCatalog.TRACKFUEL.monthly, requiresCan: true, note: "Equipamento por viatura no \"Custo do Equipamento\"; o detalhe vai para os Comentários." },
         outro: { id: "outro", label: "Outro", short: "", billing: "escolha", price: "", requiresCan: true }
     };
 
-    const EXTRA_ORDER = ["did", "tacografo", "imobilizacao", "inibicao", "outro"];
+    const EXTRA_ORDER = ["did", "tacografo", "imobilizacao", "inibicao", "trackfuel", "outro"];
+
+    // Trackfuel: peças por viatura (preços em js/core/catalog.js, iguais aos das propostas).
+    const TRACKFUEL_MAX = {
+        caps: root.CTCatalog.TRACKFUEL.maxPerVehicle,
+        adapters: root.CTCatalog.TRACKFUEL.maxPerVehicle
+    };
+
+    /**
+     * Equipamento Trackfuel por viatura: { parts: [{ name, qty, unit }], total }.
+     * Tampa, recetor e botão obrigatórios; sirene opcional; adaptador só nos Scania.
+     */
+    function trackfuelEquipment(extra) {
+        const { items } = root.CTCatalog.TRACKFUEL;
+        const count = (value, min, max) => Math.min(max, Math.max(min, Number.parseInt(value, 10) || 0));
+
+        const parts = [
+            { name: items.cap.name, qty: count(extra?.caps, 1, TRACKFUEL_MAX.caps), unit: items.cap.unit },
+            { name: items.receiver.name, qty: 1, unit: items.receiver.unit },
+            { name: items.button.name, qty: 1, unit: items.button.unit },
+            { name: "Sirene de segurança", qty: extra?.siren ? 1 : 0, unit: items.siren.unit },
+            { name: items.adapter.name, qty: count(extra?.adapters, 0, TRACKFUEL_MAX.adapters), unit: items.adapter.unit }
+        ].filter(part => part.qty > 0);
+
+        const total = parts.reduce((sum, part) => sum + part.qty * parsePrice(part.unit), 0);
+        return { parts, total: Math.round(total * 100) / 100 };
+    }
 
     /** Estado inicial dos adicionais (todos desligados, preços base). */
     const defaultExtras = () => ({
@@ -102,6 +130,7 @@
         tacografo: { enabled: false, price: EXTRAS.tacografo.price },
         imobilizacao: { enabled: false, price: EXTRAS.imobilizacao.price },
         inibicao: { enabled: false, price: EXTRAS.inibicao.price },
+        trackfuel: { enabled: false, price: EXTRAS.trackfuel.price, caps: "1", siren: false, adapters: "0" },
         outro: { enabled: false, name: "", price: "", billing: "mensal" }
     });
 
@@ -260,6 +289,8 @@
         defaultExtras,
         canRequiredBy,
         canService,
+        TRACKFUEL_MAX,
+        trackfuelEquipment,
 
         VISION,
         defaultVision,

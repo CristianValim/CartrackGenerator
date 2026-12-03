@@ -141,6 +141,27 @@
     const TRACKFUEL_RE = /trackfuel/i;
     const hasTrackfuel = svcs => (svcs || []).some(s => TRACKFUEL_RE.test(s.description || ""));
 
+    /**
+     * Trackfuel: quantidade de tampas e de adaptadores por camião, a partir das
+     * linhas "Trackfuel – …" ("(2 unidades)" na descrição; sem indicação = 1).
+     * Devolve os erros (máximo de CTCatalog.TRACKFUEL.maxPerVehicle de cada).
+     */
+    function trackfuelQuantityErrors(svcs) {
+        const max = root.CTCatalog?.TRACKFUEL?.maxPerVehicle || 4;
+        const lines = (svcs || []).filter(s => TRACKFUEL_RE.test(s.description || ""));
+        const quantity = re => lines
+            .filter(s => re.test(s.description))
+            .reduce((sum, s) => sum + (Number.parseInt((/\((\d+)\s*unidades?\)/i.exec(s.description) || [])[1], 10) || 1), 0);
+
+        return [
+            [/tampa\s*do\s*dep/i, "tampas do depósito"],
+            [/adaptador/i, "adaptadores de tampa Scania"]
+        ]
+            .map(([re, name]) => [quantity(re), name])
+            .filter(([n]) => n > max)
+            .map(([n, name]) => `O Trackfuel admite no máximo ${max} ${name} por camião (a tabela tem ${n}).`);
+    }
+
     /** A tabela tem a linha da sirene do Trackfuel? */
     const trackfuelSiren = svcs => (svcs || []).some(s => TRACKFUEL_RE.test(s.description || "") && /sirene/i.test(s.description || ""));
 
@@ -188,6 +209,8 @@
             if (missing.length) {
                 errs.push(`${missing.join(", ")} ${missing.length > 1 ? "requerem" : "requer"} a linha «Ligação CAN-BUS» na tabela.`);
             }
+
+            errs.push(...trackfuelQuantityErrors(state.services));
         }
 
         const services = state.services || [];

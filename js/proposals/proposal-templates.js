@@ -293,8 +293,9 @@
     function migrateTrackfuel(services, trackfuel) {
         if (!trackfuel?.enabled || services.some(s => /trackfuel/i.test(s.description || ""))) return false;
 
-        const caps = Number.parseInt(trackfuel.caps, 10) || 1;
-        const adapters = Number.parseInt(trackfuel.adapters, 10) || 0;
+        const max = root.CTCatalog.TRACKFUEL.maxPerVehicle;
+        const caps = Math.min(max, Number.parseInt(trackfuel.caps, 10) || 1);
+        const adapters = Math.min(max, Number.parseInt(trackfuel.adapters, 10) || 0);
         const qty = n => n > 1 ? ` (${n} unidades)` : "";
 
         const [cap, receiver, button, siren, adapter] = ADDON_LINES.trackfuel();
