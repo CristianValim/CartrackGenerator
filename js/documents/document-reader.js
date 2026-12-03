@@ -81,10 +81,19 @@
         return pdfjsPromise;
     }
 
+    /**
+     * Parâmetros do getDocument: os dados do PDF e a pasta das fontes padrão
+     * (Helvetica, ZapfDingbats dos ✓ das caixas…), incluída em lib/standard_fonts.
+     */
+    const pdfOptions = data => ({
+        data,
+        standardFontDataUrl: chrome.runtime.getURL("lib/standard_fonts/")
+    });
+
     /** Abre um PDF e garante a libertação dos recursos no fim. */
     async function withPdf(file, callback) {
         const pdfjs = await loadPdfJs();
-        const loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+        const loadingTask = pdfjs.getDocument(pdfOptions(new Uint8Array(await file.arrayBuffer())));
 
         try {
             return await callback(await loadingTask.promise);
@@ -291,6 +300,7 @@
         rejectionReason,
         withPdf,
         loadPdfJs,
+        pdfOptions,
         read
     };
 

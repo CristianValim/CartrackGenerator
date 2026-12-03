@@ -22,7 +22,7 @@
 
     async function renderPages(bytes, container, current) {
         const pdfjs = await root.CTDocumentReader.loadPdfJs();
-        const task = pdfjs.getDocument({ data: bytes.slice() });
+        const task = pdfjs.getDocument(root.CTDocumentReader.pdfOptions(bytes.slice()));
 
         try {
             const pdf = await task.promise;

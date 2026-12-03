@@ -58,6 +58,15 @@
         }
 
         vision.doorSensor = Boolean(saved.doorSensor);
+
+        // "Outros" do Dual Vision AI (versões anteriores à 2.15.2 não o têm).
+        const other = saved.other || {};
+        vision.other = {
+            enabled: Boolean(other.enabled),
+            description: typeof other.description === "string" ? other.description : "",
+            price: typeof other.price === "string" ? other.price : "",
+            per: other.per === "vehicle" ? "vehicle" : "camera"
+        };
         return vision;
     }
 
@@ -255,6 +264,77 @@
         return row;
     }
 
+    /**
+     * Dual Vision AI · Outros: descritivo + valor de instalação, por câmara extra
+     * ou por viatura (ex.: "CÂMARAS EXTRA INSTALADAS COM SUPORTE FEITO SOB MEDIDA"
+     * a 15,00 € cada). Vai para os Comentários e soma ao Custo da Instalação.
+     */
+    function visionOtherRow(vision) {
+        const other = vision.other || (vision.other = Services.defaultVisionOther());
+
+        const row = document.createElement("div");
+        row.className = "contract-extra contract-vision-other";
+        row.dataset.enabled = String(other.enabled);
+
+        const toggle = document.createElement("label");
+        toggle.className = "contract-extra-toggle";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = other.enabled;
+        toggle.append(checkbox, document.createTextNode("Outros"));
+
+        const controls = document.createElement("div");
+        controls.className = "contract-extra-controls";
+        controls.hidden = !other.enabled;
+
+        const description = document.createElement("textarea");
+        description.className = "contract-extra-name contract-vision-other-text";
+        description.rows = 3;
+        description.placeholder = "Descritivo (ex.: câmaras extra instaladas com suporte feito sob medida)";
+        description.value = other.description;
+        description.setAttribute("aria-label", "Outros — descritivo");
+        description.addEventListener("input", () => {
+            transformInputValue(description, value => value.toLocaleUpperCase("pt-PT"));
+            other.description = description.value.trim();
+            onChange();
+        });
+
+        const hint = makeHint();
+        const { wrapper } = priceInput({
+            read: () => other.price,
+            write: value => { other.price = value; },
+            base: () => "",
+            hint,
+            suffix: "€ inst.",
+            ariaLabel: "Outros — valor de instalação"
+        });
+
+        const per = document.createElement("select");
+        per.setAttribute("aria-label", "Outros — o valor é");
+        per.append(new Option("por câmara extra", "camera"), new Option("por viatura", "vehicle"));
+        per.value = other.per;
+        per.addEventListener("change", () => {
+            other.per = per.value;
+            onChange();
+        });
+
+        const priceRow = document.createElement("div");
+        priceRow.className = "contract-vision-other-price";
+        priceRow.append(wrapper, per);
+
+        controls.append(description, priceRow);
+
+        checkbox.addEventListener("change", () => {
+            other.enabled = checkbox.checked;
+            row.dataset.enabled = String(other.enabled);
+            controls.hidden = !other.enabled;
+            onChange();
+        });
+
+        row.append(toggle, controls, hint);
+        return row;
+    }
+
     function renderVision() {
         const host = $("contractVisionOptions");
         if (!host) return;
@@ -350,6 +430,8 @@
 
             sensorRow.append(toggle, wrapper, hint);
             host.appendChild(sensorRow);
+
+            host.appendChild(visionOtherRow(vision));
         }
 
         const note = document.createElement("p");

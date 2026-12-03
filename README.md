@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.15.0
+# CARTRACK DOCUMENT WORKSPACE — v2.15.2
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -339,6 +339,16 @@ Cartrack-Document-Workspace/
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.15.2 — COMENTÁRIOS DO VISION E "OUTROS" NO DUAL VISION AI
+
+- Linha "CÂMARA EXTRA" dos periféricos só com a mensalidade, uma parcela por câmara: "2,00 € / MÊS" (1 câmara) ou "2,00 € + 2,00 € / MÊS" (2 câmaras). A instalação deixa de aparecer nesta linha e fica só nos Comentários.
+- Comentários do Vision mais curtos: com instalação a 0,00 €, "INSTALAÇÕES: CÂMARA DUAL VISION AI + 2 CÂMARAS EXTRAS: OFERTA"; com valores, "INSTALAÇÃO DUAL VISION AI: 90,00 € + CÂMARA EXTRA: 50,00 € / CADA". Sai o texto "MÁX. 2, SÓ DUAL VISION AI". O detalhe por configuração (mensalidade e instalação por viatura) só aparece quando o "Serviço Mensal" ou o "Custo da Instalação" dizem "VER COMENTÁRIOS".
+- Dual Vision AI: nova opção **Outros**, por baixo do sensor de porta, com descritivo e valor de instalação por câmara extra ou por viatura (ex.: suporte feito sob medida a 15,00 € cada). Vai para os Comentários ("…: 15,00 € / CADA") e soma ao "Custo da Instalação".
+
+### VERSÃO 2.15.1 — FONTES PADRÃO DO PDF.JS
+
+- A pré-visualização dos contratos e a leitura de PDF passam a usar as fontes padrão do PDF.js (`lib/standard_fonts`, da mesma versão 6.5.438): os ✓ das caixas (ZapfDingbats) e os textos em Helvetica são desenhados com a fonte certa, e deixam de aparecer na consola os avisos "standardFontDataUrl" e "Cannot load system font: ZapfDingbats".
 
 ### VERSÃO 2.15.0 — VISION SEM ADICIONAIS E VALORES "0,00 €" / OFERTA
 

@@ -624,6 +624,8 @@
         const installationTotal = cents(
             (service.vision ? price(vision.installation) : 0) +
             cameras * price(vision.cameraInstallation) +
+            // Dual Vision AI · Outros (ex.: suporte feito sob medida por câmara extra).
+            (extrasAllowed ? Services.visionOtherCost(vision.other, cameras) : 0) +
             extrasInstallation
         );
 
@@ -639,51 +641,85 @@
         ].filter(Boolean).join(" + ");
     }
 
+    /** "2 CÂMARAS EXTRAS" / "1 CÂMARA EXTRA". */
+    const extraCamerasLabel = n => `${n} ${n > 1 ? "CÂMARAS EXTRAS" : "CÂMARA EXTRA"}`;
+
     /**
-     * Comentários do contrato quando há serviços Vision: uma linha por
-     * configuração (serviço + câmaras extra + sensor) com o número de viaturas,
-     * a mensalidade e a instalação por viatura; depois os valores unitários
-     * das opções do Vision usadas.
+     * Instalação de uma configuração Vision, para os Comentários:
+     * tudo a 0,00 €  -> "INSTALAÇÕES: CÂMARA DUAL VISION AI + 2 CÂMARAS EXTRAS: OFERTA";
+     * com valores    -> "INSTALAÇÃO DUAL VISION AI: 90,00 € + CÂMARA EXTRA: 50,00 € / CADA".
      */
-    function visionComments(vehicles, conditions, withExtras = true) {
-        if (!vehicles.some(vehicle => Services.isVisionService(vehicle.serviceId))) return "";
+    function visionInstallationLine(serviceLabel, cameras, vision) {
+        const label = String(serviceLabel || "").toLocaleUpperCase("pt-PT");
+        const free = price(vision.installation) === 0 && (!cameras || price(vision.cameraInstallation) === 0);
+
+        if (free) {
+            return `${cameras ? "INSTALAÇÕES" : "INSTALAÇÃO"}: CÂMARA ${label}` +
+                (cameras ? ` + ${extraCamerasLabel(cameras)}` : "") + ": OFERTA";
+        }
+
+        return `INSTALAÇÃO ${label}: ${money(vision.installation)}` +
+            (cameras ? ` + CÂMARA EXTRA: ${money(vision.cameraInstallation)} / CADA` : "");
+    }
+
+    /**
+     * Comentários do contrato quando há serviços Vision:
+     * - instalação de cada configuração (serviço + câmaras extra), OFERTA se for 0,00 €;
+     * - "Outros" do Dual Vision AI (descritivo + valor, ex.: suporte feito sob medida);
+     * - mensalidade e instalação por configuração, só quando o "Serviço Mensal" ou o
+     *   "Custo da Instalação" dizem "VER COMENTÁRIOS".
+     */
+    function visionComments(vehicles, conditions, { detail = false } = {}) {
+        const visionVehicles = vehicles.filter(vehicle => Services.isVisionService(vehicle.serviceId));
+        if (!visionVehicles.length) return "";
 
         const vision = conditions.vision;
-        const groups = new Map();
+        const lines = [...new Set(visionVehicles.map(vehicle =>
+            visionInstallationLine(vehicle.serviceLabel, vehicle.cameras, vision)))];
 
-        vehicles.forEach(vehicle => {
-            const key = `${vehicle.serviceId}|${vehicle.cameras}|${vehicle.doorSensor}`;
-            const group = groups.get(key) || { vehicle, count: 0 };
-            group.count++;
-            groups.set(key, group);
-        });
+        // Dual Vision AI · Outros: só se alguma viatura o usa (por câmara extra, só com câmaras).
+        const other = vision.other;
+        const otherUsed = other?.enabled && visionVehicles.some(vehicle =>
+            Services.allowsVisionExtras(vehicle.serviceId) && (other.per === "vehicle" || vehicle.cameras > 0));
 
-        const lines = [...groups.values()].map(({ vehicle, count }) =>
-            `${configurationLabel(vehicle)} (${count} ${count > 1 ? "VIATURAS" : "VIATURA"}): ` +
-            `MENSALIDADE ${money(vehicle.monthlyTotal)} · INSTALAÇÃO ${money(vehicle.installationTotal, { zeroAsOffer: false })} POR VIATURA.`
-        );
-
-        const notes = [`INSTALAÇÃO VISION: ${money(vision.installation)} POR VIATURA.`];
-
-        if (vehicles.some(vehicle => vehicle.cameras)) {
-            notes.push(
-                `CÂMARA EXTRA: ${extraAmount(vision.cameraMonthly, "mensal")} + ${extraAmount(vision.cameraInstallation, "instalacao")} ` +
-                `CADA (MÁX. ${Services.VISION.maxCameras}, SÓ DUAL VISION AI).`
-            );
+        if (otherUsed) {
+            const text = String(other.description || "").trim().toLocaleUpperCase("pt-PT") || "OUTROS";
+            const value = String(other.price || "").trim()
+                ? `: ${money(other.price)}${price(other.price) === 0 ? "" : other.per === "vehicle" ? " POR VIATURA" : " / CADA"}`
+                : "";
+            lines.push(text.replace(/[.:]\s*$/, "") + value);
         }
 
-        if (vehicles.some(vehicle => vehicle.doorSensor)) {
-            notes.push(`SENSOR DE PORTA: ${extraAmount(vision.doorSensorMonthly, "mensal")}.`);
+        if (detail) {
+            const groups = new Map();
+            vehicles.forEach(vehicle => {
+                const key = `${vehicle.serviceId}|${vehicle.cameras}|${vehicle.doorSensor}`;
+                const group = groups.get(key) || { vehicle, count: 0 };
+                group.count++;
+                groups.set(key, group);
+            });
+
+            [...groups.values()].forEach(({ vehicle, count }) => lines.push(
+                `${configurationLabel(vehicle)} (${count} ${count > 1 ? "VIATURAS" : "VIATURA"}): ` +
+                `MENSALIDADE ${money(vehicle.monthlyTotal)} · INSTALAÇÃO ${money(vehicle.installationTotal, { zeroAsOffer: false })} POR VIATURA.`
+            ));
         }
 
-        const monthlyExtras = withExtras && (["did", "tacografo", "trackfuel"].some(id => conditions.extras[id]?.enabled) ||
-            (conditions.extras.outro?.enabled && conditions.extras.outro.billing !== "instalacao"));
+        return lines.join("\n");
+    }
 
-        notes.push(monthlyExtras
-            ? "VALORES POR VIATURA, COM OS SERVIÇOS ADICIONAIS MENSAIS INCLUÍDOS NAS VIATURAS SEM VISION, A QUE ACRESCE O IVA."
-            : "VALORES POR VIATURA, A QUE ACRESCE O IVA.");
+    /**
+     * Linha "CÂMARA EXTRA" dos periféricos: só a mensalidade, uma parcela por
+     * câmara ("2,00 € / MÊS", "2,00 € + 2,00 € / MÊS"); a instalação vai para os
+     * Comentários. Viaturas com números de câmaras diferentes: "2,00 € / MÊS CADA".
+     */
+    function extraCameraMonthly(vehicles, vision) {
+        const counts = [...new Set(vehicles.filter(vehicle => vehicle.cameras).map(vehicle => vehicle.cameras))];
+        const each = money(vision.cameraMonthly);
 
-        return [...lines, notes.join(" ")].join("\n");
+        if (each === "OFERTA") return each;
+        if (counts.length !== 1) return `${each} / MÊS CADA`;
+        return `${Array(counts[0]).fill(each).join(" + ")} / MÊS`;
     }
 
     async function buildFleetValues(data) {
@@ -748,9 +784,11 @@
         if (vehicles.some(vehicle => vehicle.cameras)) {
             otherExtras.push({
                 label: "CÂMARA EXTRA",
-                value: `${extraAmount(conditions.vision.cameraMonthly, "mensal")} + ${extraAmount(conditions.vision.cameraInstallation, "instalacao")}`
+                value: extraCameraMonthly(vehicles, conditions.vision)
             });
         }
+
+        const monthly = serviceIds.length ? monthlyText(vehicles, serviceIds) : "";
 
         return {
             ...await clientValues(data, "fleet"),
@@ -759,7 +797,7 @@
             term: conditions.term,
             prices: conditions.prices,
             serviceIds,
-            monthly: serviceIds.length ? monthlyText(vehicles, serviceIds) : "",
+            monthly,
             canbus: vehicles.some(vehicle => vehicle.can) ? "OFERTA" : "",
 
             // Serviços adicionais
@@ -776,7 +814,7 @@
                 : "",
 
             vision: conditions.vision,
-            comments: [visionComments(vehicles, conditions, withPeripherals), extras.trackfuelComment].filter(Boolean).join("\n"),
+            comments: [visionComments(vehicles, conditions, { detail: monthly === "VER COMENTÁRIOS" || installation === "VER COMENTÁRIOS" }), extras.trackfuelComment].filter(Boolean).join("\n"),
 
             vehicles
         };

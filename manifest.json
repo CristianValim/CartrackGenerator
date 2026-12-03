@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cartrack Proposal Generator",
-  "version": "2.15.0",
+  "version": "2.15.2",
   "description": "Cartrack — gestão de propostas, contratos e automatização documental local",
   "permissions": [
     "storage",
@@ -39,7 +39,8 @@
     {
       "resources": [
         "lib/pdf.mjs",
-        "lib/pdf.worker.mjs"
+        "lib/pdf.worker.mjs",
+        "lib/standard_fonts/*"
       ],
       "matches": [
         "https://crm-pt.karooooo.com/*"

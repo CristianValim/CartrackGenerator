@@ -66,8 +66,20 @@
         cameraInstallation: VISION.cameraInstallation,
         doorSensorMonthly: VISION.doorSensorMonthly,
         cameras: "0",          // câmaras extra por viatura Dual Vision AI ("0" a "2")
-        doorSensor: false      // sensor de porta nas viaturas Dual Vision AI
+        doorSensor: false,     // sensor de porta nas viaturas Dual Vision AI
+        // Outros (Dual Vision AI): ex.: suporte feito sob medida para as câmaras extra.
+        // Custo de instalação por câmara extra (per: "camera") ou por viatura (per: "vehicle").
+        other: defaultVisionOther()
     });
+
+    const defaultVisionOther = () => ({ enabled: false, description: "", price: "", per: "camera" });
+
+    /** Custo de instalação do "Outros" do Dual Vision AI numa viatura com N câmaras extra. */
+    function visionOtherCost(other, cameras) {
+        if (!other?.enabled) return 0;
+        const price = parsePrice(other.price) || 0;
+        return other.per === "vehicle" ? price : price * (Number(cameras) || 0);
+    }
 
     const isVisionService = id => Boolean(SERVICES[id]?.vision);
     const allowsVisionExtras = id => Boolean(SERVICES[id]?.visionExtras);
@@ -294,6 +306,8 @@
 
         VISION,
         defaultVision,
+        defaultVisionOther,
+        visionOtherCost,
         isVisionService,
         allowsVisionExtras,
         camerasLabel,

@@ -292,6 +292,17 @@
             errors.push("Indica uma mensalidade válida para o sensor de porta.", "contractVisionOptions");
         }
 
+        // Dual Vision AI · Outros: o valor é opcional, mas tem de ser um número.
+        const other = vision.other;
+        if (other?.enabled && vehicles.some(vehicle => Services.allowsVisionExtras(vehicle.serviceId))) {
+            if (!String(other.description || "").trim()) {
+                errors.push("Escreve o descritivo de \"Outros\" no Dual Vision AI.", "contractVisionOptions");
+            }
+            if (String(other.price || "").trim() && Number.isNaN(Services.parsePrice(other.price))) {
+                errors.push("Indica um valor válido em \"Outros\" do Dual Vision AI.", "contractVisionOptions");
+            }
+        }
+
         (values.serviceIds || []).forEach(id => {
             const price = Services.parsePrice(values.prices?.[id]);
             const label = Services.getService(id).label;

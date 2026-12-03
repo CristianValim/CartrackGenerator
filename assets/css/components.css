@@ -628,7 +628,13 @@ label.contract-extra-toggle {
 
 .contract-extra-controls[hidden] { display: none; }
 
+/* Dual Vision AI · Outros: descritivo em cima, valor + "por câmara extra / por viatura" em baixo. */
+.contract-vision-other .contract-extra-controls { flex-direction: column; align-items: stretch; }
+.contract-vision-other-text { flex: none; width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+.contract-vision-other-price { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
 .contract-extra[data-extra="outro"] .contract-extra-controls,
+.contract-vision-other .contract-extra-controls,
 .contract-extra[data-extra="trackfuel"] .contract-extra-controls {
     flex-basis: 100%;
 }
