@@ -339,10 +339,19 @@
                 return;
             }
 
-            await Form.applyCrm(data);
+            const { filled, different } = await Form.applyCrm(data);
             await root.CTStorage.set({ [root.CTStorage.KEYS.CONTRACT_LEAD_ID]: id });
 
-            Form.setStatus("Dados importados do CRM. Completa os campos em falta.", "success");
+            const lines = [
+                filled.length
+                    ? `Importado do CRM: ${filled.join(", ")}.`
+                    : "Os campos que o CRM tem já estavam preenchidos: nada foi alterado.",
+                ...(different.length
+                    ? [`Mantive o que já estava no contrato (${different.join(", ")}), diferente do CRM: confirma.`]
+                    : [])
+            ];
+
+            Form.setStatus(lines.join("\n"), different.length ? "warning" : "success");
             Review.schedule(0);
 
         } catch (error) {
@@ -806,8 +815,10 @@
     }
 
     const GENERATE_BUTTONS = {
-        compressed: { id: "generateContract", label: "Gerar contrato comprimido" },
-        editable: { id: "generateContractEditable", label: "Gerar contrato editável" }
+        compressed: "generateContract",
+        editable: "generateContractEditable",
+        preview: "previewContract",
+        package: "packageContract"
     };
 
     /** Mensagem final: num PDF comprimido os campos em branco preenchem-se à mão. */
@@ -818,16 +829,21 @@
             : message.replace("Completa no PDF", "PDF comprimido, não editável: completa no papel");
     }
 
+    /**
+     * mode: "compressed" | "editable" -> descarrega logo;
+     *       "preview"  -> contrato comprimido na pré-visualização;
+     *       "package"  -> contrato comprimido + documentos da sessão, na pré-visualização.
+     */
     async function generateContract(mode = "compressed") {
         const editable = mode === "editable";
-        const { id, label } = GENERATE_BUTTONS[editable ? "editable" : "compressed"];
-        const button = $(id);
-        const buttons = Object.values(GENERATE_BUTTONS).map(item => $(item.id)).filter(Boolean);
+        const button = $(GENERATE_BUTTONS[mode]);
+        const buttons = Object.values(GENERATE_BUTTONS).map(id => $(id)).filter(Boolean);
         const template = Form.getTemplate();
         const definition = root.CTContractRegistry.get(template);
 
         if (!button || !definition) return;
 
+        const originalLabel = button.innerHTML;
         buttons.forEach(item => { item.disabled = true; });
         button.textContent = "A verificar dados…";
 
@@ -865,13 +881,54 @@
 
             const pdfBytes = await fetchAsset(definition.file);
             const result = await root.CTContractGen.fill(definition, values, pdfBytes, { editable });
+            const fileName = definition.downloadName(safeFileName(values.company));
 
-            downloadBlob(
-                new Blob([result.bytes], { type: "application/pdf" }),
-                definition.downloadName(safeFileName(values.company))
-            );
+            if (mode === "compressed" || mode === "editable") {
+                downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), fileName);
+                Form.setStatus(generatedStatus(values, result), "success");
+                return;
+            }
 
-            Form.setStatus(generatedStatus(values, result), "success");
+            if (mode === "preview") {
+                button.textContent = "A abrir…";
+                const downloaded = await root.CTContractPreview.show({
+                    bytes: result.bytes,
+                    fileName,
+                    title: "Pré-visualização do contrato",
+                    note: "PDF comprimido (não editável). Para o editável, usa \"Gerar contrato editável\".",
+                    downloadLabel: "Descarregar contrato"
+                });
+
+                Form.setStatus(downloaded
+                    ? generatedStatus(values, result)
+                    : "Pré-visualização fechada sem descarregar. Corrige o que for preciso e volta a gerar.",
+                downloaded ? "success" : "info");
+                return;
+            }
+
+            // Pacote do cliente
+            button.textContent = "A juntar documentos…";
+            const pack = await root.CTContractPackage.build(result.bytes);
+
+            const notes = [
+                pack.included.length
+                    ? `${pack.included.length} documento(s) juntos ao contrato.`
+                    : "Não há documentos na sessão: o pacote tem só o contrato. Adiciona-os em \"Importar documentos do cliente\".",
+                ...pack.skipped.map(item => `${item.name}: não incluído (${item.reason}).`)
+            ];
+
+            const downloaded = await root.CTContractPreview.show({
+                bytes: pack.bytes,
+                fileName: fileName.replace(/\.pdf$/i, " + documentos.pdf"),
+                title: "Pacote do cliente",
+                note: notes.join("\n"),
+                downloadLabel: "Descarregar pacote"
+            });
+
+            Form.setStatus(downloaded
+                ? "Pacote do cliente descarregado (contrato comprimido + documentos).\n" + notes.join("\n")
+                : "Pacote fechado sem descarregar.",
+            downloaded ? (pack.skipped.length ? "warning" : "success") : "info");
 
         } catch (error) {
             console.error("[Cartrack Contratos] Erro ao gerar o contrato:", error);
@@ -879,7 +936,7 @@
 
         } finally {
             buttons.forEach(item => { item.disabled = false; });
-            button.textContent = label;
+            button.innerHTML = originalLabel;
         }
     }
 
@@ -1030,6 +1087,8 @@
         $("importContractCrm")?.addEventListener("click", importFromCrm);
         $("generateContract")?.addEventListener("click", () => generateContract("compressed"));
         $("generateContractEditable")?.addEventListener("click", () => generateContract("editable"));
+        $("previewContract")?.addEventListener("click", () => generateContract("preview"));
+        $("packageContract")?.addEventListener("click", () => generateContract("package"));
 
         on(NAMES.CERTIFICATE_EXTRACTED, event =>
             respond(event, () => applyCertificate(event.detail.candidates)));

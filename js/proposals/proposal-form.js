@@ -107,6 +107,7 @@
         $("contactLabel").hidden = person;
         $("contactLabel").firstChild.textContent = mode === "company" ? "A/c (contacto)" : "Contacto";
 
+
         fillPresets();
     }
 
@@ -206,7 +207,25 @@
             Array.isArray(saved.services) ? { standard: saved.services } : {}
         );
 
-        activateTemplate(CT.TEMPLATES[saved.template] ? saved.template : "standard");
+        // Modelos antigos de empresas (CN5, Tacógrafos, Máquinas, até à v2.10): a proposta
+        // aberta passa para o modelo único com a mesma lista de serviços. As listas
+        // antigas ficam guardadas (nada se perde); a anterior do Standard fica em
+        // "standard-antes-v2.11".
+        const legacy = CT.LEGACY_TEMPLATES?.[saved.template] ? saved.template : null;
+        if (legacy && Array.isArray(servicesByTpl[legacy])) {
+            if (servicesByTpl.standard && !servicesByTpl["standard-antes-v2.11"]) {
+                servicesByTpl["standard-antes-v2.11"] = servicesByTpl.standard;
+            }
+            servicesByTpl.standard = servicesByTpl[legacy].map(svc => ({ ...svc, bullets: [...(svc.bullets || [])] }));
+        }
+
+        // Trackfuel do antigo painel (v2.10/v2.11): passa a linhas da tabela de empresas.
+        const trackfuelMigrated = Boolean(saved.trackfuel?.enabled) && CT.migrateTrackfuel(
+            servicesByTpl.standard || (servicesByTpl.standard = CT.TEMPLATES.standard.defaults()),
+            saved.trackfuel
+        );
+
+        activateTemplate(CT.resolveTemplate(saved.template));
 
         $("clientType").value = saved.clientType || "auto";
 
@@ -214,6 +233,11 @@
         Services.render();
         resetGreeting();
         applyFormMode();
+
+        if (saved.trackfuel) {
+            if (trackfuelMigrated) await save();
+            await root.CTStorage.remove(["trackfuel"]);
+        }
 
         return saved.leadId || null;
     }
@@ -243,6 +267,7 @@
             "term",
             "greeting",
             "clientType",
+            "trackfuel",
             "leadId"
         ]);
 

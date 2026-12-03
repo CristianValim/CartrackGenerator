@@ -99,8 +99,9 @@
 
         try {
             return await root.CTDocumentReader.withPdf(file, async pdf => {
+                // PDF de uma página (ex.: declaração de compra): fica a leitura geral.
+                // É um caso normal, por isso não se regista aviso na consola.
                 if (Math.min(pdf.numPages, 2) < 2) {
-                    console.warn("[Cartrack DUA OCR] O PDF tem menos de duas páginas; será mantido o OCR geral.");
                     return { text: fallbackText, confidence: {}, words: {} };
                 }
 

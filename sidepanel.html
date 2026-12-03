@@ -388,7 +388,7 @@
                 <p class="small">
                     Podes alterar, reordenar (▲ ▼), remover (com "Desfazer") ou adicionar
                     linhas e sub-pontos. Os preços são formatados automaticamente
-                    (ex.: 9,00 €). A quantidade aparece uma só vez na tabela (exceto em Máquinas).
+                    (ex.: 9,00 €). A quantidade aparece uma só vez na tabela. Nas propostas de empresas começa-se pela localização e junta-se o resto em "Adicionar serviço adicional" (os que precisam de CAN-BUS trazem-na automaticamente).
                 </p>
 
                 <!-- Área onde o JavaScript apresenta as linhas de serviços. -->
@@ -396,7 +396,7 @@
 
                 <!-- Menu de serviços predefinidos. -->
                 <label id="presetLabel">
-                    Adicionar serviço pronto
+                    Adicionar serviço adicional
 
                     <!-- Opções preenchidas por proposal-form.js conforme o modelo. -->
                     <select id="servicePreset">
@@ -590,8 +590,8 @@
                 <h2>Dados do Cliente</h2>
 
                 <p class="small">
-                    Importa os dados disponíveis no CRM ou preenche
-                    manualmente os campos em falta.
+                    Importa do CRM os dados em falta (o que já está preenchido não é
+                    substituído) ou preenche os campos manualmente.
                 </p>
 
                 <button
@@ -821,6 +821,18 @@
                     </button>
                 </div>
 
+                <!-- Ver o contrato antes de o descarregar / juntar contrato e documentos num só PDF. -->
+                <div class="action-secondary action-preview">
+                    <button id="previewContract" class="secondary" type="button"
+                            title="Ver o contrato (comprimido) dentro da extensão antes de o descarregar">
+                        <span aria-hidden="true">👁</span> Pré-visualizar
+                    </button>
+                    <button id="packageContract" class="secondary" type="button"
+                            title="Contrato + certidão, identificação, IBAN e DUA num único PDF">
+                        <span aria-hidden="true">📎</span> Pacote do cliente
+                    </button>
+                </div>
+
                 <!-- Envio do contrato / pedido de documentos pelo MiCRM ou WhatsApp (js/sharing/). -->
                 <div class="action-secondary action-share">
                     <button id="shareContractCrm" class="secondary" type="button"
@@ -936,6 +948,22 @@
         </section>
     </div>
 
+    <!-- Pré-visualização do contrato / pacote do cliente (js/contracts/contract-preview.js). -->
+    <div id="ctPdfPreview" class="ct-modal-backdrop" hidden>
+        <section class="ct-preview-modal" role="dialog" aria-modal="true" aria-labelledby="ctPreviewTitle">
+            <header class="ct-preview-header">
+                <h2 id="ctPreviewTitle"></h2>
+                <p class="ct-preview-meta"><span id="ctPreviewFile"></span> · <span id="ctPreviewInfo"></span></p>
+                <p id="ctPreviewNote" class="ct-preview-note" hidden></p>
+            </header>
+            <div id="ctPreviewPages" class="ct-preview-pages"></div>
+            <div class="ct-preview-actions">
+                <button id="ctPreviewClose" class="secondary" type="button">Fechar</button>
+                <button id="ctPreviewDownload" type="button">Descarregar</button>
+            </div>
+        </section>
+    </div>
+
     <!-- ==================================================
          BIBLIOTECAS E SCRIPTS
          Scripts clássicos (sem ES modules), por ordem de dependência.
@@ -997,6 +1025,8 @@
     <script src="js/contracts/contract-registry.js"></script>
     <script src="js/contracts/contract-generator.js"></script>
     <script src="js/contracts/contract-from-proposal.js"></script>
+    <script src="js/contracts/contract-package.js"></script>
+    <script src="js/contracts/contract-preview.js"></script>
     <script src="js/contracts/contract-review.js"></script>
     <script src="js/contracts/contracts.js"></script>
 

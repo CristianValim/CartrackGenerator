@@ -112,11 +112,17 @@
             ctx.company = saved.company || "";
             ctx.template = saved.template || "standard";
 
-            // Linhas de serviço da proposta (as mesmas do Word gerado).
+            // Linhas de serviço e Trackfuel da proposta (os mesmos do Word gerado).
             try {
-                ctx.services = root.CTStore ? root.CTStore.toState(saved).services : null;
+                const state = root.CTStore ? root.CTStore.toState(saved) : null;
+                ctx.services = state ? state.services : null;
+                // Linhas Trackfuel na tabela (com CAN-BUS); a sirene conta se a linha não foi apagada.
+                ctx.trackfuel = state && root.CT?.trackfuelActive?.(state)
+                    ? { siren: root.CT.trackfuelSiren(state.services) }
+                    : null;
             } catch (_) {
                 ctx.services = null;
+                ctx.trackfuel = null;
             }
 
             // Vision particular / TVDE: o "Nome" da proposta é a própria pessoa.
@@ -173,6 +179,7 @@
         const ctx = session.ctx;
         const ownProposal = ctx.services && (
             Templates.matchesProposal(template.id, ctx.template) ||
+            (template.id === "trackfuel" && Boolean(ctx.trackfuel)) ||
             (!template.builtIn && session.source === SOURCES.proposal)
         );
 
@@ -182,13 +189,17 @@
         if (ownProposal) {
             services = ctx.services;
             fromProposal = true;
-        } else if (template.proposal && root.CT?.TEMPLATES?.[template.proposal]) {
-            services = root.CT.TEMPLATES[template.proposal].defaults();
+        } else if (template.proposal && root.CT?.sampleServices) {
+            // Serviços de exemplo do tipo de proposta (ex.: Tacógrafos = localização + CAN-BUS + tacógrafo).
+            services = root.CT.sampleServices(template.proposal);
         }
 
         if (!services) return {};
 
         const result = Templates.serviceFlags(services);
+
+        // Trackfuel: o ponto da sirene só aparece se a proposta a tiver (sem Trackfuel na proposta, aparece).
+        result.flags.sirene = ctx.trackfuel ? Boolean(ctx.trackfuel.siren) : true;
         const names = template.proposal === "vision" || template.proposal === "tvde"
             ? result.vars.vision_nomes
             : "";
@@ -334,7 +345,9 @@
                 source,
                 template: ctx.template,
                 hasDocument: ctx.contractReady,
-                private: ctx.private
+                private: ctx.private,
+                trackfuel: Boolean(ctx.trackfuel),
+                services: ctx.services || []
             });
 
         fillTemplateSelect($("shareTemplate"), templates, suggested);

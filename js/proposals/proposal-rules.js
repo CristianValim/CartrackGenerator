@@ -137,6 +137,35 @@
 
     const hasCan = svcs => svcs.some(s => /can[\s-]?bus/i.test(s.description || ""));
 
+    // Linhas do Trackfuel na tabela de serviços.
+    const TRACKFUEL_RE = /trackfuel/i;
+    const hasTrackfuel = svcs => (svcs || []).some(s => TRACKFUEL_RE.test(s.description || ""));
+
+    /** A tabela tem a linha da sirene do Trackfuel? */
+    const trackfuelSiren = svcs => (svcs || []).some(s => TRACKFUEL_RE.test(s.description || "") && /sirene/i.test(s.description || ""));
+
+    /**
+     * Serviços adicionais (empresas) que estão na tabela sem a Ligação CAN-BUS.
+     * Exceções: imobilização remota e inibição de arranque. O Driver ID que
+     * acompanha a inibição de arranque também não a exige.
+     */
+    function addonsMissingCan(services) {
+        const addons = root.CT.FLEET_ADDONS || {};
+        if (hasCan(services)) return [];
+
+        const has = re => services.some(s => re.test(s.description || ""));
+        const withStarter = has(addons.starter.match);
+
+        return Object.entries(addons)
+            .filter(([key, addon]) => addon.needsCan && addon.match && has(addon.match))
+            .filter(([key]) => !(key === "driverid" && withStarter))
+            .map(([, addon]) => addon.name);
+    }
+
+    /** O Trackfuel está na tabela (com a CAN-BUS) de uma proposta de empresas? */
+    const trackfuelActive = state =>
+        templateOf(state).kind !== "vision" && hasTrackfuel(state.services) && hasCan(state.services || []);
+
     /** Garante todas as propriedades e sub-pontos limpos. */
     const cleanSvcs = svcs =>
         (svcs || []).map(s => ({
@@ -153,13 +182,11 @@
 
         if (!state.services || !state.services.length) {
             errs.push("Adiciona pelo menos uma linha de serviço.");
-        } else {
-            if (t.requireCan && !hasCan(state.services)) {
-                errs.push("Este modelo exige a linha «Ligação CAN-BUS» na tabela.");
-            }
-
-            if (t.forbidCan && hasCan(state.services)) {
-                errs.push("O modelo CN5 não tem ligação CAN-BUS: remove essa linha da tabela.");
+        } else if (t.kind !== "vision") {
+            // Serviços adicionais que exigem a Ligação CAN-BUS.
+            const missing = addonsMissingCan(state.services);
+            if (missing.length) {
+                errs.push(`${missing.join(", ")} ${missing.length > 1 ? "requerem" : "requer"} a linha «Ligação CAN-BUS» na tabela.`);
             }
         }
 
@@ -211,6 +238,7 @@
         if (
             description === "instalacao" ||
             description.startsWith("sistema base") ||
+            description.startsWith("servico base") ||
             description.startsWith("ligacao can-bus")
         ) {
             return 0;
@@ -241,6 +269,9 @@
         maskDate,
         LINE_RE,
         hasCan,
+        hasTrackfuel,
+        trackfuelSiren,
+        trackfuelActive,
         cleanSvcs,
         validate,
         serviceGroup,

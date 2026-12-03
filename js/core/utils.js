@@ -82,7 +82,17 @@
     /** Remove caracteres inválidos em nomes de ficheiros. */
     const safeFileName = value => String(value || "").replace(/[\\/:*?"<>|]/g, "_");
 
+    /**
+     * Nome de particular para nomes de ficheiros: só o primeiro e o último nome.
+     * "KAÍKE EDGARD AZEVEDO PRADO" -> "KAÍKE PRADO". Um ou dois nomes ficam iguais.
+     */
+    const firstLastName = value => {
+        const words = String(value || "").trim().split(/\s+/).filter(Boolean);
+        return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.join(" ");
+    };
+
     root.CTUtils = {
+        firstLastName,
         $,
         today,
         sleep,

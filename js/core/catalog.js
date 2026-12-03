@@ -29,9 +29,22 @@
         doorSensor: Object.freeze({ monthly: "1,50" })
     });
 
+    // Trackfuel (controlo de combustível no depósito) — propostas de empresas.
+    // Preço por unidade de cada peça; mensalidade fixa por viatura.
+    const TRACKFUEL = Object.freeze({
+        monthly: "2,00",
+        items: Object.freeze({
+            cap: Object.freeze({ name: "Tampa do depósito", unit: "113,00" }),
+            receiver: Object.freeze({ name: "Recetor", unit: "54,00" }),
+            button: Object.freeze({ name: "Botão de desativação temporária", unit: "31,00" }),
+            siren: Object.freeze({ name: "Sirene de segurança (Opcional)", unit: "49,00" }),
+            adapter: Object.freeze({ name: "Adaptador de tampa Scania", unit: "49,00" })
+        })
+    });
+
     /** "18,00" -> "18,00 €" (formato das propostas Word). */
     const euro = value => `${value} €`;
 
-    root.CTCatalog = Object.freeze({ VISION, euro });
+    root.CTCatalog = Object.freeze({ VISION, TRACKFUEL, euro });
 
 })(globalThis);

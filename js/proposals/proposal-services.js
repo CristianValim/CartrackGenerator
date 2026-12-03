@@ -27,7 +27,12 @@
     function set(list, key) {
         services = list;
         templateKey = key;
+
+        // Empresas: Instalação, Lembretes e Formação sempre presentes e com os valores de sempre.
+        if (CT.TEMPLATES[key]?.kind !== "vision" && CT.normalizeFleet) CT.normalizeFleet(services);
     }
+
+    const isFixed = i => CT.TEMPLATES[templateKey]?.kind !== "vision" && CT.isFixedLine?.(services[i]);
 
     const get = () => services;
 
@@ -56,7 +61,8 @@
      *   added=true  -> message (opcional) informa de uma linha extra.
      */
     function addPreset(key) {
-        if (!key || !CT.SERVICE_PRESETS[key]) return { added: false, message: "" };
+        const lines = key ? CT.presetLines(key) : [];
+        if (!lines.length) return { added: false, message: "" };
 
         let message = "";
 
@@ -79,22 +85,48 @@
             }
         }
 
-        // Inibição de arranque: garante o Driver ID e evita duplicados.
-        if (key === "starter") {
-            if (!hasLine(/driver\s*id/i)) {
+        // Serviços adicionais das propostas de empresas.
+        const addon = CT.FLEET_ADDONS?.[key];
+
+        if (addon) {
+            // Ligação CAN-BUS sozinha (proposta só de localização): fica numa linha
+            // própria (2,00 €), separada do Sistema Base (9,00 €).
+            if (key === "can" && CT.hasCan(services)) {
+                return { added: false, message: "A Ligação CAN-BUS já está na tabela." };
+            }
+
+            if (addon.match && hasLine(addon.match)) {
+                return { added: false, message: `A linha ${addon.name} já existe.` };
+            }
+
+            const added = [];
+
+            // Inibição de arranque: garante o Driver ID.
+            if (key === "starter" && !hasLine(CT.FLEET_ADDONS.driverid.match)) {
                 insert(CT.presetService("driverid"));
+                added.push("Driver ID (obrigatório para a inibição de arranque)");
             }
 
-            if (hasLine(/inibição de arranque/i)) {
-                return { added: false, message: "A linha Inibição de Arranque já existe." };
+            // Todos os adicionais (exceto imobilização e inibição) exigem a Ligação CAN-BUS:
+            // a linha do Sistema Base passa a "Serviço Base + Ligação CAN-BUS" (uma só linha).
+            // Também junta as linhas separadas de propostas antigas.
+            if (addon.needsCan) {
+                const hadCan = CT.hasCan(services);
+                if (CT.mergeBaseCan(services)) {
+                    sort();
+                    if (!hadCan) added.push(`Ligação CAN-BUS (obrigatória para ${addon.name}), junta ao Serviço Base`);
+                }
+            }
+
+            if (added.length) message = `Adicionei também: ${added.join("; ")}.`;
+
+            if (key === "trackfuel") {
+                message = (message ? message + " " : "") + "Apaga as linhas do Trackfuel que não forem necessárias (sirene, adaptador Scania).";
             }
         }
 
-        if (key === "driverid" && hasLine(/driver\s*id/i)) {
-            return { added: false, message: "A linha Driver ID já existe." };
-        }
-
-        insert(CT.presetService(key));
+        lines.forEach(line => services.push(line));
+        sort();
         render();
 
         return { added: true, message };
@@ -119,9 +151,11 @@
 
     /** Assinala as linhas sem descrição (erro de validação). */
     function markInvalid(indexes) {
-        const inputs = $("services")?.querySelectorAll(".service-description input") || [];
+        // Um cartão por linha (as linhas fixas não têm campo de descrição).
+        const inputs = [...($("services")?.querySelectorAll(".service") || [])]
+            .map(card => card.querySelector(".service-description input"));
         inputs.forEach((input, index) => {
-            input.setAttribute("aria-invalid", String(indexes.includes(index)));
+            input?.setAttribute("aria-invalid", String(indexes.includes(index)));
         });
         return inputs[indexes[0]] || null;
     }
@@ -160,6 +194,7 @@
         const input = document.createElement("input");
         input.value = services[i][key] ?? "";
         input.placeholder = key === "description" ? "Descrição do serviço" : "Ex.: 9,00 € / OFERTA / N.A";
+
 
         input.addEventListener("input", () => {
             services[i][key] = input.value;
@@ -206,6 +241,34 @@
             const wrap = document.createElement("div");
             wrap.className = "service";
 
+            // Linha fixa (Instalação, Lembretes, Formação): uma só linha compacta, só informativa.
+            if (isFixed(i)) {
+                wrap.classList.add("service-fixed");
+                wrap.title = "Linha fixa: aparece sempre na proposta, com estes valores.";
+
+                const number = document.createElement("span");
+                number.className = "service-number";
+                number.textContent = String(i + 1);
+                number.setAttribute("aria-hidden", "true");
+
+                const name = document.createElement("span");
+                name.className = "service-fixed-name";
+                name.textContent = svc.description;
+
+                const prices = document.createElement("span");
+                prices.className = "service-fixed-prices";
+                prices.textContent = `${svc.monthly || "—"} · ${svc.unit || "—"}`;
+                prices.title = `${template.labels.monthly}: ${svc.monthly || "—"} · ${template.labels.unit}: ${svc.unit || "—"}`;
+
+                const tag = document.createElement("span");
+                tag.className = "service-fixed-tag";
+                tag.textContent = "Fixo";
+
+                wrap.append(number, name, prices, tag);
+                host.appendChild(wrap);
+                return;
+            }
+
             // 1.ª linha: número e descrição
             const head = document.createElement("div");
             head.className = "service-head";
@@ -230,10 +293,10 @@
             const actions = document.createElement("div");
             actions.className = "service-actions";
             actions.append(
-                makeButton("service-move", "▲", "Mover para cima", i === 0, () => {
+                makeButton("service-move", "▲", "Mover para cima", i === 0 || isFixed(i - 1), () => {
                     if (i > 0) swap(i - 1, i);
                 }),
-                makeButton("service-move", "▼", "Mover para baixo", i === services.length - 1, () => {
+                makeButton("service-move", "▼", "Mover para baixo", i === services.length - 1 || isFixed(i + 1), () => {
                     if (i < services.length - 1) swap(i + 1, i);
                 }),
                 makeButton("remove", "×", "Remover linha", false, () => removeAt(i))

@@ -368,3 +368,21 @@
 [data-theme="dark"] button.ct-toast-action { border-color: #c9531d; color: #a8400f; }
 [data-theme="dark"] button.ct-toast-action:hover { background: rgba(201, 83, 29, .12); }
 [data-theme="dark"] button.ct-toast-close { color: #5f6b7a; }
+
+/* ---------- Pré-visualização do PDF ---------- */
+
+[data-theme="dark"] .ct-preview-modal {
+    border-color: var(--dk-border);
+    background: var(--dk-surface);
+}
+
+[data-theme="dark"] .ct-preview-header h2 { color: var(--dk-text); }
+[data-theme="dark"] .ct-preview-meta { color: var(--dk-muted); }
+[data-theme="dark"] .ct-preview-note { background: var(--dk-warm); color: var(--dk-muted); }
+[data-theme="dark"] .ct-preview-pages { background: var(--dk-bg); }
+
+/* Linhas fixas da proposta */
+[data-theme="dark"] .service.service-fixed { background: var(--dk-surface); border-color: var(--dk-border); }
+[data-theme="dark"] .service-fixed-name,
+[data-theme="dark"] .service-fixed-prices { color: var(--dk-faint); }
+[data-theme="dark"] .service-fixed-tag { background: var(--dk-surface-3); color: var(--dk-faint); }

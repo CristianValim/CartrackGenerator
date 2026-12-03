@@ -89,6 +89,7 @@
 
     async function onPresetSelected() {
         const select = $("servicePreset");
+
         const result = Services.addPreset(select.value);
 
         select.value = "";
@@ -177,7 +178,11 @@
 
             const blob = await root.CTDoc.renderBlob(state);
 
-            downloadBlob(blob, "Proposta Cartrack - " + safeFileName(state.company) + ".docx");
+            // Particular (Vision particular / TVDE sem nome de empresa): só o primeiro e o último nome.
+            const isPerson = root.CT.coverMode(state) === "person" && !root.CT.isCompanyName(state.company);
+            const client = isPerson ? root.CTUtils.firstLastName(state.company) : state.company;
+
+            downloadBlob(blob, "Proposta Cartrack - " + safeFileName(client) + ".docx");
 
             await Form.save();
 

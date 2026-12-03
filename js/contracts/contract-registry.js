@@ -219,7 +219,8 @@
             name: "Particular — Carro (Carwatch)",
             file: "templates/contracts/Contrato Carwatch.pdf",
 
-            downloadName: client => `Contrato Cartrack Carwatch - ${titleCase(client)}.pdf`,
+            // Particular: só o primeiro e o último nome ("Kaíke Prado").
+            downloadName: client => `Contrato Cartrack Carwatch - ${titleCase(root.CTUtils.firstLastName(client))}.pdf`,
 
             textFields: { ...PRIVATE_CLIENT_FIELDS },
 
@@ -286,7 +287,8 @@
             name: "Particular — Mota",
             file: "templates/contracts/Contrato Mota.pdf",
 
-            downloadName: client => `Contrato Cartrack Mota - ${titleCase(client)}.pdf`,
+            // Particular: só o primeiro e o último nome ("Kaíke Prado").
+            downloadName: client => `Contrato Cartrack Mota - ${titleCase(root.CTUtils.firstLastName(client))}.pdf`,
 
             textFields: { ...PRIVATE_CLIENT_FIELDS },
 

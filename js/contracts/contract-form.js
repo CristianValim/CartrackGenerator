@@ -202,13 +202,36 @@
      * Dados do CRM: empresa, NIF, telefone e e-mail.
      * O gerente não é substituído (vem da Certidão Permanente).
      */
+    /**
+     * Dados do CRM: só preenche os campos vazios. O que já está no contrato
+     * (escrito à mão ou lido dos documentos) nunca é substituído.
+     * Devolve { filled: [rótulos], different: [rótulos com valor diferente no CRM] }.
+     */
     async function applyCrm(data) {
-        $("contractCompany").value = toUpperText(normalizeCompanyName(data.company || ""));
-        $("contractNif").value = toUpperText(data.nif || "");
-        $("contractPhone").value = formatPhone(data.phone || "");
-        $("contractEmail").value = toUpperText(data.email || "");
+        const FIELDS = [
+            ["contractCompany", toUpperText(normalizeCompanyName(data.company || "")), "nome"],
+            ["contractNif", toUpperText(data.nif || ""), "NIF"],
+            ["contractPhone", formatPhone(data.phone || ""), "telemóvel"],
+            ["contractEmail", toUpperText(data.email || ""), "email"]
+        ];
+        const comparable = value => String(value || "").replace(/\s+/g, "").toUpperCase();
+        const filled = [];
+        const different = [];
+
+        FIELDS.forEach(([id, value, label]) => {
+            const field = $(id);
+            if (!field || !value) return;
+
+            if (!field.value.trim()) {
+                field.value = value;
+                filled.push(label);
+            } else if (comparable(field.value) !== comparable(value)) {
+                different.push(label);
+            }
+        });
 
         await save();
+        return { filled, different };
     }
 
     /* ------------------------------------------------------------

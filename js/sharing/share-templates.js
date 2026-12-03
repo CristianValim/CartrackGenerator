@@ -28,7 +28,8 @@
      {?!can}texto     só se a proposta NÃO tiver CAN-BUS
    Condições: can, tacografo, driverid, imobilizacao, inibicao,
    horas, bateria, road, dual, dualai, habitaculo, extracam, sensor,
-   uma_vision, varias_vision, extras_vision, extras_frota.
+   uma_vision, varias_vision, extras_vision, extras_frota,
+   sirene (Trackfuel: sirene na proposta; sem proposta com Trackfuel, sim).
 
    Os modelos não têm assinatura com nome no email: o MiCRM
    acrescenta a assinatura automática do utilizador.
@@ -156,6 +157,44 @@ Conforme a nossa conversa, envio em seguida a proposta em PDF para a gestão e s
 Temos uma *taxa de recuperação de 98%* das viaturas furtadas, com sala de controlo 24h/365 dias, e a *instalação é gratuita*.
 Como funciona: ${VIDEO_HOW}
 Fico ao dispor para esclarecer dúvidas ou agendar uma breve demonstração.
+{assinatura}`
+        },
+
+        {
+            id: "trackfuel",
+            name: "TrackFuel",
+            category: "proposta",
+            attachment: true,
+            proposal: "standard",
+            subject: "Proposta Comercial Cartrack – TrackFuel: Segurança e Controlo de Combustível",
+            email: `Exm{o|a}. {Sr} {cursor},
+
+Conforme a nossa conversa, envio em anexo a proposta comercial da Cartrack, referente à solução TrackFuel, desenvolvida para reforçar a segurança e o controlo do combustível das suas viaturas, ajudando a prevenir situações de furto e perdas de combustível.
+
+Através desta solução, integrada com a nossa plataforma de gestão e localização de frota, poderá beneficiar de funcionalidades como:
+
+* Monitorização da tampa do depósito: receção de alertas sempre que a tampa do depósito é aberta;
+* Controlo de combustível: deteção e emissão de alertas em situações de ganho ou perda de combustível;
+* Botão de desativação temporária: permite inibir os alertas durante operações autorizadas, como abastecimentos ou intervenções;
+{?sirene}* Sirene de segurança: emissão de um alarme sonoro quando a tampa do depósito é aberta numa situação de potencial furto de combustível.
+
+A solução permite ainda acompanhar os eventos através da plataforma Cartrack, proporcionando maior visibilidade sobre as operações e ajudando a identificar situações suspeitas, reduzir perdas e proteger os ativos da sua empresa.
+
+Um dos nossos principais diferenciais é o acompanhamento permanente: contamos com uma sala de controlo disponível 24 horas por dia, 365 dias por ano, para monitorização de alertas e apoio perante situações de furto ou emergência.
+
+Além disso, asseguramos instalação gratuita, realizada por técnicos certificados, no local e horário mais conveniente para a sua empresa, bem como formação e suporte permanente.
+Gostaria de conhecer a sua opinião sobre a proposta e perceber se a solução apresentada vai ao encontro das necessidades da sua empresa.
+
+Estou inteiramente disponível para esclarecer qualquer questão ou agendar uma breve apresentação da solução.
+Agradeço desde já a sua atenção e espero ter a oportunidade de trabalhar consigo e com a sua equipa.
+
+Com os melhores cumprimentos,`,
+            whatsapp: `{saudacao}, {Sr} {cursor}!
+Conforme falámos, envio em seguida a proposta em PDF da solução *TrackFuel*, para a segurança e o controlo do combustível das suas viaturas.
+Recebe alertas quando a tampa do depósito é aberta e quando há ganhos ou perdas de combustível, com botão para desativar os alertas durante abastecimentos autorizados.
+{?sirene}Inclui também sirene de segurança, que dispara se a tampa for aberta numa situação de potencial furto.
+Tudo acompanhado na plataforma Cartrack e pela nossa sala de controlo 24h/365 dias. A *instalação é gratuita*, com formação e suporte incluídos.
+Fico ao dispor para qualquer dúvida ou para uma breve apresentação.
 {assinatura}`
         },
 
@@ -468,8 +507,9 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
     /* ------------------------------------------------------------
        SUGESTÃO DO MODELO
        Tipos de proposta (js/proposals/proposal-templates.js):
-         standard, cn5, maquinas -> Empresas
-         tacografos              -> Tacógrafos
+         empresas (modelo único) -> Empresas; TrackFuel se tiver o
+                                    Trackfuel; Tacógrafos se tiver a
+                                    ligação ao tacógrafo
          vision                  -> Vision
          tvde                    -> Vision TVDE
        Carro / Moto particular: propostas fechadas (PDF fixo do
@@ -489,10 +529,22 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         tvde: "vision-tvde"
     };
 
-    /** context: { source: "proposal"|"contract"|"none", template, hasDocument, private } */
+    /** context: { source: "proposal"|"contract"|"none", template, hasDocument, private, trackfuel , services } */
     function suggest(context = {}) {
+        // Proposta de empresa com Trackfuel incluído: modelo TrackFuel.
+        if (context.source === "proposal" && context.trackfuel && !/^(vision|tvde)$/.test(context.template || "")) {
+            return "trackfuel";
+        }
+
         if (context.source === "proposal") {
-            return PROPOSAL_MAP[context.template] || "empresas";
+            const key = root.CT?.resolveTemplate ? root.CT.resolveTemplate(context.template) : context.template;
+
+            // Empresas: tudo é serviço adicional; o texto segue o que a proposta tem.
+            if (key === "standard" && (context.services || []).some(s => /tac[oó]grafo/i.test(s?.description || ""))) {
+                return "tacografos";
+            }
+
+            return PROPOSAL_MAP[key] || PROPOSAL_MAP[context.template] || "empresas";
         }
 
         if (context.source === "contract") {
@@ -504,7 +556,13 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
     }
 
     /** O modelo de texto corresponde a este tipo de proposta? */
-    const matchesProposal = (shareId, proposalTemplate) => PROPOSAL_MAP[proposalTemplate] === shareId;
+    // Modelos de texto das propostas de empresas (todos usam o modelo único "standard").
+    const FLEET_SHARE = ["empresas", "tacografos", "trackfuel"];
+
+    const matchesProposal = (shareId, proposalTemplate) => {
+        const key = root.CT?.resolveTemplate ? root.CT.resolveTemplate(proposalTemplate) : proposalTemplate;
+        return key === "standard" ? FLEET_SHARE.includes(shareId) : PROPOSAL_MAP[key] === shareId;
+    };
 
     /* ------------------------------------------------------------
        SERVIÇOS DA PROPOSTA -> CONDIÇÕES E MARCADORES

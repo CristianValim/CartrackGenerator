@@ -33,6 +33,8 @@
 
     let selectedFiles = [];
     let isExtracting = false;
+    let queuedRun = false;   // ficheiros adicionados durante uma análise
+    let carriedSummary = ""; // resumo da ronda anterior (quando há fila)
     const documentStates = new Map();
 
     const PENDING = () => ({ status: "pending", label: "A aguardar processamento" });
@@ -127,9 +129,8 @@
         renderList();
         updateSelectionStatus();
 
-        if (selectedFiles.length) {
-            setStatus(`${selectedFiles.length} documento(s) pronto(s). Inicia a análise quando estiveres preparado.`);
-        }
+        // A análise começa sozinha (só os ficheiros novos).
+        if (selectedFiles.length) analyzeAll({ pendingOnly: true });
     }
 
     function replaceFile(file, replacement) {
@@ -148,6 +149,7 @@
         syncFileInput();
         renderList();
         updateSelectionStatus();
+        analyzeAll({ pendingOnly: true });
     }
 
     function removeFile(file) {
@@ -390,11 +392,23 @@
        ANÁLISE DE TODOS OS DOCUMENTOS
        ------------------------------------------------------------ */
 
-    async function analyzeAll() {
+    /**
+     * Analisa os documentos da sessão. O botão analisa todos (de novo); ao
+     * adicionar ficheiros a análise começa sozinha só para os que ainda não
+     * foram analisados (pendingOnly). Ficheiros adicionados durante uma
+     * análise ficam em fila e são analisados logo a seguir.
+     */
+    async function analyzeAll({ pendingOnly = false } = {}) {
         const button = $("aiExtractDocument");
         const input = $("aiDocumentFile");
 
-        if (!selectedFiles.length || isExtracting) return;
+        if (isExtracting) {
+            if (pendingOnly) queuedRun = true;
+            return;
+        }
+
+        const targets = selectedFiles.filter(file => !pendingOnly || stateOf(file).status === "pending");
+        if (!targets.length) return;
 
         isExtracting = true;
 
@@ -410,10 +424,11 @@
         const notes = [];
 
         try {
-            for (let index = 0; index < selectedFiles.length; index++) {
-                const file = selectedFiles[index];
+            for (let index = 0; index < targets.length; index++) {
+                const file = targets[index];
+                if (!selectedFiles.includes(file)) continue;   // removido entretanto
 
-                setStatus(`A analisar ${index + 1} de ${selectedFiles.length}: ${file.name}`);
+                setStatus(`A analisar ${index + 1} de ${targets.length}: ${file.name}`);
 
                 try {
                     const result = await analyzeFile(file);
@@ -431,7 +446,7 @@
             }
 
             const summary = [
-                `${selectedFiles.length} ficheiro(s) analisado(s)`,
+                `${targets.length} ficheiro(s) analisado(s)`,
                 `${counts[KINDS.CERTIFICATE]} Certidão(ões)`,
                 ...(counts[KINDS.IDENTITY] ? [`${counts[KINDS.IDENTITY]} doc. de identificação (CC, passaporte, NIF)`] : []),
                 `${counts[KINDS.IBAN]} comprovativo(s) de IBAN`,
@@ -441,12 +456,15 @@
             ].join(" · ");
 
             // Resumo final: contagens, avisos e o que foi aplicado ao contrato.
+            // Se esta ronda veio de ficheiros em fila, mantém o resumo da ronda anterior.
             setStatus(
+                (carriedSummary ? carriedSummary + "\n\n" : "") +
                 summary +
                 (errors.length ? `\nAtenção: ${errors.join(" | ")}` : "") +
                 (notes.length ? `\n${notes.join("\n")}` : ""),
                 errors.length > 0
             );
+            carriedSummary = "";
 
         } finally {
             isExtracting = false;
@@ -459,6 +477,13 @@
             if (input) input.disabled = false;
 
             renderList();
+
+            // Ficheiros que chegaram durante a análise.
+            if (queuedRun) {
+                queuedRun = false;
+                carriedSummary = $("aiDocumentStatus")?.textContent || "";
+                setTimeout(() => analyzeAll({ pendingOnly: true }), 0);
+            }
         }
     }
 
@@ -500,7 +525,9 @@
         /** Analisa os documentos da sessão (o mesmo que o botão). */
         analyze: analyzeAll,
         /** Remove todos os documentos da sessão. */
-        clear
+        clear,
+        /** Ficheiros da sessão, pela ordem da lista, com o tipo reconhecido (se já analisados). */
+        files: () => selectedFiles.map(file => ({ file, kind: stateOf(file).kind || null }))
     };
 
 })(globalThis);

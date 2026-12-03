@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.9.3
+# CARTRACK DOCUMENT WORKSPACE — v2.13.1
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -18,6 +18,9 @@ Os dados já guardados (propostas, contrato, assinatura) são mantidos: as chave
 
 - **Início**: atalhos para uma nova proposta ou um novo contrato.
 - **Propostas**: escolhe o modelo, importa os dados do CRM (ou preenche-os à mão), ajusta os serviços e gera o Word. A pré-visualização abre num separador e atualiza-se sozinha enquanto editas.
+  - **Linhas fixas**: Instalação, Lembretes e Formação da Plataforma aparecem sempre, com os mesmos valores. No painel aparecem numa linha compacta só informativa (marcada "Fixo"; não se editam nem removem), mantendo a numeração.
+  - **Serviços adicionais** (menu "Adicionar serviço adicional", só com o nome de cada serviço): a proposta começa com o serviço base de localização. Uma proposta só de localização com a Ligação CAN-BUS fica com as duas linhas separadas (Sistema Base 9,00 € + Ligação CAN-BUS 2,00 €). Ao adicionar um serviço extra que requer CAN-BUS (todos, exceto a Inibição de arranque e a Imobilização remota), as duas linhas passam a uma só: **"Serviço Base + Ligação CAN-BUS – Localização + Controlo de Combustível"** a 11,00 €.
+  - **Trackfuel** (monitorização da abertura da tampa do depósito, contra roubos de combustível): no mesmo menu. Acrescenta à tabela uma linha por peça: tampa do depósito (113,00 €), recetor (54,00 €), botão de desativação temporária (31,00 €), sirene de segurança (49,00 €, opcional) e adaptador de tampa Scania (49,00 €). Apaga as linhas que não interessam. No Word, a coluna da subscrição mensal destas linhas aparece unida, com 2,00 € para todo o Trackfuel. Para camiões com 2 depósitos, acrescenta a quantidade na descrição (ex.: "(2 unidades)"). O Word ganha a secção **Funcionalidades TrackFuel**; o ponto da sirene só entra se a linha da sirene estiver na tabela. Os preços estão em `js/core/catalog.js`.
   - Cada linha de serviço é um cartão (descrição; preços com etiqueta; ▲ ▼ ×). Remover uma linha mostra **"Desfazer"** durante alguns segundos.
   - Ao gerar, aparecem **todos** os problemas de uma vez; os campos em falta ficam assinalados a vermelho e o painel leva ao primeiro.
   - A data aceita só dígitos ("01122026" → "01/12/2026") e tem de ser uma data real.
@@ -31,13 +34,16 @@ Os dados já guardados (propostas, contrato, assinatura) são mantidos: as chave
   - Viaturas: cartões que se recolhem numa linha de resumo ("AA-11-BB · RENAULT CLIO · CN5 · Ligeiro Merc."), Marca/Modelo e Ano/Cor lado a lado, e **"Aplicar a todas"** (tipologia e serviço no Fleet; plano e tempo no Carwatch), com "Desfazer". Remover uma viatura ou um contacto também tem "Desfazer".
   - A 1.ª linha dos contactos de emergência (gerente ou titular) aparece no painel, só de leitura.
   - Mudar para um modelo com menos linhas do que as viaturas do contrato pede confirmação.
-- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), o Cartão de Cidadão ou Passaporte, os DUA, as listagens de viaturas e o comprovativo de IBAN, clica em **Analisar documentos** e revê os dados preenchidos. Depois clica em **Gerar contrato comprimido** (PDF não editável) ou **Gerar contrato editável** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
+- **Contratos**: escolhe o **modelo de contrato** (Empresa / Frota, Particular — Carro (Carwatch) ou Particular — Mota), arrasta a Certidão Permanente (empresas), o Cartão de Cidadão ou Passaporte, os DUA, as listagens de viaturas e o comprovativo de IBAN. A análise começa sozinha assim que os ficheiros entram (ficheiros adicionados durante uma análise ficam em fila) e **Voltar a analisar documentos** repete a leitura de todos. Revê os dados preenchidos. Depois clica em **Gerar contrato comprimido** (PDF não editável) ou **Gerar contrato editável** (ver abaixo). O modelo escolhido fica guardado com os restantes dados do contrato.
+  - **Importar dados do CRM** só preenche os campos vazios (nome, NIF, telemóvel, email). O que já está no contrato fica como está; se o CRM tiver um valor diferente, a linha de estado avisa.
+  - **Pré-visualizar** mostra o contrato (comprimido) dentro da extensão; clicar numa página amplia-a. Só descarrega se carregares em "Descarregar contrato".
+  - **Pacote do cliente** junta num único PDF o contrato comprimido e os documentos do painel "Importar documentos do cliente", por ordem: certidão, identificação, IBAN, DUA, listagens e restantes. As fotografias ficam uma por página A4 (reduzidas para o ficheiro ficar leve); os PDFs protegidos entram como imagem; ficheiros Word, de texto e TIFF não entram (a janela diz quais). Abre na pré-visualização antes de descarregar.
 
 ### Enviar pelo CRM (MiCRM) e por WhatsApp
 
 Nas barras de ações de Propostas e Contratos há **Enviar pelo CRM** e **Enviar por WhatsApp**; na vista Propostas, **Propostas de particulares (documento fixo)** → **Carro particular** / **Moto particular** abre a janela já com esse modelo; no Início, **Enviar mensagem** (ex.: prospeção, sem documento). **A extensão nunca envia nada**: no MiCRM carregas tu em "Save and Send", no WhatsApp carregas tu em enviar.
 
-- A janela sugere o **modelo de texto** pelo documento (Standard/CN5/Máquinas → Empresas; Tacógrafos; Vision; Vision TVDE; contrato com NIF e IBAN → Envio de contrato; contrato ainda sem esses dados → Documentos contrato empresa/particular; sem documento → Prospeção fria). Podes escolher outro.
+- A janela sugere o **modelo de texto** pelo documento (Standard/CN5/Máquinas → Empresas, ou TrackFuel se a proposta incluir o Trackfuel; Tacógrafos; Vision; Vision TVDE; contrato com NIF e IBAN → Envio de contrato; contrato ainda sem esses dados → Documentos contrato empresa/particular; sem documento → Prospeção fria). Podes escolher outro.
 - **O texto segue os serviços da proposta gerada**: uma proposta Vision só com Dual Vision fala só do Dual Vision; sem CAN-BUS (CN5) não se fala de combustível; Driver ID, imobilização, inibição de arranque, câmara extra e sensor de porta só aparecem se estiverem na proposta. Nos modelos isto faz-se com linhas `{?condição}` (ver Config.).
 - **Nome do contacto** e **Sr./Sra.** (sugerido pelo nome) entram na saudação e nas concordâncias ("tê-lo/tê-la", "Exmo./Exma."). A Prospeção fria não usa nome ("Bom dia!"). O assunto e os textos são editáveis antes de enviar.
 - **O documento anexa-se sempre à mão** (proposta, contrato ou PDF fixo de carro/moto). Nos modelos que levam anexo, a janela lembra-o ("📎 …").
@@ -333,6 +339,47 @@ Cartrack-Document-Workspace/
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.13.1 — LINHAS FIXAS COMPACTAS
+
+- No painel, Instalação, Lembretes e Formação da Plataforma ocupam uma só linha pequena (número, descrição, valores e "Fixo"). A numeração das linhas mantém-se (1, 2, 3…).
+
+### VERSÃO 2.13.0 — LINHAS FIXAS, CAN-BUS SEPARADA E MENSALIDADE ÚNICA DO TRACKFUEL
+
+- Instalação, Lembretes e Formação da Plataforma são linhas fixas e informativas: aparecem sempre, com os mesmos valores, e não se editam nem removem. Uma proposta guardada com outros valores nestas linhas volta aos valores de sempre.
+- Proposta só de localização + Ligação CAN-BUS: as linhas ficam separadas (9,00 € + 2,00 €). Só se juntam em "Serviço Base + Ligação CAN-BUS" (11,00 €) quando entra um serviço extra que requer CAN-BUS (Driver ID, tacógrafo, contador de horas, roubo de bateria, Trackfuel).
+- Trackfuel: sai a linha "Trackfuel – Controlo de combustível no depósito". A mensalidade de 2,00 € passa a aparecer uma só vez, numa célula unida da coluna da subscrição mensal, ao lado de todas as linhas do Trackfuel (tampa, recetor, botão, sirene e adaptador). Uma proposta guardada com a linha antiga é convertida.
+
+### VERSÃO 2.12.0 — BASE + CAN-BUS NUMA LINHA E TRACKFUEL NA TABELA DE SERVIÇOS
+
+- Sempre que a proposta tem um serviço que requer CAN-BUS, as linhas "Sistema Base – Localização" e "Ligação CAN-BUS – Controlo de abastecimentos" passam a uma só: **"Serviço Base + Ligação CAN-BUS – Localização + Controlo de Combustível"** a 11,00 €. Numa proposta antiga com as duas linhas, a mensalidade é a soma das duas, e os sub-pontos de ambas mantêm-se.
+- **O Trackfuel funciona como os outros serviços adicionais**: entra pelo menu e acrescenta à tabela de serviços uma linha por item, incluindo a sirene e o adaptador Scania, que se apagam se não forem precisos. Saem o painel Trackfuel e a tabela "DESCRIÇÃO TRACKFUEL". A secção "Funcionalidades TrackFuel" do Word e o modelo de mensagem TrackFuel mantêm-se.
+- Uma proposta guardada com o antigo painel Trackfuel é convertida em linhas da tabela, com as mesmas quantidades, a sirene e os adaptadores escolhidos.
+- O menu "Adicionar serviço adicional" mostra só o nome de cada serviço.
+
+### VERSÃO 2.11.0 — PROPOSTA ÚNICA COM SERVIÇOS ADICIONAIS
+
+- **Um só modelo para empresas**: "Empresas – Gestão de frota". Os antigos modelos CN5, Tacógrafos e Máquinas passam a ser este modelo com serviços adicionais (o documento Word é o mesmo). Os modelos Vision e TVDE mantêm-se.
+- Cada proposta começa com o serviço base de localização: Instalação, Sistema Base – Localização, Lembretes e Formação.
+- **Serviços adicionais** (menu "Adicionar serviço adicional"): Ligação CAN-BUS, Ligação ao tacógrafo, Horas de motor (máquinas), Corte de bateria, Driver ID, Inibição de arranque, Imobilização remota e Trackfuel.
+- **Regra da CAN-BUS**: todos os serviços adicionais exigem a linha "Ligação CAN-BUS". Ao adicioná-los, a linha é acrescentada automaticamente. As exceções são a Inibição de arranque e a Imobilização remota. O Driver ID que acompanha a Inibição de arranque também não exige CAN-BUS. Sem a linha CAN-BUS, o Word não inclui a secção de funcionalidades da centralina.
+- O Trackfuel é ativado a partir do mesmo menu e acrescenta a Ligação CAN-BUS (CTG3).
+- **Migração automática**: uma proposta guardada num modelo antigo abre no modelo único com as mesmas linhas de serviço. A lista que existia no modelo "standard" fica guardada como cópia de segurança. Não se perde nenhum dado.
+- Ao passar a proposta para contrato, uma proposta sem a linha CAN-BUS gera CN5 e uma com a linha CAN-BUS gera CTG3 + CAN.
+- Ao enviar a proposta, o modelo de mensagem "Tacógrafos" é sugerido quando a tabela tem a linha do tacógrafo.
+
+### VERSÃO 2.10.0 — PACOTE DO CLIENTE, PRÉ-VISUALIZAÇÃO, TRACKFUEL E IMPORTAÇÃO DO CRM SEM SUBSTITUIR
+
+- **Trackfuel nas propostas de empresas**: painel próprio e tabela "DESCRIÇÃO TRACKFUEL" no Word, com o mesmo formato da tabela de serviços. Inclui as peças obrigatórias, a sirene opcional, o adaptador Scania e a quantidade de tampas e adaptadores (camiões com 2 depósitos). A mensalidade é de 2,00 € por viatura. Requer CTG3 (CAN-BUS) e não é permitido com CN5. O Word ganha também a secção "Funcionalidades TrackFuel" a seguir às funcionalidades da ligação à centralina.
+- **Modelo de mensagem "TrackFuel"** (email e WhatsApp). É sugerido automaticamente ao enviar uma proposta de empresa com o Trackfuel incluído. O ponto da sirene de segurança só aparece se a sirene estiver na proposta (condição `{?sirene}`).
+
+- **Pacote do cliente**: contrato comprimido + documentos da sessão (certidão, CC/passaporte/NIF, IBAN, DUA, listagens) num único PDF, por ordem, com o nome `Contrato Cartrack - <Cliente> + documentos.pdf`.
+- **Pré-visualizar**: o contrato (ou o pacote) abre dentro da extensão, página a página, antes de descarregar.
+- **Importar dados do CRM** (Contratos) só preenche os campos em falta e avisa quando o CRM tem um valor diferente do que está no contrato. Na vista Propostas a importação continua igual.
+- Retirada a permissão `https://api.geoapify.com/*` (já não era usada).
+- **Análise automática** dos documentos: começa logo ao adicionar ficheiros (só os novos são lidos). Os que chegam durante uma análise entram a seguir e o resumo junta as duas rondas.
+- **Nomes dos ficheiros de particulares** só com o primeiro e o último nome: "KAÍKE EDGARD AZEVEDO PRADO" → `Contrato Cartrack Carwatch - Kaíke Prado.pdf` (também Mota e as propostas Vision particular/TVDE sem nome de empresa).
+- Deixa de aparecer o aviso "[Cartrack DUA OCR] O PDF tem menos de duas páginas" nos erros da extensão: um PDF de uma página é um caso normal.
 
 ### VERSÃO 2.9.3 — CONTRATO COMPRIMIDO OU EDITÁVEL E OPÇÕES SL3/SL4
 

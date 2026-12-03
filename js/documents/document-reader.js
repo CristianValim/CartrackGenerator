@@ -290,6 +290,7 @@
         isPdf,
         rejectionReason,
         withPdf,
+        loadPdfJs,
         read
     };
 

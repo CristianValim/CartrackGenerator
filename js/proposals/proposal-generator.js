@@ -455,6 +455,75 @@
         toRemove.forEach(k => body.removeChild(k));
     }
 
+    // Trackfuel: acrescenta a secção "Funcionalidades TrackFuel" logo a seguir
+    // à lista "Funcionalidades principais da ligação CanBus (Centralina)",
+    // com o mesmo formato (título e pontos clonados dessa secção).
+    // O ponto da sirene só entra se a sirene estiver na proposta.
+    function addTrackfuelSection(doc, trackfuel) {
+        const body = bodyOf(doc);
+        const list = kids(body);
+
+        const start = list.findIndex(k =>
+            k.localName === "p" &&
+            /^Funcionalidades principais da liga..o CanBus/i.test(textOf(k).trim())
+        );
+        const end = list.findIndex((k, i) =>
+            i > start &&
+            k.localName === "p" &&
+            /^Fatura..o e Pagamentos/i.test(textOf(k).trim())
+        );
+
+        if (start < 0 || end < 0) {
+            throw new Error("Secção CAN-BUS não encontrada no modelo (necessária para o Trackfuel).");
+        }
+
+        const isBullet = k => k.localName === "p" &&
+            kids(k, "pPr")[0]?.getElementsByTagNameNS(W, "numPr").length > 0 &&
+            textOf(k).trim();
+
+        const section = list.slice(start, end);
+        const bullets = section.filter(isBullet);
+        const lastBullet = bullets[bullets.length - 1];
+
+        if (!lastBullet) {
+            throw new Error("Lista da secção CAN-BUS não encontrada no modelo.");
+        }
+
+        const blankBefore = start > 0 && list[start - 1].localName === "p" && !textOf(list[start - 1]).trim()
+            ? list[start - 1]
+            : null;
+
+        const items = [
+            "Monitorização da tampa do depósito: envio de alertas sempre que a tampa do depósito de combustível é aberta;",
+            "Recetor: Dispositivo que emparelha à Tampa do depósito para transmissão dos alertas;",
+            "Botão de desativação temporária: permite inibir temporariamente os alertas, sempre que necessário;",
+            ...(trackfuel?.siren
+                ? ["Sirene de segurança: ativação de um alarme sonoro quando a tampa do depósito é aberta numa situação de potencial furto de combustível."]
+                : [])
+        ];
+
+        const nodes = [];
+
+        // Espaço antes do título (o mesmo que antecede o título CAN-BUS).
+        if (blankBefore) nodes.push(blankLike(doc, blankBefore));
+
+        const heading = list[start].cloneNode(true);
+        setParaText(doc, heading, "Funcionalidades TrackFuel");
+        nodes.push(heading);
+
+        items.forEach(text => {
+            const p = lastBullet.cloneNode(true);
+            setParaText(doc, p, text);
+            nodes.push(p);
+        });
+
+        let anchor = lastBullet;
+        nodes.forEach(node => {
+            body.insertBefore(node, anchor.nextSibling);
+            anchor = node;
+        });
+    }
+
     // Cria um parágrafo vazio com o mesmo formato do modelo,
     // sem duplicar identificadores ou propriedades desnecessárias.
     function blankLike(doc, proto) {
@@ -708,6 +777,8 @@
                     if (
                         d === "instalação" ||
                         d.startsWith("sistema base") ||
+                        d.startsWith("serviço base") ||
+                        d.startsWith("servico base") ||
                         d.startsWith("ligação can-bus") ||
                         d.startsWith("ligacao can-bus")
                     ) {
@@ -825,15 +896,23 @@
                 "center"
             );
 
+            // Trackfuel: a mensalidade é uma só para todas as linhas do Trackfuel
+            // seguidas (célula "Mensal" unida, com o valor da primeira linha).
+            const isTf = s => /trackfuel/i.test(s?.description || "");
+            const tfGroup = isTf(svc) && (isTf(ordered[i - 1]) || isTf(ordered[i + 1]));
+            const tfContinue = tfGroup && isTf(ordered[i - 1]);
+
             // Preenche os valores mensais e unitários.
             setCellText(
                 doc,
                 cells[2],
-                price(svc.monthly) || " ",
+                tfContinue ? "" : (price(svc.monthly) || " "),
                 CT.isOferta(svc.monthly),
                 "20",
                 "center"
             );
+
+            if (tfGroup) setVMerge(doc, cells[2], tfContinue ? "continue" : "restart");
 
             setCellText(
                 doc,
@@ -1162,14 +1241,24 @@
         // Adiciona espaço antes do título das funcionalidades base.
         padBeforeBaseHeading(doc, 1);
 
-        // Remove a secção CAN-BUS quando o modelo assim o determina.
-        if (tpl.removeCanSection) {
+        // Sem a linha Ligação CAN-BUS (só localização, o antigo "CN5"),
+        // o Word perde a secção das funcionalidades da centralina.
+        const withCan = CT.hasCan(st.services);
+
+        if (!withCan) {
             removeCanSection(doc);
         }
 
+        // Funcionalidades TrackFuel, a seguir às da ligação à centralina.
+        if (CT.trackfuelActive(st)) {
+            addTrackfuelSection(doc, { siren: CT.trackfuelSiren(st.services) });
+        }
+
         // Adiciona espaço antes da assinatura, quando configurado.
-        if (tpl.padBeforeSignature) {
-            padBeforeSignature(doc, tpl.padBeforeSignature);
+        // (Como no antigo modelo CN5: sem a secção CAN-BUS, a assinatura
+        // desce para a última página.)
+        if (!withCan) {
+            padBeforeSignature(doc, 12);
         }
 
         return { zip, doc };

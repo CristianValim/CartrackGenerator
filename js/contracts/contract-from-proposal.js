@@ -33,7 +33,7 @@
         roadVision: /road\s*vision/i,
         extraCamera: /c[âa]mara(s)?\s*extra/i,
         doorSensor: /sensor\s*(de\s*)?porta/i,
-        unified: /sistema\s*base\s*\+\s*liga[çc][ãa]o\s*can/i,
+        unified: /(sistema|servi[çc]o)\s*base\s*\+\s*liga[çc][ãa]o\s*can/i,
         base: /sistema\s*base|servi[çc]o\s*base/i,
         can: /can[\s-]?bus/i,
         tacho: /tac[óo]grafo/i,
@@ -74,11 +74,12 @@
             return { id, price: priceOf(line.monthly) };
         }
 
-        if (proposal.template === "cn5") {
+        // Só localização (sem a linha Ligação CAN-BUS; antigo modelo "CN5"): CN5.
+        if (proposal.template === "cn5" || !find(services, LINES.can)) {
             return { id: "cn5", price: priceOf(find(services, LINES.base)?.monthly) };
         }
 
-        // Standard, Tacógrafos, Máquinas: localização + CAN-BUS.
+        // Com a Ligação CAN-BUS: CTG3 + CAN.
         const unified = find(services, LINES.unified);
         if (unified) return { id: "ctg3can", price: priceOf(unified.monthly) };
 
