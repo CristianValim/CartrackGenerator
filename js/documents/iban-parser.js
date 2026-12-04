@@ -55,11 +55,25 @@
      *   { found: true, valid: true, iban }      — IBAN validado (MOD 97)
      *   { found: true, valid: false, raw }      — candidato que não valida
      */
+    // NIB portugu\u00eas: banco (4) + balc\u00e3o (4) + conta (11) + controlo (2),
+    // como nas tabelas "Banco | Balc\u00e3o | N\u00ba de Conta | DC".
+    const NIB_RE = /(?<!\d)(\d{4})[ \t.]{0,3}(\d{4})[ \t.]{0,3}(\d{11})[ \t.]{0,3}(\d{2})(?!\d)/g;
+
+    /**
+     * Sem "PT50\u2026" leg\u00edvel: o IBAN portugu\u00eas \u00e9 sempre "PT50" + NIB, e s\u00f3
+     * \u00e9 aceite se o MOD 97 validar (o OCR pode ter falhado o "PT50").
+     */
+    function fromNib(source) {
+        for (const match of source.matchAll(NIB_RE)) {
+            const iban = `PT50 ${match[1]} ${match[2]} ${match[3]} ${match[4]}`;
+            if (root.CTValidators.isValidIban(iban)) return iban;
+        }
+        return "";
+    }
+
     function extract(text) {
         const source = String(text || "").replace(/\u00a0/g, " ");
         const candidates = source.match(CANDIDATE_RE) || [];
-
-        if (!candidates.length) return { found: false };
 
         for (const raw of candidates) {
             const iban = fixDigits(raw.trim());
@@ -69,6 +83,10 @@
             }
         }
 
+        const nibIban = fromNib(source);
+        if (nibIban) return { found: true, valid: true, iban: nibIban };
+
+        if (!candidates.length) return { found: false };
         return { found: true, valid: false, raw: candidates[0].trim() };
     }
 

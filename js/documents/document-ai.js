@@ -187,6 +187,40 @@
 
     const PROCESSED = { status: "success", label: "Processado — confirme os dados" };
 
+    /*
+     * Segunda leitura OCR, só para documentos digitalizados/fotografados em
+     * que o IBAN ou o NIF não validou. Tenta cada variante pela ordem e
+     * para na primeira que dá um valor válido:
+     * - alta resolução (Título de Residência: números sobre o fundo de segurança);
+     * - preto e branco (comprovativos com letra fina e cinzenta e tabelas);
+     * - letra engrossada (o mesmo, digitalizações mais claras).
+     */
+    const RETRY_VARIANTS = [
+        { maxSide: 4200, filter: "contrast", psm: "3" },
+        { maxSide: 2400, filter: "threshold", threshold: 215, psm: "6" },
+        { maxSide: 3200, filter: "bold", threshold: 200, psm: "3" }
+    ];
+
+    /** Relê o documento até accept(texto) devolver um valor; senão, null. */
+    async function retryRead(file, readResult, label, accept) {
+        if (!file || !readResult?.scanned) return null;
+
+        for (let index = 0; index < RETRY_VARIANTS.length; index++) {
+            const progressLabel = `${label} (${index + 1}/${RETRY_VARIANTS.length})`;
+            setState(file, { ...stateOf(file), status: "processing", label: progressLabel });
+            setProgress(file, 96, progressLabel);
+
+            try {
+                const value = accept(await Reader.reread(file, RETRY_VARIANTS[index]));
+                if (value) return value;
+            } catch (error) {
+                console.warn(`[Cartrack Document AI] Segunda leitura falhou (${file.name}):`, error);
+            }
+        }
+
+        return null;
+    }
+
     /** Emite e converte as respostas dos ouvintes no estado do cartão. */
     async function publish(eventName, detail, fileName) {
         const responses = await emit(eventName, detail);
@@ -250,8 +284,16 @@
             return publish(NAMES.VEHICLE_LIST_EXTRACTED, { ...metadata, vehicles }, metadata.fileName);
         },
 
-        async [KINDS.IBAN](text, metadata) {
-            const result = root.CTIbanParser.extract(text);
+        async [KINDS.IBAN](text, metadata, readResult, crop, file) {
+            let result = root.CTIbanParser.extract(text);
+
+            if (!result.valid) {
+                const retried = await retryRead(file, readResult, "A reler o IBAN com outras definições", retryText => {
+                    const retry = root.CTIbanParser.extract(retryText);
+                    return retry.valid ? retry : null;
+                });
+                if (retried) result = retried;
+            }
 
             if (result.valid) {
                 const outcome = await publish(NAMES.IBAN_EXTRACTED, { ...metadata, iban: result.iban }, metadata.fileName);
@@ -270,8 +312,32 @@
             };
         },
 
-        async [KINDS.IDENTITY](text, metadata) {
-            const identity = root.CTIdentityParser.parse(text);
+        async [KINDS.IDENTITY](text, metadata, readResult, crop, file) {
+            const Parser = root.CTIdentityParser;
+            let identity = Parser.parse(text);
+
+            // Rótulo do NIF lido mas número inválido (ex.: Título de Residência
+            // com o fundo de segurança): relê e completa o que faltar.
+            if (!identity.nif && identity.kind !== "passport" && Parser.hasNifLabel(text)) {
+                const retried = await retryRead(file, readResult, "A reler o NIF com outras definições", retryText => {
+                    const retry = Parser.parse(retryText);
+                    return retry.nif ? retry : null;
+                });
+
+                if (retried) {
+                    const fill = (key, value) => identity[key] ? identity[key] : value;
+                    identity = {
+                        ...identity,
+                        nif: retried.nif,
+                        street: fill("street", retried.street),
+                        postalCode: fill("postalCode", retried.postalCode),
+                        locality: fill("locality", retried.locality),
+                        ...(!identity.name && retried.name
+                            ? { name: retried.name, partial: "", surname: retried.surname, givenNames: retried.givenNames, source: retried.source }
+                            : {})
+                    };
+                }
+            }
             const label = { passport: "Passaporte", nif: "Certidão de NIF", residence: "Título de Residência" }[identity.kind] || "Cartão de Cidadão";
 
             if (!identity.name && !identity.nif && !identity.street && !identity.postalCode) {
@@ -381,7 +447,7 @@
         setState(file, { ...stateOf(file), status: "processing", kind, label: "A extrair e validar dados" });
         setProgress(file, 96, "A extrair e validar dados");
 
-        const outcome = await HANDLERS[kind](text, metadata, result, crop);
+        const outcome = await HANDLERS[kind](text, metadata, result, crop, file);
 
         setState(file, { status: outcome.status, kind, label: outcome.label, progress: 100, progressLabel: outcome.label });
 

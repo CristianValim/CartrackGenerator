@@ -33,7 +33,7 @@
     // Palavras inteiras de outros campos: uma linha com elas não é um nome
     // (palavras inteiras: "RICARDO" contém "card").
     const OTHER_LABELS = new RegExp("\\b(" + [
-        "apelidos?", "surnames?", "given", "names?", "nomes?", "proprios?", "sexo", "sex", "altura", "height",
+        "apelidos?", "surnames?", "given", "names?", "forenames?", "nomes?", "proprios?", "sexo", "sex", "altura", "height",
         "nacionalidade", "nationality", "nascimento", "birth", "data", "date", "validade", "expiry",
         "documento", "document", "filiacao", "parents", "assinatura", "signature", "cartao", "card",
         "citizen", "cidadao", "republica", "portuguesa", "portugal", "portuguese", "passaporte", "passport",
@@ -44,27 +44,50 @@
     // Partículas válidas no meio de um nome ("DA", "DE", "E"…).
     const PARTICLES = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]);
 
-    /** Palavra de nome: 2+ letras maiúsculas (o CC e o passaporte escrevem tudo em maiúsculas). */
-    const isNameWord = word => /^[A-ZÀ-ÖØ-Þ'’-]{2,}$/.test(word) || PARTICLES.has(word);
+    /**
+     * Palavra de nome: 2+ letras maiúsculas (o CC e o passaporte escrevem
+     * tudo em maiúsculas) ou com só a inicial maiúscula (o Título de
+     * Residência escreve os nomes próprios assim: "Anatiara Pinheiro").
+     */
+    const isUpperWord = word => /^[A-ZÀ-ÖØ-Þ'’-]{2,}$/.test(word);
+    const isTitleWord = word => /^[A-ZÀ-ÖØ-Þ][a-zß-öø-ÿ'’-]{2,}$/.test(word);
+
+    /**
+     * Uma linha em maiúsculas só aceita palavras em maiúsculas (o lixo do
+     * OCR "Há" em "Há VIEIRA MOREIRA" não conta); uma linha sem nenhuma
+     * palavra em maiúsculas aceita "Anatiara", "de", "da"…
+     */
+    const nameWordTest = words => words.some(word => isUpperWord(word) && !PARTICLES.has(word))
+        ? word => isUpperWord(word) || PARTICLES.has(word)
+        : word => isTitleWord(word) || PARTICLES.has(word.toUpperCase());
+
+    /** Inicial no meio do nome ("QUINTINO D SILVA"). */
+    const isInitial = word => /^[A-ZÀ-ÖØ-Þ]$/.test(word);
 
     /**
      * Linha que parece um nome. Tira o lixo do OCR nas pontas
      * ("Há VIEIRA MOREIRA" -> "VIEIRA MOREIRA", "É A PEDRO MIGUEL" ->
-     * "PEDRO MIGUEL"); se sobrar alguma palavra que não seja de nome,
+     * "PEDRO MIGUEL", "| Anatiara Pinheiro" -> "ANATIARA PINHEIRO"); se
+     * sobrar alguma palavra que não seja de nome (ou inicial no meio),
      * a linha é rejeitada. Devolve "" se não for um nome.
      */
     function asName(line) {
-        const raw = String(line || "").replace(/[.,;:'"`´^~*_=>\-–—]+/g, " ").trim();
+        const raw = String(line || "")
+            .replace(/^[|¦!\s]+|[|¦!\s]+$/g, "")
+            .replace(/[.,;:'"`´^~*_=>\-–—“”‘]+/g, " ")
+            .trim();
         if (!raw || /[\d<\/|\\()[\]{}]/.test(raw)) return "";
         if (OTHER_LABELS.test(fold(raw))) return "";
 
         const words = raw.split(/\s+/).filter(Boolean);
+        const isNameWord = nameWordTest(words);
+        const isParticle = word => PARTICLES.has(word.toUpperCase());
 
-        while (words.length && (!isNameWord(words[0]) || words[0] === "E")) words.shift();
-        while (words.length && (!isNameWord(words[words.length - 1]) || PARTICLES.has(words[words.length - 1]))) words.pop();
+        while (words.length && (!isNameWord(words[0]) || words[0].toUpperCase() === "E")) words.shift();
+        while (words.length && (!isNameWord(words[words.length - 1]) || isParticle(words[words.length - 1]))) words.pop();
 
-        if (!words.length || !words.every(isNameWord)) return "";
-        if (words.join("").replace(/[^A-ZÀ-Þ]/g, "").length < 2) return "";
+        if (!words.length || !words.every(word => isNameWord(word) || isInitial(word))) return "";
+        if (words.join("").replace(/[^A-Za-zÀ-ÿ]/g, "").length < 2) return "";
 
         return words.join(" ").toLocaleUpperCase("pt-PT");
     }
@@ -177,16 +200,25 @@
         return (check >= 10 ? 0 : check) === Number(digits[8]);
     }
 
+    // "Nº IDENTIFICAÇÃO FISCAL", "Nº IDENT. FISCAL" (Título de Residência), "NIF"…
+    const NIF_LABEL = /identificacao fiscal|ident\.?\s*fiscal|\bnif\b|tax\s*(n|id)|contribuinte|\btin\b/;
+
+    /** O texto tem o rótulo do NIF (para reler o documento se o número não validar). */
+    const hasNifLabel = text => NIF_LABEL.test(fold(text));
+
     function parseNif(text) {
         const source = String(text || "");
         const folded = fold(source);
-        const label = folded.search(/identificacao fiscal|\bnif\b|tax\s*(n|id)|contribuinte|\btin\b/);
+        const label = folded.search(NIF_LABEL);
         if (label < 0) return "";
 
-        // Primeiro número de 9 algarismos válido logo a seguir ao rótulo.
+        // Primeiro número de 9 algarismos válido logo a seguir ao rótulo:
+        // primeiro os números isolados (o n.º da Segurança Social, com 11
+        // algarismos, pode conter 9 seguidos que passem no controlo).
         const after = source.slice(label, label + 160);
-        const candidates = after.match(/\d(?:[\s.]?\d){8}/g) || [];
-        return candidates.map(value => value.replace(/\D/g, "")).find(isValidNif) || "";
+        const standalone = after.match(/(?<!\d)\d{9}(?!\d)/g) || [];
+        const spaced = after.match(/\d(?:[\s.]?\d){8}/g) || [];
+        return [...standalone, ...spaced].map(value => value.replace(/\D/g, "")).find(isValidNif) || "";
     }
 
     /* ------------------------------------------------------------
@@ -201,20 +233,39 @@
     const ADDRESS_LABEL = /\b(morada|endereco|address|domicilio(\s+fiscal)?|adresse)\b/;
     const STREET_HINT = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|largo|praca|estrada|lugar|bairro|urbanizacao|urb\.?|quinta|beco|calcada|alameda|rotunda|edificio|lote|n\.?\s*[º°o]|\d+)\b/;
 
-    /** Texto da morada sem rótulos nem pontuação nas pontas. */
+    /**
+     * Texto da morada sem rótulos nem pontuação nas pontas. Tira também
+     * o lixo do OCR à esquerda (margem do cartão): "o AV. RAINHA…" ->
+     * "AV. RAINHA…" (uma letra solta, exceto "R" de "R. …", ou símbolos).
+     */
     const cleanAddress = value => String(value || "")
         .replace(/^.*?\b(morada|endere[cç]o|address|domic[ií]lio(\s+fiscal)?|adresse)\b\s*(\/\s*\w+)?\s*[:\-–]?\s*/i, "")
         .replace(/\s+/g, " ")
         .replace(/^[,;:\s-]+|[,;:\s-]+$/g, "")
+        .replace(/^(?:[^\sA-Za-zÀ-ÿ0-9]+|[A-QS-Za-qs-z])\s+(?=\S)/, "")
         .trim();
+
+    /**
+     * Linha do código postal sem localidade (Título de Residência:
+     * "AV. RAINHA SANTA ISABEL, Nº55 1A PATAIAS" / "2445-204"): a
+     * localidade são as palavras depois do último número da rua.
+     */
+    function splitLocality(street) {
+        const match = street.match(/^(.*\d[\w°º.\/-]*)[\s,]+([A-Za-zÀ-ÿ'.-]{2,}(?:\s+[A-Za-zÀ-ÿ'.-]{2,}){0,2})$/);
+        return match ? { street: match[1].replace(/[\s,]+$/, ""), locality: match[2] } : { street, locality: "" };
+    }
 
     function parseAddress(text) {
         const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         const result = (streetParts, postalLine) => {
             const match = postalLine.match(POSTAL_RE);
-            const before = cleanAddress(postalLine.slice(0, match.index));
-            const street = cleanAddress([...streetParts, before].filter(Boolean).join(", "));
-            const locality = match[3].replace(/[^A-Za-zÀ-ÿ\s.'-]/g, " ").replace(/\s+/g, " ").trim();
+            // Antes do código postal só conta texto a sério (não "S " do OCR).
+            const beforeRaw = cleanAddress(postalLine.slice(0, match.index));
+            const before = beforeRaw.length > 2 ? beforeRaw : "";
+            let street = cleanAddress([...streetParts, before].filter(Boolean).join(", "));
+            let locality = match[3].replace(/[^A-Za-zÀ-ÿ\s.'-]/g, " ").replace(/\s+/g, " ").trim();
+
+            if (!locality) ({ street, locality } = splitLocality(street));
 
             return {
                 street: street.toLocaleUpperCase("pt-PT"),
@@ -389,6 +440,6 @@
         };
     }
 
-    root.CTIdentityParser = { parse, parseMrz, parseHolder, parseAddress, isTaxCertificate, isValidNif };
+    root.CTIdentityParser = { parse, parseMrz, parseHolder, parseAddress, isTaxCertificate, isValidNif, hasNifLabel };
 
 })(globalThis);

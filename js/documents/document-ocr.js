@@ -49,6 +49,54 @@
         return canvas;
     }
 
+    /**
+     * Filtros da segunda leitura (documentos difíceis: letra fina e
+     * cinzenta, fundos de segurança):
+     *   "contrast"  — o mesmo da primeira leitura;
+     *   "threshold" — preto e branco com limiar fixo (0–255);
+     *   "bold"      — engrossa a letra (mínimo 3×3) e depois limiar.
+     */
+    function filterCanvas(canvas, { filter = "contrast", threshold = 200 } = {}) {
+        if (filter === "contrast") return preprocessCanvas(canvas);
+
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return canvas;
+
+        const { width, height } = canvas;
+        const image = context.getImageData(0, 0, width, height);
+        const pixels = image.data;
+        let gray = new Uint8ClampedArray(width * height);
+
+        for (let i = 0, j = 0; i < pixels.length; i += 4, j++) {
+            gray[j] = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+        }
+
+        if (filter === "bold") {
+            const bolder = new Uint8ClampedArray(gray);
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    let min = 255;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const row = (y + dy) * width + x;
+                        min = Math.min(min, gray[row - 1], gray[row], gray[row + 1]);
+                    }
+                    bolder[y * width + x] = min;
+                }
+            }
+            gray = bolder;
+        }
+
+        for (let i = 0, j = 0; i < pixels.length; i += 4, j++) {
+            const value = gray[j] < threshold ? 0 : 255;
+            pixels[i] = value;
+            pixels[i + 1] = value;
+            pixels[i + 2] = value;
+        }
+
+        context.putImageData(image, 0, 0);
+        return canvas;
+    }
+
     /** Canvas com o maior lado limitado a maxSide. */
     function createCanvas(width, height, maxSide = MAX_CANVAS_SIDE) {
         const scale = Math.min(1, maxSide / Math.max(width, height));
@@ -296,6 +344,7 @@
         MAX_FILE_SIZE,
         isImageFile,
         preprocessCanvas,
+        filterCanvas,
         createCanvas,
         createCropCanvas,
         releaseCanvas,

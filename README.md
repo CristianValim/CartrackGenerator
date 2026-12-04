@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.16.0
+# CARTRACK DOCUMENT WORKSPACE — v2.16.1
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -334,11 +334,19 @@ Cartrack-Document-Workspace/
 - O IBAN só é preenchido automaticamente para IBAN portugueses (PT, 25 caracteres) com dígito de controlo válido.
 - A lista de documentos fica só em memória durante a sessão; os bytes dos ficheiros não são guardados.
 - Os contratos de particulares (Carwatch e Mota) não têm folhas anexas: o número de viaturas fica limitado às linhas do PDF (5 e 3).
-- A morada dos particulares não é lida de documentos (o CC não a tem impressa): preenche-se à mão ou a partir do CRM. A leitura do CC/Passaporte depende da qualidade da fotografia: confirma sempre o nome.
+- A morada dos particulares só é lida de documentos que a tenham impressa (Título de Residência, Certidão de NIF, comprovativo de morada); o Cartão de Cidadão não a tem (está no chip): preenche-se à mão ou a partir do CRM. A leitura do CC/Passaporte/Título de Residência depende da qualidade da fotografia: confirma sempre o nome e o NIF.
 
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.16.1 — LEITURA DO TÍTULO DE RESIDÊNCIA E DE COMPROVATIVOS DE IBAN DIGITALIZADOS
+
+- Título de Residência: nome lido do rótulo "APELIDOS Nomes / SURNAMES Forenames" (apelidos numa linha, nomes próprios na seguinte, em minúsculas) e com iniciais no meio ("QUINTINO D SILVA"), em vez do nome abreviado da zona de leitura ótica. NIF com o rótulo "Nº IDENT. FISCAL"; os números isolados têm prioridade (não se apanha um pedaço do n.º da Segurança Social).
+- Morada: sem o lixo do OCR na margem ("o AV. …", "S 2445-204") e, quando a linha do código postal não tem localidade, a localidade é lida do fim da linha da rua ("… Nº55 1A PATAIAS" -> localidade PATAIAS).
+- **Segunda leitura OCR**: num PDF digitalizado ou numa fotografia em que o IBAN ou o NIF não validou, o documento é relido automaticamente com outras definições (alta resolução; preto e branco; letra engrossada) até dar um valor válido. Só corre nesses casos.
+- IBAN: quando o "PT50" não é legível, o IBAN é reconstruído a partir do NIB (banco, balcão, conta e controlo, ex.: tabelas do Montepio) e só é aceite se o MOD 97 validar.
+- DUA: o modelo é lido mesmo quando o OCR lê "D.3" como "0.3" ("POLESTAR 2").
 
 ### VERSÃO 2.16.0 — EMPRESA / FROTA PARA PARTICULARES E MORADA/NIF DO CC OU TÍTULO DE RESIDÊNCIA
 

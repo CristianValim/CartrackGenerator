@@ -279,6 +279,78 @@
     }
 
     /**
+     * Segunda leitura OCR de um PDF digitalizado ou de uma imagem, com
+     * outras definições (usada quando a primeira não deu um IBAN ou um
+     * NIF válido). As páginas com texto selecionável ficam como estão.
+     * variant = { maxSide, filter, threshold, psm } (ver CTOcr.filterCanvas).
+     * Devolve o texto lido.
+     */
+    async function reread(file, variant) {
+        const worker = await Ocr.createWorker();
+
+        // Desenha a origem num canvas com o maior lado = maxSide (amplia ou reduz).
+        const sized = (width, height) => {
+            const scale = variant.maxSide / Math.max(width, height);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            return canvas;
+        };
+
+        const ocr = async canvas => {
+            Ocr.filterCanvas(canvas, variant);
+            const result = await Ocr.recognize(worker, canvas);
+            Ocr.releaseCanvas(canvas);
+            return result.text;
+        };
+
+        try {
+            await worker.setParameters({ tessedit_pageseg_mode: String(variant.psm || "6") });
+
+            if (isPdf(file)) {
+                return await withPdf(file, async pdf => {
+                    const pages = [];
+
+                    for (let pageNumber = 1; pageNumber <= Math.min(pdf.numPages, MAX_PDF_PAGES); pageNumber++) {
+                        const page = await pdf.getPage(pageNumber);
+
+                        try {
+                            const content = await page.getTextContent();
+                            const own = content.items.map(item => item.str || "").join(" ").trim();
+
+                            if (own.length >= 8) {
+                                pages.push(`[Página ${pageNumber}]\n${own}`);
+                                continue;
+                            }
+
+                            const base = page.getViewport({ scale: 1 });
+                            const canvas = sized(base.width, base.height);
+                            await renderPage(page, canvas);
+                            pages.push(`[Página ${pageNumber}]\n${await ocr(canvas)}`);
+                        } finally {
+                            page.cleanup();
+                        }
+                    }
+
+                    return pages.join("\n\n");
+                });
+            }
+
+            const bitmap = await createImageBitmap(file);
+            const canvas = sized(bitmap.width, bitmap.height);
+            const context = canvas.getContext("2d", { willReadFrequently: true });
+            context.imageSmoothingQuality = "high";
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close?.();
+
+            return await ocr(canvas);
+
+        } finally {
+            await Ocr.terminateWorker(worker, " (segunda leitura)");
+        }
+    }
+
+    /**
      * Lê qualquer ficheiro suportado.
      * Devolve { text, pages, totalPages, method, scanned?, confidence?, words? }.
      * confidence e words só existem quando foi usado OCR (0–100).
@@ -301,7 +373,8 @@
         withPdf,
         loadPdfJs,
         pdfOptions,
-        read
+        read,
+        reread
     };
 
 })(globalThis);

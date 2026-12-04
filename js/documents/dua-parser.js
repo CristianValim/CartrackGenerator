@@ -292,6 +292,15 @@
         const inline = source.match(/(?:^|\s)D\s*[.]?\s*3\s+(.{1,45}?)(?=\s+(?:E\b|F[.]|G\b|H\b|J[.]|K\b|R\b)|$)/im)?.[1];
         if (inline) candidates.push(inline);
 
+        // "D.3" lido como "0.3"/"O.3" (com lixo do OCR à esquerda): só como
+        // último recurso e só com o ponto ("0.3 Polestar 2").
+        if (!candidates.length) {
+            for (const line of rawLines) {
+                const match = line.match(/^\s*(?:\S{1,2}\s+)?[0O]\s*\.\s*3\s+([A-Za-zÀ-ÿ].*)$/);
+                if (match) candidates.push(match[1].trim());
+            }
+        }
+
         for (const candidate of candidates) {
             const modelo = cleanModel(candidate);
             if (modelo) return modelo;
@@ -303,6 +312,14 @@
             const first = String(candidate).trim().split(/\s+/)[0] || "";
             if (!/\d/.test(first) || !/[A-Z]/i.test(first)) continue;
             const modelo = cleanModel(first);
+            if (modelo) return modelo;
+        }
+
+        // Nome + número com lixo à direita ("Polestar 2 ay Hits ea Fe" -> "POLESTAR 2").
+        for (const candidate of candidates) {
+            const match = String(candidate).trim().match(/^([A-Za-zÀ-ÿ-]{2,})\s+(\d{1,3}[A-Za-z]?)(?:\s|$)/);
+            if (!match) continue;
+            const modelo = cleanModel(`${match[1]} ${match[2]}`);
             if (modelo) return modelo;
         }
 
