@@ -1,4 +1,4 @@
-# CARTRACK DOCUMENT WORKSPACE — v2.15.2
+# CARTRACK DOCUMENT WORKSPACE — v2.16.0
 
 Extensão Chrome (Manifest V3, painel lateral) para gerar propostas comerciais em Word e preparar contratos a partir de documentos do cliente. Todo o processamento é local: os documentos não são enviados para serviços externos.
 
@@ -339,6 +339,13 @@ Cartrack-Document-Workspace/
 ---
 
 ## Histórico de versões
+
+### VERSÃO 2.16.0 — EMPRESA / FROTA PARA PARTICULARES E MORADA/NIF DO CC OU TÍTULO DE RESIDÊNCIA
+
+- Contrato Empresa / Frota: novo campo **Tipo de cliente** (Automático, Empresa, Particular). Em particular (ex.: instalação Vision para uma pessoa), o "Nome da empresa" passa a "Nome completo", "Dados da empresa" a "Dados do cliente", "Morada da empresa" a "Morada", o campo Gerente desaparece e a própria pessoa é o 1.º contacto de emergência como **TITULAR**. Em Automático decide-se pelo NIF (1, 2, 3 e 45 = pessoa singular; 5 a 9 = empresa); sem NIF, pelo nome (Lda, S.A.…) e, de resto, é particular quando o serviço do contrato é Vision. Contratos antigos ficam em Automático. A partilha (CRM/WhatsApp) usa o mesmo modo.
+- Documentos de identificação: o **Título / Autorização de Residência** é reconhecido (rótulos "NOME / NAME") e, tal como o Cartão de Cidadão e a Certidão de NIF, dá o NIF e a **morada** (rótulos "Morada / Endereço / Address / Domicílio fiscal" ou a linha do código postal). A morada preenche só os campos vazios, mesmo em contratos de empresa sem Certidão Permanente (a Certidão, se vier, prevalece). Em Automático, sem NIF no contrato, um documento com NIF de pessoa singular torna o contrato de particular e preenche nome, NIF e morada.
+- Nome abreviado da zona de leitura ótica (ex.: "ANATIARA P DE O QUINT D SILVA") já não substitui um nome completo; num campo vazio é usado com um aviso para o corrigir.
+- Ao mudar para Particular com só o Gerente preenchido (CC lido antes), o nome passa para o nome do cliente e aplica-se o NIF e a morada do último documento lido.
 
 ### VERSÃO 2.15.2 — COMENTÁRIOS DO VISION E "OUTROS" NO DUAL VISION AI
 

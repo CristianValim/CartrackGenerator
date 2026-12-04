@@ -142,7 +142,8 @@
         if (source === SOURCES.contract) {
             const data = await root.CTStorage.getValue(root.CTStorage.KEYS.CONTRACT_DATA, {}) || {};
             ctx.template = data.template || "fleet";
-            ctx.private = ctx.template !== "fleet";
+            // Empresa / Frota também pode ser de um particular (ex.: Vision): modo guardado pelo contrato.
+            ctx.private = ctx.template !== "fleet" || data.clientMode === "person";
             ctx.company = data.contractCompany || "";
             ctx.name = ctx.private ? (data.contractCompany || "") : (data.contractContact || "");
             ctx.email = (data.contractEmail || "").toLowerCase();

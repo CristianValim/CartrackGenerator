@@ -272,9 +272,9 @@
 
         async [KINDS.IDENTITY](text, metadata) {
             const identity = root.CTIdentityParser.parse(text);
-            const label = { passport: "Passaporte", nif: "Certidão de NIF" }[identity.kind] || "Cartão de Cidadão";
+            const label = { passport: "Passaporte", nif: "Certidão de NIF", residence: "Título de Residência" }[identity.kind] || "Cartão de Cidadão";
 
-            if (!identity.name && !identity.nif) {
+            if (!identity.name && !identity.nif && !identity.street && !identity.postalCode) {
                 const partial = identity.partial ? ` (só se leu "${identity.partial}")` : "";
                 return {
                     status: "review",

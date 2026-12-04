@@ -27,7 +27,8 @@
         .toLowerCase();
 
     const SURNAME_LABEL = /apelido|surname/;
-    const GIVEN_LABEL = /given\s*name|\bnome\s*\(?s\)?|\bnomes?\s+propri/;
+    // "NOME(S) / GIVEN NAME(S)" (CC) ou "NOME / NAME" (Título de Residência).
+    const GIVEN_LABEL = /given\s*name|\bnome\s*\(?s\)?|\bnomes?\s+propri|^\s*nomes?\s*(\/|$)|\/\s*names?\s*$/;
 
     // Palavras inteiras de outros campos: uma linha com elas não é um nome
     // (palavras inteiras: "RICARDO" contém "card").
@@ -82,7 +83,7 @@
             if (exclude && exclude.test(folded)) continue;
 
             // "APELIDO(S) / SURNAME  SILVA SANTOS": o valor na mesma linha.
-            const sameLine = lines[i].replace(/^.*?(surname|given\s*names?\s*(\(s\))?|name\s*\(s\))\s*/i, "");
+            const sameLine = lines[i].replace(/^.*?(surname\s*(\(s\))?|given\s*names?\s*(\(s\))?|name\s*\(s\)|\/\s*names?\b)\s*/i, "");
             if (sameLine !== lines[i]) {
                 const inline = asName(sameLine);
                 if (inline) return { value: inline, index: i };
@@ -179,13 +180,76 @@
     function parseNif(text) {
         const source = String(text || "");
         const folded = fold(source);
-        const label = folded.search(/identificacao fiscal|\bnif\b|tax\s*n/);
+        const label = folded.search(/identificacao fiscal|\bnif\b|tax\s*(n|id)|contribuinte|\btin\b/);
         if (label < 0) return "";
 
         // Primeiro número de 9 algarismos válido logo a seguir ao rótulo.
         const after = source.slice(label, label + 160);
         const candidates = after.match(/\d(?:[\s.]?\d){8}/g) || [];
         return candidates.map(value => value.replace(/\D/g, "")).find(isValidNif) || "";
+    }
+
+    /* ------------------------------------------------------------
+       MORADA (Título de Residência, comprovativo de morada do CC,
+       Certidão de NIF — "Domicílio fiscal"…)
+       Rótulo "Morada / Endereço / Address / Domicílio" e as linhas
+       seguintes até ao código postal; sem rótulo, a linha com o
+       código postal e a anterior, se parecer uma rua.
+       ------------------------------------------------------------ */
+
+    const POSTAL_RE = /\b(\d{4})\s*[-–]\s*(\d{3})\b\s*(.*)$/;
+    const ADDRESS_LABEL = /\b(morada|endereco|address|domicilio(\s+fiscal)?|adresse)\b/;
+    const STREET_HINT = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|largo|praca|estrada|lugar|bairro|urbanizacao|urb\.?|quinta|beco|calcada|alameda|rotunda|edificio|lote|n\.?\s*[º°o]|\d+)\b/;
+
+    /** Texto da morada sem rótulos nem pontuação nas pontas. */
+    const cleanAddress = value => String(value || "")
+        .replace(/^.*?\b(morada|endere[cç]o|address|domic[ií]lio(\s+fiscal)?|adresse)\b\s*(\/\s*\w+)?\s*[:\-–]?\s*/i, "")
+        .replace(/\s+/g, " ")
+        .replace(/^[,;:\s-]+|[,;:\s-]+$/g, "")
+        .trim();
+
+    function parseAddress(text) {
+        const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        const result = (streetParts, postalLine) => {
+            const match = postalLine.match(POSTAL_RE);
+            const before = cleanAddress(postalLine.slice(0, match.index));
+            const street = cleanAddress([...streetParts, before].filter(Boolean).join(", "));
+            const locality = match[3].replace(/[^A-Za-zÀ-ÿ\s.'-]/g, " ").replace(/\s+/g, " ").trim();
+
+            return {
+                street: street.toLocaleUpperCase("pt-PT"),
+                postalCode: `${match[1]}-${match[2]}`,
+                locality: locality.toLocaleUpperCase("pt-PT")
+            };
+        };
+
+        // 1. Com rótulo: até 4 linhas a seguir, até à do código postal.
+        for (let i = 0; i < lines.length; i++) {
+            if (!ADDRESS_LABEL.test(fold(lines[i]))) continue;
+
+            const parts = [];
+            for (let j = i; j < Math.min(lines.length, i + 5); j++) {
+                if (POSTAL_RE.test(lines[j])) return result(parts, j === i ? cleanAddress(lines[j]) : lines[j]);
+                const part = cleanAddress(lines[j]);
+                if (j > i && OTHER_LABELS.test(fold(part)) && !STREET_HINT.test(fold(part))) break;
+                if (part) parts.push(part);
+            }
+        }
+
+        // 2. Sem rótulo: a linha com o código postal e a anterior, se for uma rua.
+        for (let i = 0; i < lines.length; i++) {
+            const match = lines[i].match(POSTAL_RE);
+            if (!match || !match[3].trim()) continue;
+
+            const inline = cleanAddress(lines[i].slice(0, match.index));
+            const previous = i > 0 && STREET_HINT.test(fold(lines[i - 1])) && !/\d{2}[./]\d{2}[./]\d{4}/.test(lines[i - 1])
+                ? lines[i - 1] : "";
+            if (!inline && !previous) continue;
+
+            return result(previous ? [cleanAddress(previous)] : [], lines[i]);
+        }
+
+        return { street: "", postalCode: "", locality: "" };
     }
 
     /* ------------------------------------------------------------
@@ -218,9 +282,12 @@
         const joined = [givenNames, surname].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 
         const passport = /passaporte|passport/.test(folded) || Boolean(mrz?.passport);
+        // Título / Autorização de Residência (cidadãos estrangeiros): tem NIF no verso.
+        const residence = !passport && RESIDENCE_RE.test(folded);
 
         return {
-            kind: passport ? "passport" : "cc",
+            ...parseAddress(text),
+            kind: passport ? "passport" : residence ? "residence" : "cc",
             name: complete ? joined : "",
             partial: complete ? "" : joined,
             surname,
@@ -237,6 +304,8 @@
        NIF): o NIF do cliente é o que se repete (também aparece em
        "Nº Contribuinte" dos elementos para validação).
        ------------------------------------------------------------ */
+
+    const RESIDENCE_RE = /autorizacao de residencia|titulo de residencia|cartao de residencia|residence permit|residence card|permis de sejour|titre de sejour/;
 
     const isTaxCertificate = text =>
         /autoridade tributaria|servico de financas|finance service|portaldasfinancas/.test(fold(text)) &&
@@ -263,7 +332,10 @@
             for (let j = index - 1; j >= Math.max(0, index - 3) && !name; j--) name = asName(lines[j]);
         }
 
-        return { kind: "nif", name: name.split(" ").length >= 2 ? name : "", partial: "", surname: "", givenNames: "", nif, source: "tax" };
+        return {
+            ...parseAddress(text),   // "Domicílio fiscal"
+            kind: "nif", name: name.split(" ").length >= 2 ? name : "", partial: "", surname: "", givenNames: "", nif, source: "tax"
+        };
     }
 
     /* ------------------------------------------------------------
@@ -317,6 +389,6 @@
         };
     }
 
-    root.CTIdentityParser = { parse, parseMrz, parseHolder, isTaxCertificate, isValidNif };
+    root.CTIdentityParser = { parse, parseMrz, parseHolder, parseAddress, isTaxCertificate, isValidNif };
 
 })(globalThis);

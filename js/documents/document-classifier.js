@@ -44,7 +44,7 @@
         const mrzNameLine = /^[a-z]{2,}(?:<[a-z]{2,})*<<[a-z]{2,}(?:<[a-z]{2,})*<*\s*$/m.test(source.replace(/[ \t]+/g, ""));
         const ccBack = /filia[cg]ao|parents/.test(source) && /identificacao fiscal|tax id|utente|health id|seguranca social/.test(source);
 
-        if (/cartao de cidadao|citizen card|carte de citoyen|passaporte|passport|^i<?[a-z]?<?prt|^p<[a-z]{3}/m.test(source) ||
+        if (/cartao de cidadao|citizen card|carte de citoyen|passaporte|passport|autorizacao de residencia|titulo de residencia|cartao de residencia|residence permit|residence card|titre de sejour|^i<?[a-z]?<?prt|^p<[a-z]{3}/m.test(source) ||
             (/apelido|surname/.test(source) && /given name|nome\(s\)|nomes? propri/.test(source)) ||
             mrzNameLine || ccBack ||
             // Certidão de NIF das Finanças (clientes sem documento português).

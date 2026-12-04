@@ -56,6 +56,7 @@
     async function applyCertificate(candidates) {
         try {
             const result = await Form.applyCertificate(candidates || {});
+            applyClientView();
 
             return result.applied > 0
                 ? {
@@ -144,23 +145,66 @@
             : { ok: false, message: "O IBAN foi identificado, mas não foi possível preenchê-lo." };
     }
 
+    // Último documento de identificação lido (só em memória, nunca guardado):
+    // ao passar o contrato para Particular, completa o NIF e a morada.
+    let lastIdentity = null;
+
+    /** Campos do contrato que um documento de identificação pode preencher. */
+    const identityFields = (identity, { withNif }) => [
+        withNif ? ["contractNif", identity.nif, "NIF"] : null,
+        ["contractStreet", identity.street, "morada"],
+        ["contractPostalCode", identity.postalCode, "código postal"],
+        ["contractLocality", identity.locality, "localidade"]
+    ].filter(Boolean);
+
+    /** Preenche só os campos vazios. Devolve os rótulos preenchidos. */
+    function fillEmpty(fields) {
+        return fields.filter(([id, value]) => {
+            const field = $(id);
+            if (!field || !value || field.value.trim()) return false;
+            field.value = String(value).toLocaleUpperCase("pt-PT");
+            return true;
+        }).map(([, , label]) => label);
+    }
+
     /**
-     * Cartão de Cidadão / Passaporte:
-     * - particular: nome do cliente ("Nome completo") e NIF, se estiver vazio;
-     * - empresa: o documento é do gerente -> campo Gerente.
+     * Cartão de Cidadão / Título de Residência / Passaporte / Certidão de NIF:
+     * - cliente particular (modelos de particulares ou Empresa / Frota em modo
+     *   particular): nome do cliente, NIF e morada (só nos campos vazios);
+     * - empresa: o documento é do gerente -> campo Gerente; a morada só preenche
+     *   os campos vazios (sem Certidão Permanente).
+     * Em Empresa / Frota automático, sem NIF no contrato, um documento com NIF de
+     * pessoa singular faz do contrato um contrato de particular.
      * Um nome já preenchido e diferente só é substituído com confirmação.
      */
     async function applyIdentity(identity) {
         const name = String(identity?.name || "").toLocaleUpperCase("pt-PT").trim();
-        if (!name && !identity?.nif) return { ok: false, message: "Documento de identificação lido, mas sem nome legível: preenche-o à mão." };
+        const hasAddress = Boolean(identity?.street || identity?.postalCode || identity?.locality);
+        if (!name && !identity?.nif && !hasAddress) {
+            return { ok: false, message: "Documento de identificação lido, mas sem nome legível: preenche-o à mão." };
+        }
 
-        const isPrivate = Services.getTemplate(Form.getTemplate()).private;
+        const template = Form.getTemplate();
+        const fleet = !Services.getTemplate(template).private;
+        lastIdentity = identity;
 
         const docLabel = {
             passport: "Passaporte",
             nif: "Certidão de NIF",
-            declaration: "Declaração de compra"
+            declaration: "Declaração de compra",
+            residence: "Título de Residência"
         }[identity.kind] || "Cartão de Cidadão";
+
+        let isPrivate = Form.isPerson(template);
+        const notes = [];
+
+        // Automático, ainda sem NIF nem nome de empresa: o documento é de uma pessoa.
+        const nifInput = $("contractNif");
+        if (fleet && !isPrivate && Form.getClientType() === "auto" && Services.isPersonalNif(identity.nif) &&
+            !nifInput?.value.trim() && !root.CT?.isCompanyName?.($("contractCompany")?.value || "")) {
+            isPrivate = true;
+            notes.push(`${docLabel} com NIF de pessoa singular: contrato de particular (muda em "Tipo de cliente" se for uma empresa).`);
+        }
 
         // Certidão de NIF e declaração de compra: dados de um titular particular.
         // Num contrato de empresa o titular pode ser a própria empresa: não se aplicam.
@@ -174,12 +218,21 @@
         if (!input) return { ok: false, message: "Campo do nome não encontrado." };
 
         const current = input.value.trim();
-        const notes = [];
 
         const simplify = value => value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").toUpperCase();
 
+        // A MRZ abrevia os nomes compridos ("ANATIARA P DE O QUINT D SILVA"):
+        // nunca substitui um nome completo já preenchido.
+        const abbreviated = identity.source === "mrz" &&
+            name.split(" ").some(word => word.length === 1 && word !== "E");
+
         if (!name) {
-            notes.push(`${docLabel}: nome ilegível neste ficheiro.`);
+            if (identity.nif || hasAddress) notes.push(`${docLabel}: nome ilegível neste ficheiro.`);
+        } else if (abbreviated && current) {
+            notes.push(`${docLabel}: o nome lido está abreviado ("${name}"); mantido "${current}".`);
+        } else if (abbreviated) {
+            input.value = name;
+            notes.push(`${docLabel}: ${fieldLabel} preenchido com o nome abreviado da zona de leitura ótica ("${name}"): corrige-o para o nome completo.`);
         } else if (!current || simplify(current) !== simplify(name)) {
             let replace = true;
 
@@ -209,8 +262,8 @@
             notes.push(`${docLabel}: o ${fieldLabel} já coincide com o documento.`);
         }
 
-        // NIF (verso do CC, certidão, declaração): só nos particulares e só se o campo estiver vazio.
-        const nifInput = $("contractNif");
+        // NIF (verso do CC, Título de Residência, certidão, declaração): só nos
+        // particulares e só se o campo estiver vazio.
         if (isPrivate && identity.nif && nifInput) {
             if (!nifInput.value.trim()) {
                 nifInput.value = identity.nif;
@@ -220,23 +273,11 @@
             }
         }
 
-        // Morada (declaração de compra): só nos particulares e só nos campos vazios.
-        if (isPrivate && (identity.street || identity.postalCode || identity.locality)) {
-            const filled = [
-                ["contractStreet", identity.street, "morada"],
-                ["contractPostalCode", identity.postalCode, "código postal"],
-                ["contractLocality", identity.locality, "localidade"]
-            ].filter(([id, value]) => {
-                const field = $(id);
-                if (!field || !value || field.value.trim()) return false;
-                field.value = value;
-                return true;
-            }).map(([, , label]) => label);
+        // Morada: só nos campos vazios (a Certidão Permanente, se vier, prevalece).
+        const filled = fillEmpty(identityFields(identity, { withNif: false }));
+        if (filled.length) notes.push(`Preenchido (${docLabel}): ${filled.join(", ")}.`);
 
-            if (filled.length) notes.push(`Preenchido: ${filled.join(", ")}.`);
-        }
-
-        Emergency.render();
+        applyClientView();
         await Form.save();
 
         return { ok: true, message: notes.join(" ") + " Confirma os dados." };
@@ -340,6 +381,7 @@
             }
 
             const { filled, different } = await Form.applyCrm(data);
+            applyClientView();
             await root.CTStorage.set({ [root.CTStorage.KEYS.CONTRACT_LEAD_ID]: id });
 
             const lines = [
@@ -448,7 +490,7 @@
      */
     function emergencyRows(data, template) {
         const rows = [];
-        const isPrivate = Services.getTemplate(template).private;
+        const isPrivate = Form.isPerson(template);
         const primary = shortName(isPrivate ? data.contractCompany : data.contractContact);
 
         if (primary) {
@@ -547,6 +589,8 @@
             iban: data.contractIban,
             // A data do contrato fica em branco, para o cliente preencher.
 
+            // Cliente pessoa (particulares ou Empresa / Frota em modo particular).
+            person: Form.isPerson(template),
             emergencyContacts: emergencyRows(data, template),
             // Sem folhas anexas, só cabem as linhas do PDF.
             maxVehicles: definition.vehicles.annexCheckbox ? null : definition.vehicles.rows
@@ -856,7 +900,7 @@
 
         const rows = [
             ["Modelo", template.label],
-            [template.private ? "Cliente" : "Empresa", values.company],
+            [values.person ? "Cliente" : "Empresa", values.company],
             [`${template.vehicleNoun}s`, count ? `${count} ${noun}${count > 1 ? "s" : ""}` + (
                 Number.isFinite(values.maxVehicles) ? ` (máx. ${values.maxVehicles})` : ""
             ) : ""]
@@ -1052,17 +1096,63 @@
             element.hidden = !element.dataset.templates.split(/\s+/).includes(template.id);
         });
 
+        applyClientView();
+        Vehicles.render();
+    }
+
+    /**
+     * Textos e campos que dependem de o cliente ser uma pessoa (particulares e
+     * Empresa / Frota em modo particular): "Dados do cliente", "Nome completo",
+     * "Morada", sem gerente (a pessoa é o TITULAR).
+     */
+    function applyClientView() {
+        const template = Services.getTemplate(Form.getTemplate());
+        const panel = $("contractsPanel");
+        if (!panel) return;
+
+        const person = Form.isPerson(template.id);
         const key = `text${template.id[0].toUpperCase()}${template.id.slice(1)}`;
 
         panel.querySelectorAll("[data-text-private], [data-text-carwatch], [data-text-mota]").forEach(element => {
             if (element.dataset.textDefault === undefined) element.dataset.textDefault = element.textContent;
 
             element.textContent = element.dataset[key]
-                ?? (template.private ? element.dataset.textPrivate : undefined)
+                ?? (person ? element.dataset.textPrivate : undefined)
                 ?? element.dataset.textDefault;
         });
 
-        Vehicles.render();
+        // Gerente: só nas empresas (data-templates já o esconde fora do Empresa / Frota).
+        panel.querySelectorAll("[data-company-only]").forEach(element => {
+            if (!element.dataset.templates || element.dataset.templates.split(/\s+/).includes(template.id)) {
+                element.hidden = person;
+            }
+        });
+
+        const hint = $("contractClientTypeHint");
+        if (hint) {
+            const auto = Form.getClientType() === "auto";
+            hint.textContent = auto
+                ? `${person ? "Particular" : "Empresa"} (${Form.autoClientMode().reason}).`
+                : (person ? "O cliente é o TITULAR: não há gerente." : "");
+            hint.hidden = !hint.textContent;
+        }
+
+        Emergency.render();
+    }
+
+    /**
+     * Passou a particular: a pessoa é o titular. Se só o "Gerente" foi lido
+     * (ex.: CC lido antes de escolher Particular), passa para o nome do cliente,
+     * e aplica o NIF e a morada do último documento de identificação lido.
+     */
+    function adoptPersonData() {
+        if (!Form.isPerson()) return;
+
+        const company = $("contractCompany");
+        const contact = $("contractContact");
+        if (company && contact && !company.value.trim() && contact.value.trim()) company.value = contact.value.trim();
+
+        if (lastIdentity) fillEmpty(identityFields(lastIdentity, { withNif: true }));
     }
 
     /* ------------------------------------------------------------
@@ -1101,6 +1191,9 @@
                     Vehicles.render();
                 }
 
+                // Em automático, um serviço Vision sem NIF de empresa é de um particular.
+                if (change?.defaultServiceChanged) applyClientView();
+
                 Form.saveInBackground();
                 Review.schedule();
             }
@@ -1122,7 +1215,7 @@
                 const template = Form.getTemplate();
                 const [primary] = emergencyRows(data, template).filter(row => row.primary);
                 return primary || {
-                    missing: Services.getTemplate(template).private
+                    missing: Form.isPerson(template)
                         ? "Preenche o nome do cliente para aparecer aqui (TITULAR)."
                         : "Preenche o gerente para aparecer aqui (GERENTE)."
                 };
@@ -1131,10 +1224,19 @@
 
         Form.init();
 
-        // A linha automática acompanha o nome, o gerente e o telefone.
-        ["contractCompany", "contractContact", "contractPhone"].forEach(id => {
-            $(id)?.addEventListener("input", () => Emergency.render());
-            $(id)?.addEventListener("change", () => Emergency.render());
+        // A linha automática acompanha o nome, o gerente e o telefone; o NIF e o
+        // nome também decidem, em automático, se o cliente é uma empresa ou uma pessoa.
+        ["contractCompany", "contractNif", "contractContact", "contractPhone"].forEach(id => {
+            $(id)?.addEventListener("input", () => applyClientView());
+            $(id)?.addEventListener("change", () => applyClientView());
+        });
+
+        // Tipo de cliente (Empresa / Frota): empresa, particular ou automático.
+        $("contractClientType")?.addEventListener("change", () => {
+            adoptPersonData();
+            applyClientView();
+            Form.saveInBackground();
+            Review.schedule();
         });
 
         Review.init({

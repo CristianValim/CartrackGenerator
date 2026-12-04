@@ -193,6 +193,16 @@
         return `${int},${dec}`;
     }
 
+    /**
+     * NIF de pessoa singular? 1, 2, 3 e 45 = pessoa singular; 5, 6, 7, 8 e 9 =
+     * empresa / outras entidades. Sem NIF completo: null (não se sabe).
+     */
+    function isPersonalNif(value) {
+        const digits = String(value || "").replace(/\D/g, "");
+        if (digits.length !== 9) return null;
+        return /^[123]/.test(digits) || digits.startsWith("45");
+    }
+
     /** Preços base de todos os serviços. */
     const basePrices = () =>
         Object.fromEntries(SERVICE_ORDER.map(id => [id, SERVICES[id].price]));
@@ -295,6 +305,7 @@
         isVehicleType,
         parsePrice,
         formatPrice,
+        isPersonalNif,
         basePrices,
         EXTRAS,
         EXTRA_ORDER,

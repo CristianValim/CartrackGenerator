@@ -42,6 +42,50 @@
         return Services.isTemplate(value) ? value : Services.DEFAULT_TEMPLATE;
     };
 
+    /* ------------------------------------------------------------
+       TIPO DE CLIENTE (Empresa / Frota)
+       O contrato Empresa / Frota também serve particulares (ex.:
+       instalação Vision). contractData.clientType:
+       "auto" | "empresa" | "particular". Em "auto" decide-se:
+       1. pelo NIF (1, 2, 3, 45 = pessoa singular; 5–9 = empresa);
+       2. sem NIF, pelo nome (Lda, S.A., Unipessoal… = empresa);
+       3. de resto, particular só com um serviço Vision no contrato.
+       ------------------------------------------------------------ */
+
+    const CLIENT_TYPES = ["auto", "empresa", "particular"];
+
+    const getClientType = () => {
+        const value = $("contractClientType")?.value;
+        return CLIENT_TYPES.includes(value) ? value : "auto";
+    };
+
+    /** Porquê do modo automático (para a nota por baixo do seletor). */
+    function autoClientMode() {
+        const nif = $("contractNif")?.value || "";
+        const byNif = Services.isPersonalNif(nif);
+        if (byNif !== null) return { person: byNif, reason: byNif ? "NIF de pessoa singular" : "NIF de empresa" };
+
+        const name = String($("contractCompany")?.value || "").trim();
+        if (name && root.CT?.isCompanyName?.(name)) return { person: false, reason: "nome de empresa" };
+
+        const vision = Services.isVisionService(Conditions.get().defaultService);
+        return vision
+            ? { person: true, reason: "serviço Vision sem NIF de empresa" }
+            : { person: false, reason: "sem NIF: por defeito, empresa" };
+    }
+
+    /**
+     * O cliente é uma pessoa (nome = nome da pessoa, NIF pessoal, sem gerente:
+     * a própria pessoa é o TITULAR)? Sempre nos modelos de particulares.
+     */
+    function isPerson(template = getTemplate()) {
+        if (Services.getTemplate(template).private) return true;
+
+        const type = getClientType();
+        if (type !== "auto") return type === "particular";
+        return autoClientMode().person;
+    }
+
     // IDs dos inputs = chaves em contractData.
     const CONTRACT_FIELDS = [
         "contractCompany",
@@ -88,6 +132,9 @@
         });
 
         contractData.template = getTemplate();
+        contractData.clientType = getClientType();
+        // Modo resolvido (lido pela partilha: nome do destinatário, documentos pedidos).
+        contractData.clientMode = isPerson() ? "person" : "company";
         contractData.vehicles = Vehicles.serialize();
         contractData.conditions = Conditions.serialize();
         contractData.privateConditions = PrivateConditions.serialize();
@@ -116,6 +163,10 @@
         const select = $("contractTemplate");
         if (select && Services.isTemplate(contractData.template)) select.value = contractData.template;
 
+        // Contratos anteriores à 2.16.0 não têm o tipo de cliente: automático.
+        const clientType = $("contractClientType");
+        if (clientType) clientType.value = CLIENT_TYPES.includes(contractData.clientType) ? contractData.clientType : "auto";
+
         CONTRACT_FIELDS.forEach(id => {
             const element = $(id);
 
@@ -141,6 +192,9 @@
             const element = $(id);
             if (element) element.value = "";
         });
+
+        const clientType = $("contractClientType");
+        if (clientType) clientType.value = "auto";
 
         Conditions.reset();
         PrivateConditions.reset();
@@ -269,6 +323,9 @@
         applyCertificate,
         applyIban,
         applyCrm,
+        getClientType,
+        autoClientMode,
+        isPerson,
         setStatus,
         getTemplate
     };

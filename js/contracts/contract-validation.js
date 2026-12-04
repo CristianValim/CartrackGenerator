@@ -114,10 +114,12 @@
         const has = key => String(values[key] || "").trim() !== "";
         const Services = root.CTContractServices;
         const template = Services.getTemplate(values.template);
+        // Cliente pessoa: particulares e Empresa / Frota em modo particular (sem gerente).
+        const person = values.person ?? template.private;
 
         // Cliente
         if (!has("company")) {
-            errors.push(template.private ? "Falta o nome do cliente." : "Falta o nome da empresa.", "contractCompany");
+            errors.push(person ? "Falta o nome do cliente." : "Falta o nome da empresa.", "contractCompany");
         }
 
         if (!has("nif")) errors.push("Falta o NIF.", "contractNif");
@@ -152,13 +154,13 @@
 
         // Contactos de emergência (o PDF tem 3 linhas; a 1.ª é do gerente ou do titular)
         const contacts = values.emergencyContacts || [];
-        const primaryLabel = template.private ? "titular" : "gerente";
+        const primaryLabel = person ? "titular" : "gerente";
 
         if (!contacts.some(contact => contact.primary)) {
             warnings.push(
-                `Sem ${template.private ? "nome do cliente" : "gerente"}: a 1.ª linha dos contactos de emergência ` +
+                `Sem ${person ? "nome do cliente" : "gerente"}: a 1.ª linha dos contactos de emergência ` +
                 "fica para os contactos adicionados.",
-                template.private ? "contractCompany" : "contractContact"
+                person ? "contractCompany" : "contractContact"
             );
         }
 
@@ -176,7 +178,7 @@
         if (primary && !String(primary.phone || "").trim()) {
             warnings.push(
                 `Contacto de emergência do ${primaryLabel} sem telefone (preenche o telefone ` +
-                `${template.private ? "do cliente" : "da empresa"}).`,
+                `${person ? "do cliente" : "da empresa"}).`,
                 "contractPhone"
             );
         }
