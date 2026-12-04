@@ -1,23 +1,17 @@
-/* ============================================================
-   CARTRACK — CORE / ARMAZENAMENTO LOCAL
-
-   Ponto único de acesso ao chrome.storage.local.
-
-   As chaves são exatamente as das versões anteriores, para que
-   os dados já guardados continuem a ser lidos sem migração:
-
-   - Propostas:  company, nif, contact, date, vehicleCount,
-                 template, greeting, clientType, term,
-                 servicesByTpl, services (legado v1.2), leadId
-                 (lista mantida em js/proposals/proposal-store.js)
-   - Contratos:  contractData { contract*, vehicles[] }, contractLeadId
-   - Definições: userProfile { name, phone, email, configured }
-   - Envio (js/sharing/): shareTemplates { overrides, custom },
-                          shareSettings { whatsappSignature, whatsappMode },
-                          (shareFixedDocs: versões antigas, apagado no arranque)
-
-   Global exposto: CTStorage
-   ============================================================ */
+/*
+ * Single entry point to chrome.storage.local.
+ *
+ * Keys are the same as in older versions so saved data keeps loading
+ * without a migration:
+ *   proposals: company, nif, contact, date, vehicleCount, template, greeting,
+ *              clientType, term, servicesByTpl, services (v1.2), leadId
+ *              (full list in js/proposals/proposal-store.js)
+ *   contracts: contractData { contract*, vehicles[] }, contractLeadId
+ *   settings:  userProfile { name, phone, email, configured }
+ *   sharing:   shareTemplates { overrides, custom },
+ *              shareSettings { whatsappSignature, whatsappMode }
+ *              (shareFixedDocs is from old versions and gets removed on start)
+ */
 
 (function (root) {
     "use strict";
@@ -43,7 +37,6 @@
 
         remove: keys => area().remove(keys),
 
-        /** Lê um único valor (ou o valor por omissão). */
         async getValue(key, fallback = undefined) {
             const result = await area().get(key);
             return result[key] ?? fallback;

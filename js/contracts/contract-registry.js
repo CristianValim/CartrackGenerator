@@ -1,61 +1,50 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / MODELOS DE CONTRATO PDF
-
-   Liga cada campo AcroForm do PDF a um valor do contrato.
-   Os nomes dos campos são os reais dos modelos em
-   templates/contracts/:
-   - fleet:    Contrato Fleet.pdf (Modelo 1.4) — empresas;
-   - carwatch: Contrato Carwatch.pdf — particulares, carros;
-   - mota:     Contrato Mota.pdf — particulares, motociclos.
-
-   Cada modelo pode ter, além de textFields:
-   - formTexts(values)  -> { campo: texto } calculados;
-   - formChecks(values) -> { caixa: true/false };
-   - vehicles.checkboxes(n) + vehicles.vehicleChecks(viatura)
-     para as caixas de cada linha da tabela de viaturas.
-   Sem vehicles.annexCheckbox não há folhas anexas: o número de
-   viaturas fica limitado às linhas do PDF.
-
-   Campos do PDF que NÃO estão aqui ficam como no modelo,
-   para serem preenchidos à mão no PDF (o formulário continua
-   editável). Fleet: Agente, Modalidade (Aluguer), custo do
-   equipamento (sem Trackfuel), restantes periféricos, autocolante, comentários
-   (quando não há serviços Vision), nº
-   secundário dos contactos, local, assinaturas e contorno
-   do corta-corrente das viaturas. Particulares: data, local,
-   assinaturas, observações, nº secundário e passwords dos
-   contactos de emergência.
-
-   Para acrescentar um campo: juntar "Nome do campo no PDF":
-   "chaveDoValor" em textFields e criar essa chave em
-   buildContractValues() (contracts.js).
-
-   Mapa da tabela de viaturas verificado pelas posições dos
-   campos no PDF.
-
-   Global exposto: CTContractRegistry
-   ============================================================ */
+/*
+ * Maps each AcroForm field of the contract PDFs in templates/contracts/ to a
+ * contract value. Field names are the real ones from the templates:
+ *   fleet:    Contrato Fleet.pdf (Modelo 1.4), companies
+ *   carwatch: Contrato Carwatch.pdf, private clients, cars
+ *   mota:     Contrato Mota.pdf, private clients, motorbikes
+ *
+ * Besides textFields a template can define:
+ *   formTexts(values)  -> { field: text }, computed values
+ *   formChecks(values) -> { checkbox: true/false }
+ *   vehicles.checkboxes(n) + vehicles.vehicleChecks(vehicle) for each row of
+ *   the vehicle table.
+ * Without vehicles.annexCheckbox there are no annex sheets and the number of
+ * vehicles is capped by the PDF rows.
+ *
+ * PDF fields not listed here are left as in the template, to be filled in by
+ * hand. Fleet: agent, rental mode, equipment cost (without Trackfuel), other
+ * peripherals, sticker, comments (when there's no Vision), secondary contact
+ * numbers, place, signatures and the vehicles' kill-switch outline. Private:
+ * date, place, signatures, remarks, secondary number and contact passwords.
+ *
+ * To add a field: put "PDF field name": "valueKey" in textFields and add that
+ * key in buildContractValues() (contracts.js).
+ *
+ * The vehicle table mapping was checked against the field positions in the PDF.
+ */
 
 (function (root) {
     "use strict";
 
-    /** "JOÃO DA SILVA" -> "João Da Silva" (nome do ficheiro descarregado). */
+    // "JOÃO DA SILVA" -> "João Da Silva" (downloaded file name).
     const titleCase = value =>
         String(value ?? "")
             .toLocaleLowerCase("pt-PT")
             .replace(/(^|[^\p{L}])(\p{L})/gu, (match, before, letter) => before + letter.toLocaleUpperCase("pt-PT"));
 
-    /** "8,50" -> "8,50 € + IVA" (quadro de preços do Carwatch). */
+    // "8,50" -> "8,50 € + IVA" (Carwatch price table).
     const priceText = value => {
         const text = String(value ?? "").trim();
         return text ? `${text} € + IVA` : "";
     };
 
-    /** "09:30" -> ["09", "30"]. */
+    // "09:30" -> ["09", "30"]
     const splitTime = value => (/^\d{2}:\d{2}$/.test(String(value || "")) ? value.split(":") : ["", ""]);
 
-    // Campos do cliente comuns aos modelos de particulares (Carwatch e Mota).
-    // Data, Local, assinaturas e observações ficam para o cliente preencher.
+    // Client fields shared by the private templates (Carwatch and Mota).
+    // Date, place, signatures and remarks are left for the client.
     const PRIVATE_CLIENT_FIELDS = {
         "GestorDeConta": "accountManager",
         "Nome": "company",
@@ -69,28 +58,25 @@
         "IBAN": "iban"
     };
 
-    // Contactos de emergência dos particulares. O Nº secundário e as
-    // passwords (Carwatch) ficam para o cliente preencher.
+    // Private emergency contacts. Secondary number and passwords (Carwatch) are
+    // left for the client.
     const PRIVATE_EMERGENCY = {
         rows: 3,
         columns: { name: "Nom{n}", relation: "Rel{n}", phone: "NP{n}" }
     };
 
     const REGISTRY = {
-        /* --------------------------------------------------------
-           EMPRESA / FROTA (templates/contracts/Contrato Fleet.pdf)
-           -------------------------------------------------------- */
+        // Empresa / Frota (templates/contracts/Contrato Fleet.pdf)
         fleet: {
             id: "fleet",
             name: "Empresa / Frota",
             file: "templates/contracts/Contrato Fleet.pdf",
 
-            /** Nome do ficheiro descarregado. */
             downloadName: company => `Contrato Cartrack - ${titleCase(company)}.pdf`,
 
-            // Campo de texto do PDF -> chave dos valores do contrato.
+            // PDF text field -> contract value key.
             textFields: {
-                // Página 1 — condições particulares e dados do cliente
+                // Page 1: special conditions and client details
                 "Gestor de Conta": "accountManager",
                 "Nome": "company",
                 "Morada": "street",
@@ -103,28 +89,28 @@
                 "EMail p envio de fatura electrónica": "invoiceEmail",
                 "IBAN": "iban",
 
-                // Condições e periféricos
-                "Serviço Mensal": "monthly",              // valor mensal por viatura
-                "Custo da Instalação": "installation",    // 0,00 € se nenhum adicional tiver instalação
-                "Custo do Equipamento": "equipment",      // equipamento Trackfuel por viatura (vazio sem Trackfuel)
-                "Texto5": "canbus",                       // linha "Canbus" (OFERTA com CTG3 + CAN)
+                // Conditions and peripherals
+                "Serviço Mensal": "monthly",              // monthly per vehicle
+                "Custo da Instalação": "installation",    // 0,00 € when no add-on has an installation cost
+                "Custo do Equipamento": "equipment",      // Trackfuel equipment per vehicle (empty without Trackfuel)
+                "Texto5": "canbus",                       // "Canbus" row (OFERTA with CTG3 + CAN)
                 "Identificação de condutor": "didText",   // DID (OFERTA)
                 "Imobilização de viatura": "immobilizerText",
-                "Sensor de porta": "doorSensorText",      // Dual Vision AI com sensor de porta
+                "Sensor de porta": "doorSensorText",      // Dual Vision AI with door sensor
 
-                // Valores do Vision (instalação, câmaras extra…); vazio sem Vision.
+                // Vision values (installation, extra cameras…); empty without Vision.
                 "Comentários": "comments",
 
-                // As datas (páginas 1, 2 e 4: "Data", "Data_2", "untitled1")
-                // ficam em branco, para o cliente preencher.
+                // Dates (pages 1, 2 and 4: "Data", "Data_2", "untitled1") stay blank for
+                // the client to fill in.
             },
 
-            // Campos com várias linhas (o texto é quebrado e a letra reduzida até caber).
+            // Multi-line fields (text wraps and shrinks to fit).
             multilineFields: { "Comentários": 8 },
 
-            // Linhas livres "Outros" dos periféricos (página 1): [campo do nome, campo do valor].
-            // Usadas pelo Tacógrafo, pelo adicional "Outro" e pela câmara extra (Vision), por esta ordem.
-            // O nome fica alinhado à direita, como os restantes equipamentos.
+            // Free "Outros" peripheral rows (page 1): [name field, value field].
+            // Used by the tachograph, the "Outro" add-on and the Vision extra camera, in
+            // that order. Names are right-aligned like the other equipment.
             otherExtraSlots: [
                 ["OutrosRow1", "Texto1"],
                 ["OutrosRow1_2", "Texto3"],
@@ -132,8 +118,8 @@
                 ["OutrosRow2_2", "Texto4"]
             ],
 
-            // Contactos em casos de emergência (página 1). Atenção: "Relação  Posição"
-            // tem dois espaços no nome do campo do PDF.
+            // Emergency contacts (page 1). Careful: "Relação  Posição" has two spaces in
+            // the PDF field name.
             emergencyContacts: {
                 rows: 3,
                 columns: {
@@ -143,7 +129,7 @@
                 }
             },
 
-            // Período de fidelização: caixa a assinalar (as outras ficam desmarcadas).
+            // Term: tick one box, clear the others.
             termCheckboxes: {
                 "12": "Check Box10",
                 "24": "Check Box11",
@@ -151,7 +137,7 @@
                 "48": "Check Box13"
             },
 
-            // Tabela de viaturas da página 2 ({n} = 1, 2, …).
+            // Vehicle table on page 2 ({n} = 1, 2, …).
             vehicles: {
                 rows: 21,
                 columns: {
@@ -160,18 +146,17 @@
                     modelo: "ModeloRow{n}",
                     ano: "AnoRow{n}",
                     cor: "CorRow{n}",
-                    // Coluna "Outros — Indique Tipologia"
+                    // "Outros — Indique Tipologia" column
                     tipologiaText: "Indique TipologiaRow{n}"
                 },
 
-                // Coluna "Tipos de Periféricos — Outros": adicionais da viatura
-                // (TACÓGRAFO, IMOB. REMOTA…); com CTG3 + CAN só a coluna CAN.
-                // No PDF as linhas 1 e 2 chamam-se OutrosRow1_3 e OutrosRow2_3
-                // (OutrosRow1/2 são campos da página 1).
+                // "Tipos de Periféricos — Outros" column: the vehicle's add-ons (TACÓGRAFO,
+                // IMOB. REMOTA…); with CTG3 + CAN only the CAN column. Rows 1 and 2 are called
+                // OutrosRow1_3 and OutrosRow2_3 in the PDF (OutrosRow1/2 are page 1 fields).
                 peripheralsField: n => (n <= 2 ? `OutrosRow${n}_3` : `OutrosRow${n}`),
 
-                // Caixas de cada linha. No PDF chamam-se untitled129, 130, …
-                // (8 por linha, por esta ordem de colunas).
+                // Row checkboxes are named untitled129, 130, … in the PDF (8 per row, in
+                // column order).
                 checkboxes: n => {
                     const first = 129 + 8 * (n - 1);
                     const name = offset => `untitled${first + offset}`;
@@ -188,8 +173,8 @@
                     };
                 },
 
-                // Estado das caixas de cada viatura (chaves de checkboxes(n)).
-                // Os contornos do corta-corrente ficam para preencher à mão.
+                // Checkbox state per vehicle (keys from checkboxes(n)). Kill-switch outlines
+                // are filled in by hand.
                 vehicleChecks: vehicle => ({
                     "ligeiro-merc": vehicle.tipologia === "ligeiro-merc",
                     "ligeiro-pass": vehicle.tipologia === "ligeiro-pass",
@@ -202,7 +187,7 @@
                 // "Marcar se a listagem de Veículos for preenchida em folha Anexa"
                 annexCheckbox: "Check Box14",
 
-                // As folhas anexas (mais de 21 viaturas) entram depois desta página (índice 0).
+                // Annex sheets (more than 21 vehicles) go after this page (index 0).
                 annexAfterPageIndex: 1
             },
 
@@ -210,25 +195,20 @@
             vehicleFontSize: 8
         },
 
-        /* --------------------------------------------------------
-           PARTICULAR — CARRO (templates/contracts/Contrato Carwatch.pdf)
-           Página 1: cliente, quadro de preços dos planos, 5 viaturas
-           (plano e tempo de contrato por viatura), contactos e IBAN.
-           -------------------------------------------------------- */
+        // Private, car (templates/contracts/Contrato Carwatch.pdf). Page 1: client,
+        // plan price table, 5 vehicles (plan and term each), contacts and IBAN.
         carwatch: {
             id: "carwatch",
             name: "Particular — Carro (Carwatch)",
             file: "templates/contracts/Contrato Carwatch.pdf",
 
-            // Particular: só o primeiro e o último nome ("Kaíke Prado").
+            // Private: first and last name only ("Kaíke Prado").
             downloadName: client => `Contrato Cartrack Carwatch - ${titleCase(root.CTUtils.firstLastName(client))}.pdf`,
 
             textFields: { ...PRIVATE_CLIENT_FIELDS },
 
-            /**
-             * Quadro de preços (colunas Quick Base / Silver / Gold):
-             * PF = mensalidade 36 meses; CEI = instalação 12 meses; SM = mensalidade 12 meses.
-             */
+            // Price table (Quick Base / Silver / Gold columns):
+            // PF = monthly on 36 months; CEI = installation on 12; SM = monthly on 12.
             formTexts: values => {
                 const texts = {};
                 const prices = values.conditions?.prices || {};
@@ -255,8 +235,8 @@
                     cor: "Cor{n}"
                 },
 
-                // 5 caixas por linha ("Check Box1" … "Check Box25"):
-                // Quick Base, Quick Silver, Quick Gold, 36 meses, 12 meses.
+                // 5 boxes per row ("Check Box1" … "Check Box25"):
+                // Quick Base, Quick Silver, Quick Gold, 36 months, 12 months.
                 checkboxes: n => {
                     const first = 1 + 5 * (n - 1);
                     const name = offset => `Check Box${first + offset}`;
@@ -277,27 +257,24 @@
             vehicleFontSize: 8
         },
 
-        /* --------------------------------------------------------
-           PARTICULAR — MOTA (templates/contracts/Contrato Mota.pdf)
-           Página 1: cliente, opção de fidelização (4 colunas com 3
-           caixas cada), tipo de instalação, janela de alertas,
-           3 motociclos e contactos. Página 2: IBAN.
-           -------------------------------------------------------- */
+        // Private, motorbike (templates/contracts/Contrato Mota.pdf). Page 1: client,
+        // term option (4 columns of 3 boxes), installation type, alert window,
+        // 3 motorbikes and contacts. Page 2: IBAN.
         mota: {
             id: "mota",
             name: "Particular — Mota",
             file: "templates/contracts/Contrato Mota.pdf",
 
-            // Particular: só o primeiro e o último nome ("Kaíke Prado").
+            // Private: first and last name only ("Kaíke Prado").
             downloadName: client => `Contrato Cartrack Mota - ${titleCase(root.CTUtils.firstLastName(client))}.pdf`,
 
             textFields: { ...PRIVATE_CLIENT_FIELDS },
 
-            // Horas dos alertas temporários (h / m); vazias com "24 horas por dia".
+            // Temporary alert hours (h / m); empty with "24 horas por dia".
             formTexts: values => {
-                const horario = values.conditions?.alerts === "horario";
-                const [startH, startM] = horario ? splitTime(values.conditions.alertStart) : ["", ""];
-                const [endH, endM] = horario ? splitTime(values.conditions.alertEnd) : ["", ""];
+                const scheduled = values.conditions?.alerts === "horario";
+                const [startH, startM] = scheduled ? splitTime(values.conditions.alertStart) : ["", ""];
+                const [endH, endM] = scheduled ? splitTime(values.conditions.alertEnd) : ["", ""];
 
                 return { hi: startH, hi2: startM, hf: endH, hf2: endM };
             },
@@ -305,7 +282,7 @@
             formChecks: values => {
                 const conditions = values.conditions || {};
 
-                // Cada opção tem 3 caixas na sua coluna (fidelização, instalação, mensalidade).
+                // Each option has 3 boxes in its column (term, installation, monthly).
                 const OPTIONS = {
                     "12": ["121", "122", "123"],
                     "24": ["241", "242", "243"],
@@ -319,9 +296,9 @@
                     names.forEach(name => { checks[name] = conditions.option === option; });
                 });
 
-                checks.cb = conditions.battery === "com";          // Com ligação direta na bateria
-                checks.sb = conditions.battery === "sem";          // Sem ligação direta na bateria
-                checks["24h2"] = conditions.alerts !== "horario";  // 24 horas por dia
+                checks.cb = conditions.battery === "com";          // with direct battery connection
+                checks.sb = conditions.battery === "sem";          // without direct battery connection
+                checks["24h2"] = conditions.alerts !== "horario";  // 24 hours a day
 
                 return checks;
             },

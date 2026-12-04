@@ -1,24 +1,18 @@
-/* ============================================================
-   CARTRACK — ENVIO / MODELOS GUARDADOS E DEFINIÇÕES
-
-   chrome.storage.local:
-     shareTemplates = {
-       overrides: { <id predefinido>: { campos alterados } },
-       custom:    [ { id: "custom_…", name, category, subject,
-                      email, whatsapp, attachment } ]
-     }
-     shareSettings  = { whatsappSignature, whatsappMode: "app"|"web" }
-     shareFixedDocs (versões antigas: PDF fixo guardado) -> apagado no arranque
-
-   Os modelos predefinidos vivem no código (share-templates.js);
-   só as alterações do utilizador são gravadas. Assim, uma nova
-   versão da extensão pode melhorar os predefinidos sem apagar
-   nada do que o utilizador editou, e "Repor" é só apagar a
-   alteração.
-
-   Depende de: CTStorage, CTShareTemplates, CTUtils
-   Global exposto: CTShareStore
-   ============================================================ */
+/*
+ * Saved message templates and share settings.
+ *
+ * chrome.storage.local:
+ *   shareTemplates = {
+ *     overrides: { <built-in id>: { changed fields } },
+ *     custom:    [{ id: "custom_…", name, category, subject, email, whatsapp, attachment }]
+ *   }
+ *   shareSettings = { whatsappSignature, whatsappMode: "app" | "web" }
+ *   shareFixedDocs: old versions only, removed on start
+ *
+ * Built-in templates live in share-templates.js and only the user's edits
+ * are stored, so a new version can improve the defaults without wiping
+ * anyone's changes. "Repor" just drops the override.
+ */
 
 (function (root) {
     "use strict";
@@ -39,7 +33,7 @@
 
     const writeTemplatesData = data => root.CTStorage.set({ [KEYS.SHARE_TEMPLATES]: data });
 
-    /** Lista completa: predefinidos (com alterações) + modelos do utilizador. */
+    // Built-ins (with overrides applied) + user templates.
     async function list() {
         const { overrides, custom } = await readTemplatesData();
 
@@ -89,14 +83,14 @@
         };
     }
 
-    /** Guarda um modelo (predefinido -> alteração; do utilizador -> substitui). */
+    // Built-in -> stored as an override; custom -> replaced.
     async function save(id, fields) {
         const data = await readTemplatesData();
         const clean = normalize(fields);
         const builtIn = Templates.DEFAULTS.find(template => template.id === id);
 
         if (builtIn) {
-            // Só ficam gravados os campos diferentes do predefinido.
+            // Only store fields that differ from the built-in.
             const diff = {};
             EDITABLE.forEach(key => {
                 if (clean[key] !== builtIn[key]) diff[key] = clean[key];
@@ -123,23 +117,20 @@
         return id;
     }
 
-    /** Repõe um predefinido (apaga as alterações). */
     async function reset(id) {
         const data = await readTemplatesData();
         delete data.overrides[id];
         await writeTemplatesData(data);
     }
 
-    /** Apaga um modelo do utilizador (os predefinidos não se apagam). */
+    // Built-ins can't be deleted.
     async function remove(id) {
         const data = await readTemplatesData();
         data.custom = data.custom.filter(template => template.id !== id);
         await writeTemplatesData(data);
     }
 
-    /* ------------------------------------------------------------
-       DEFINIÇÕES
-       ------------------------------------------------------------ */
+    // Settings
 
     async function getSettings() {
         const settings = await root.CTStorage.getValue(KEYS.SHARE_SETTINGS, {});
@@ -152,7 +143,7 @@
         return settings;
     }
 
-    /** "Cristian Silva – Cartrack" a partir do nome da assinatura (Config.). */
+    // "Cristian Silva – Cartrack", from the signature name.
     function defaultSignature(profileName) {
         const parts = String(profileName || "").trim().split(/\s+/).filter(Boolean);
         if (!parts.length) return "Cartrack";
@@ -160,12 +151,12 @@
         return `${short} – Cartrack`;
     }
 
-    /** "app" (WhatsApp instalado no computador, por defeito) ou "web" (WhatsApp Web). */
+    // "app" (desktop WhatsApp, default) or "web".
     async function whatsappMode() {
         return (await getSettings()).whatsappMode === "web" ? "web" : "app";
     }
 
-    /** Assinatura do WhatsApp: a definida pelo utilizador ou a gerada pelo nome. */
+    // User-defined signature, or one built from the name.
     async function whatsappSignature() {
         const settings = await getSettings();
         if (typeof settings.whatsappSignature === "string") return settings.whatsappSignature;
@@ -174,12 +165,12 @@
         return defaultSignature(profile?.name);
     }
 
-    /** Apaga os PDFs fixos guardados por versões anteriores (o anexo agora é manual). */
+    // Old versions stored fixed PDFs; attachments are manual now.
     async function cleanupLegacy() {
         try {
             await root.CTStorage.remove(KEYS.SHARE_FIXED_DOCS);
         } catch (error) {
-            console.warn("[Cartrack] Não foi possível limpar shareFixedDocs:", error);
+            console.warn("[Cartrack] Could not clear shareFixedDocs:", error);
         }
     }
 

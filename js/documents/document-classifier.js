@@ -1,14 +1,6 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / CLASSIFICAÇÃO AUTOMÁTICA
-
-   Identifica o tipo de documento a partir do texto extraído e
-   do nome do ficheiro. Função pura (sem DOM).
-
-   Tipos: "iban" | "certificate" | "identity" | "vehicle-list" | "dua" | "unknown"
-   A ordem das verificações é relevante (IBAN primeiro).
-
-   Global exposto: CTDocumentClassifier
-   ============================================================ */
+// Guesses the document type from its text and file name:
+// "iban" | "certificate" | "identity" | "vehicle-list" | "dua" | "unknown"
+// Order matters (IBAN first).
 
 (function (root) {
     "use strict";
@@ -28,32 +20,30 @@
             .replace(/[̀-ͯ]/g, "")
             .toLowerCase();
 
-        // 1. Comprovativo de IBAN
         if (/\bIBAN\b|international bank account number|numero de identificacao bancaria|PT\s?\d{2}(?:[\s.-]?\d{4}){5}[\s.-]?\d{3}/i.test(source)) {
             return KINDS.IBAN;
         }
 
-        // 2. Certidão Permanente
         if (/certidao permanente|codigo de acesso|registo comercial|conservatoria|\bnipc\b|\bfirma\s*:/i.test(source)) {
             return KINDS.CERTIFICATE;
         }
 
-        // 3. Cartão de Cidadão / Passaporte (depois da Certidão, que pode citar um CC).
-        // O verso do CC não diz "Cartão de Cidadão" de forma legível: reconhece-se
-        // pela filiação + NIF/utente, ou pela linha do nome da MRZ ("APELIDO<<NOME<<").
+        // ID card / passport. Checked after the certificate, which can mention a CC.
+        // The back of the CC doesn't say "Cartão de Cidadão" legibly; match the
+        // parents + NIF/health number, or the MRZ name line ("SURNAME<<NAME<<").
         const mrzNameLine = /^[a-z]{2,}(?:<[a-z]{2,})*<<[a-z]{2,}(?:<[a-z]{2,})*<*\s*$/m.test(source.replace(/[ \t]+/g, ""));
         const ccBack = /filia[cg]ao|parents/.test(source) && /identificacao fiscal|tax id|utente|health id|seguranca social/.test(source);
 
         if (/cartao de cidadao|citizen card|carte de citoyen|passaporte|passport|autorizacao de residencia|titulo de residencia|cartao de residencia|residence permit|residence card|titre de sejour|^i<?[a-z]?<?prt|^p<[a-z]{3}/m.test(source) ||
             (/apelido|surname/.test(source) && /given name|nome\(s\)|nomes? propri/.test(source)) ||
             mrzNameLine || ccBack ||
-            // Certidão de NIF das Finanças (clientes sem documento português).
+            // NIF certificate from the tax office (clients without Portuguese ID).
             (/autoridade tributaria|servico de financas|finance service|portaldasfinancas/.test(source) &&
              /\bnif\b|contribuinte|tax identification/.test(source))) {
             return KINDS.IDENTITY;
         }
 
-        // 4. Listagem de viaturas: cabeçalho com marca, matrícula, ano, modelo e cor.
+        // Vehicle list: header with brand, plate, year, model and colour.
         const plateCount = (source.match(
             /(?:\b\d{2}[\s-]*[a-z]{2}[\s-]*\d{2}\b|\b[a-z]{2}[\s-]*\d{2}[\s-]*[a-z]{2}\b)/gi
         ) || []).length;
@@ -69,18 +59,18 @@
             return KINDS.VEHICLE_LIST;
         }
 
-        // 5. DUA (título ou códigos de campo)
+        // DUA: title or field codes.
         if (/documento unico automovel|certificado de matr|registration certificate|certificat d.immatriculation|data da primeira matricula|designacao comercial|\bd\.\s*1\b|\bd\.\s*3\b/i.test(source)) {
             return KINDS.DUA;
         }
 
-        // Frente do cartão novo (Certificado de Matrícula): códigos C.1.1, C.1.2, C.1.3…
+        // Front of the new registration card: codes C.1.1, C.1.2, C.1.3…
         const ownerCodes = (source.match(/(?:^|\s)[c€]\.?\s?[13]\.?\s?[1-3]\b/gm) || []).length;
         if (ownerCodes >= 2 || /o titular e o proprietario/.test(source)) {
             return KINDS.DUA;
         }
 
-        // DUA sem título: vários indícios dos campos do documento.
+        // No title: enough field hints.
         const duaFieldCount = [
             /matricula/i,
             /marca/i,

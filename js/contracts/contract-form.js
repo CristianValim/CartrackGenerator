@@ -1,22 +1,11 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / DADOS DO CLIENTE E PERSISTÊNCIA
-
-   - Campos do cliente (empresa, gerente, contactos, morada, IBAN),
-     sempre normalizados para MAIÚSCULAS.
-   - Gravação/recuperação em chrome.storage.local -> contractData
-     (inclui contractData.template, o modelo escolhido,
-     contractData.vehicles, de contract-vehicles.js,
-     contractData.conditions, de contract-conditions.js,
-     contractData.privateConditions, de contract-private-conditions.js,
-     e contractData.emergencyContacts, de contract-emergency.js).
-   - Preenchimento a partir da Certidão Permanente, do IBAN e do CRM.
-
-   Depende de: CTUtils, CTFormat, CTStorage, CTContractVehicles,
-               CTContractConditions, CTContractPrivateConditions,
-               CTContractEmergency, CTContractServices,
-               CTCertificateParser (cleanText)
-   Global exposto: CTContractForm
-   ============================================================ */
+/*
+ * Contract client fields (company, manager, contacts, address, IBAN), always
+ * uppercased, plus saving/restoring chrome.storage.local -> contractData.
+ * contractData also holds template, vehicles (contract-vehicles.js),
+ * conditions (contract-conditions.js), privateConditions
+ * (contract-private-conditions.js) and emergencyContacts (contract-emergency.js).
+ * Filled from the company certificate, IBAN proof and the CRM.
+ */
 
 (function (root) {
     "use strict";
@@ -24,7 +13,7 @@
     const { $, transformInputValue } = root.CTUtils;
     const { toUpperText, toUpperLive, normalizeCompanyName, formatPhone } = root.CTFormat;
 
-    // Campos de telefone: formato "123 456 789".
+    // Phone fields use "123 456 789".
     const PHONE_FIELDS = ["contractPhone"];
 
     const normalizeField = (id, value) =>
@@ -36,21 +25,18 @@
     const PrivateConditions = root.CTContractPrivateConditions;
     const Services = root.CTContractServices;
 
-    /** Modelo escolhido ("fleet", "carwatch" ou "mota"). */
+    // "fleet", "carwatch" or "mota"
     const getTemplate = () => {
         const value = $("contractTemplate")?.value;
         return Services.isTemplate(value) ? value : Services.DEFAULT_TEMPLATE;
     };
 
-    /* ------------------------------------------------------------
-       TIPO DE CLIENTE (Empresa / Frota)
-       O contrato Empresa / Frota também serve particulares (ex.:
-       instalação Vision). contractData.clientType:
-       "auto" | "empresa" | "particular". Em "auto" decide-se:
-       1. pelo NIF (1, 2, 3, 45 = pessoa singular; 5–9 = empresa);
-       2. sem NIF, pelo nome (Lda, S.A., Unipessoal… = empresa);
-       3. de resto, particular só com um serviço Vision no contrato.
-       ------------------------------------------------------------ */
+    // Client type (Empresa / Frota). That template is also used for private
+    // clients, e.g. a Vision install for a person.
+    // contractData.clientType: "auto" | "empresa" | "particular". In auto:
+    //   1. by NIF (1, 2, 3, 45 = person; 5–9 = company);
+    //   2. no NIF: by name (Lda, S.A., Unipessoal… = company);
+    //   3. otherwise private only when the contract service is Vision.
 
     const CLIENT_TYPES = ["auto", "empresa", "particular"];
 
@@ -59,7 +45,7 @@
         return CLIENT_TYPES.includes(value) ? value : "auto";
     };
 
-    /** Porquê do modo automático (para a nota por baixo do seletor). */
+    // Why auto mode picked what it did (shown under the selector).
     function autoClientMode() {
         const nif = $("contractNif")?.value || "";
         const byNif = Services.isPersonalNif(nif);
@@ -74,10 +60,8 @@
             : { person: false, reason: "sem NIF: por defeito, empresa" };
     }
 
-    /**
-     * O cliente é uma pessoa (nome = nome da pessoa, NIF pessoal, sem gerente:
-     * a própria pessoa é o TITULAR)? Sempre nos modelos de particulares.
-     */
+    // Is the client a person? (name = person's name, personal NIF, no manager,
+    // the person is the TITULAR). Always true for the private templates.
     function isPerson(template = getTemplate()) {
         if (Services.getTemplate(template).private) return true;
 
@@ -86,7 +70,7 @@
         return autoClientMode().person;
     }
 
-    // IDs dos inputs = chaves em contractData.
+    // Input ids double as contractData keys.
     const CONTRACT_FIELDS = [
         "contractCompany",
         "contractNif",
@@ -99,7 +83,7 @@
         "contractIban"
     ];
 
-    // Campo da Certidão Permanente -> input do contrato.
+    // Certificate field -> contract input.
     const CERTIFICATE_TARGETS = {
         company: "contractCompany",
         nif: "contractNif",
@@ -109,12 +93,10 @@
         locality: "contractLocality"
     };
 
-    /** state: "info" | "success" | "warning" | "error". */
+    // state: "info" | "success" | "warning" | "error"
     const setStatus = (message, state = "info") => root.CTUtils.showStatus($("contractStatus"), message, state);
 
-    /* ------------------------------------------------------------
-       GRAVAÇÃO E RECUPERAÇÃO
-       ------------------------------------------------------------ */
+    // Save and restore
 
     async function save() {
         const contractData = await root.CTStorage.getValue(KEYS.CONTRACT_DATA, {});
@@ -126,14 +108,13 @@
 
             contractData[id] = normalizeField(id, element.value);
 
-            // Não mexe no campo que está a ser editado (manteria o cursor
-            // e os espaços finais enquanto se escreve).
+            // Leave the focused field alone, or the caret and trailing spaces would jump.
             if (document.activeElement !== element) element.value = contractData[id];
         });
 
         contractData.template = getTemplate();
         contractData.clientType = getClientType();
-        // Modo resolvido (lido pela partilha: nome do destinatário, documentos pedidos).
+        // Resolved mode, read by sharing (recipient name, requested documents).
         contractData.clientMode = isPerson() ? "person" : "company";
         contractData.vehicles = Vehicles.serialize();
         contractData.conditions = Conditions.serialize();
@@ -143,9 +124,9 @@
         await root.CTStorage.set({ [KEYS.CONTRACT_DATA]: contractData });
     }
 
-    /** Gravação em segundo plano (erros só na consola). */
+    // Background save; errors only go to the console.
     function saveInBackground() {
-        save().catch(error => console.error("[Cartrack] Erro ao guardar o contrato:", error));
+        save().catch(error => console.error("[Cartrack] Failed to save the contract:", error));
     }
 
     async function restore() {
@@ -159,11 +140,11 @@
             return;
         }
 
-        // O modelo primeiro: os cartões das viaturas dependem dele.
+        // Template first, the vehicle cards depend on it.
         const select = $("contractTemplate");
         if (select && Services.isTemplate(contractData.template)) select.value = contractData.template;
 
-        // Contratos anteriores à 2.16.0 não têm o tipo de cliente: automático.
+        // Contracts saved before 2.16.0 have no client type: auto.
         const clientType = $("contractClientType");
         if (clientType) clientType.value = CLIENT_TYPES.includes(contractData.clientType) ? contractData.clientType : "auto";
 
@@ -177,16 +158,16 @@
 
         Emergency.load(contractData.emergencyContacts);
 
-        // As condições primeiro: os cartões mostram o serviço por defeito.
+        // Conditions first, the cards show the default service.
         Conditions.load(contractData.conditions);
         PrivateConditions.load(contractData.privateConditions);
         Vehicles.load(contractData.vehicles);
 
-        // Preços dos serviços escolhidos nas viaturas (só conhecidos depois de as carregar).
+        // Prices of services picked on the cards (only known once they're loaded).
         Conditions.refreshPrices();
     }
 
-    /** Limpa o formulário e os dados guardados do contrato. */
+    // Clears the form and the saved contract.
     async function clear() {
         CONTRACT_FIELDS.forEach(id => {
             const element = $(id);
@@ -203,20 +184,18 @@
 
         await root.CTStorage.remove([KEYS.CONTRACT_DATA, KEYS.CONTRACT_LEAD_ID]);
 
-        // O modelo escolhido mantém-se.
+        // The selected template is kept.
         await root.CTStorage.set({ [KEYS.CONTRACT_DATA]: { template: getTemplate() } });
     }
 
-    /** Valores atuais dos campos do cliente, já normalizados (id do input -> valor). */
+    // Current client field values, normalised (input id -> value).
     function getData() {
         return Object.fromEntries(CONTRACT_FIELDS.map(id => [id, normalizeField(id, $(id)?.value)]));
     }
 
-    /* ------------------------------------------------------------
-       PREENCHIMENTO AUTOMÁTICO
-       ------------------------------------------------------------ */
+    // Autofill
 
-    /** Preenche os campos com os dados da Certidão. Devolve { applied, missingInputs }. */
+    // Fills fields from the certificate. Returns { applied, missingInputs }.
     async function applyCertificate(candidates) {
         let applied = 0;
         const missingInputs = [];
@@ -229,7 +208,7 @@
 
             if (!target) {
                 missingInputs.push(id);
-                console.warn(`[Cartrack Contratos] Input não encontrado: ${id}`);
+                console.warn(`[Cartrack Contracts] Input not found: ${id}`);
                 return;
             }
 
@@ -252,15 +231,9 @@
         return true;
     }
 
-    /**
-     * Dados do CRM: empresa, NIF, telefone e e-mail.
-     * O gerente não é substituído (vem da Certidão Permanente).
-     */
-    /**
-     * Dados do CRM: só preenche os campos vazios. O que já está no contrato
-     * (escrito à mão ou lido dos documentos) nunca é substituído.
-     * Devolve { filled: [rótulos], different: [rótulos com valor diferente no CRM] }.
-     */
+    // CRM data only fills empty fields; whatever is already there (typed or read
+    // from a document) wins.
+    // Returns { filled: [labels], different: [labels where the CRM differs] }.
     async function applyCrm(data) {
         const FIELDS = [
             ["contractCompany", toUpperText(normalizeCompanyName(data.company || "")), "nome"],
@@ -288,12 +261,10 @@
         return { filled, different };
     }
 
-    /* ------------------------------------------------------------
-       EVENTOS
-       ------------------------------------------------------------ */
+    // Events
 
     function init() {
-        // Maiúsculas enquanto se escreve e gravação automática.
+        // Uppercase as you type, autosave.
         CONTRACT_FIELDS.forEach(id => {
             const element = $(id);
             if (!element) return;
@@ -303,7 +274,7 @@
                 saveInBackground();
             });
 
-            // Ao sair do campo de telefone: "912345678" -> "912 345 678".
+            // On blur: "912345678" -> "912 345 678".
             if (PHONE_FIELDS.includes(id)) {
                 element.addEventListener("change", () => {
                     element.value = formatPhone(element.value);

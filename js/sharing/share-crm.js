@@ -1,40 +1,32 @@
-/* ============================================================
-   CARTRACK — ENVIO / EMAIL PELO MiCRM (crm-pt.karooooo.com)
-
-   Prepara o email na ficha aberta no CRM, sem o enviar:
-     1. "Email" -> "Send an email" (abre o painel Send Email);
-     2. assunto  (input React controlado);
-     3. corpo    (TinyMCE: texto no início, por cima da assinatura);
-     (o anexo é posto à mão pelo utilizador, no botão "(Max 20MB)");
-     4. destinatário ("To" -> "Add" -> contacto do cliente).
-
-   NUNCA carrega em "Save and Send", "Cancel" nem em nada da
-   central telefónica. O envio é sempre feito pelo utilizador.
-
-   micrmFill() corre no MUNDO DA PÁGINA (world: "MAIN"): só aí
-   existe window.tinymce (o editor do email).
-   É autossuficiente (não usa nada de fora) e recebe só dados
-   serializáveis.
-
-   Depende de: nada (usa chrome.scripting / chrome.tabs)
-   Global exposto: CTShareCrm
-   ============================================================ */
+/*
+ * Prepares (never sends) an email on the lead page open in MiCRM:
+ *   1. "Email" -> "Send an email" opens the Send Email panel
+ *   2. subject (controlled React input)
+ *   3. body (TinyMCE, text goes above the signature)
+ *   4. recipient ("To" -> "Add" -> the client's contact)
+ * The attachment is added by hand through the "(Max 20MB)" button.
+ *
+ * Never clicks "Save and Send", "Cancel" or anything in the phone bar;
+ * sending is always the user's call.
+ *
+ * micrmFill() runs in the page's main world (world: "MAIN") because that's
+ * the only place window.tinymce exists. It must be self-contained and only
+ * gets serialisable arguments.
+ */
 
 (function (root) {
     "use strict";
 
     const CRM_ORIGIN = "https://crm-pt.karooooo.com/";
 
-    /* ------------------------------------------------------------
-       CÓDIGO INJETADO NA PÁGINA DO CRM
-       Devolve { steps: [{ key, ok, message }], contacts: [] }.
-       ------------------------------------------------------------ */
+    // Injected into the CRM page.
+    // Returns { steps: [{ key, ok, message }], contacts: [] }.
     async function micrmFill(payload) {
         const steps = [];
         const report = (key, ok, message) => steps.push({ key, ok, message });
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-        // Nunca clicar nestes elementos (envio, descarte, central telefónica).
+        // Never click these (send, discard, phone system).
         const FORBIDDEN = /save\s*and\s*send|discard|cancel|ringing|answering|hang\s*up|\bcall\b|chamada|dial/i;
 
         const textOf = element => (element?.innerText || element?.textContent || "").replace(/\s+/g, " ").trim();
@@ -52,7 +44,7 @@
             }
         }
 
-        /** Elementos visíveis cujo texto corresponde (só os mais interiores). */
+        // Visible elements whose text matches, innermost only.
         function byText(pattern, scope = document, selector = "button,[role='button'],[role='menuitem'],a,li") {
             const found = [...scope.querySelectorAll(selector)]
                 .filter(element => visible(element) && pattern.test(textOf(element)));
@@ -79,13 +71,13 @@
         const SUBJECT = 'input[placeholder="Enter email title"]';
         const findSubject = () => [...document.querySelectorAll(SUBJECT)].find(visible) || null;
 
-        /* ---------- 1. Abrir o painel "Send Email" ---------- */
+        /* 1. Open the "Send Email" panel */
 
         let subject = findSubject();
 
         if (!subject) {
             try {
-                // Botão "Email" da barra de ações (ao lado de Note, Call, Meeting, Task).
+                // "Email" button in the action bar (next to Note, Call, Meeting, Task).
                 let candidates = byText(/^email$/i, document, "button,[role='button']");
                 if (!candidates.length) candidates = byText(/^email$/i, document, "div,span").map(clickable);
 
@@ -113,7 +105,7 @@
                 let sendItem = await waitFor(findSendItem, 2000);
 
                 if (!sendItem) {
-                    // Alguns menus só abrem com a sequência completa de eventos do rato.
+                    // Some menus only open with the full mouse event sequence.
                     pressFully(emailButton);
                     sendItem = await waitFor(findSendItem, 2500);
                 }
@@ -140,14 +132,14 @@
             report("open", true, "O painel \"Send Email\" já estava aberto.");
         }
 
-        // Contentor do painel: o antepassado do assunto que também tem o editor.
+        // Panel container: the subject's ancestor that also holds the editor.
         let panel = subject.parentElement;
         while (panel && panel !== document.body && !panel.querySelector(".tox-tinymce, .tox-edit-area__iframe")) {
             panel = panel.parentElement;
         }
         if (!panel || panel === document.body) panel = null;
 
-        /* ---------- 2. Assunto ---------- */
+        /* 2. Subject */
 
         try {
             const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -163,13 +155,13 @@
             report("subject", false, "Erro no assunto: " + error.message);
         }
 
-        /* ---------- 3. Corpo do email (TinyMCE) ---------- */
+        /* 3. Body (TinyMCE) */
 
         try {
             const normalize = value => String(value || "").replace(/[\s ]+/g, " ").trim();
             const wanted = normalize(payload.firstLine);
 
-            // O editor do painel (procurado de novo a cada tentativa: o CRM pode recriá-lo).
+            // Looked up again on every attempt, the CRM may recreate the editor.
             const findEditor = () => {
                 const tinymce = window.tinymce;
                 if (!tinymce) return null;
@@ -195,18 +187,18 @@
                 ed.fire("keyup");
             };
 
-            // Métodos de inserção, por ordem (o 1.º é o que foi testado à mão no MiCRM).
+            // Insert strategies in order (the first one is what worked when tested by hand).
             const METHODS = [
                 ed => {
                     const first = ed.getBody().firstChild;
-                    // Assinatura a começar por uma tabela: o cursor ficaria dentro da 1.ª célula.
+                    // Signature starting with a table would leave the caret in its first cell.
                     if (first && /^(TABLE|TBODY|TR|TD)$/.test(first.nodeName)) throw new Error("assinatura começa por tabela");
                     ed.focus();
                     ed.selection.setCursorLocation(first || ed.getBody(), 0);
                     ed.insertContent(payload.html + "<p>&nbsp;</p>");
                 },
                 ed => {
-                    // Parágrafo novo no topo (a assinatura pode começar por uma tabela).
+                    // New paragraph at the top (the signature may start with a table).
                     ed.focus();
                     const body = ed.getBody();
                     const holder = ed.dom.create("p", {}, '<br data-mce-bogus="1">');
@@ -226,8 +218,8 @@
                 report("body", false, "Não encontrei o editor do email (TinyMCE " +
                     (tinymce ? `presente, ${[].concat(tinymce.get?.() || []).length} editor(es)` : "não encontrado na página") + ").");
             } else {
-                // Espera que a assinatura automática acabe de carregar: se o texto entrasse
-                // antes, o CRM substituía o conteúdo e o texto desaparecia.
+                // Wait for the auto signature to finish loading: text inserted before
+                // that gets wiped when the CRM replaces the content.
                 await waitFor(() => textOf(findEditor()?.getBody()).length > 0, 6000);
                 let last = null;
                 let stableSince = Date.now();
@@ -259,7 +251,7 @@
                             continue;
                         }
 
-                        // Confirma que o texto continua lá (o CRM pode reescrever o editor).
+                        // Make sure the text is still there (the CRM can rewrite the editor).
                         await sleep(1500);
                         ok = hasText(findEditor() || editor);
                         if (!ok) errors.push(`método ${i + 1}: o texto desapareceu`);
@@ -274,14 +266,14 @@
             report("body", false, "Erro no texto do email: " + error.message);
         }
 
-        /* ---------- 4. Destinatário ---------- */
+        /* 4. Recipient */
 
         const contacts = [];
 
         try {
             const scope = panel || document;
 
-            // Botão "Add" da linha "To".
+            // "Add" button on the "To" row.
             const toLabel = byText(/^to:?$/i, scope, "label,span,div,p,td,th")[0];
             let addButton = null;
 
@@ -358,7 +350,7 @@
                             : "Não consegui assinalar o contacto do cliente — fá-lo à mão.");
                     }
 
-                    // Fecha a lista (Escape no próprio elemento da lista).
+                    // Close the list (Escape on the list element itself).
                     const target = (rows[0]?.box) || customerHeader;
                     target.dispatchEvent(new KeyboardEvent("keydown", {
                         key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true, cancelable: true
@@ -372,9 +364,7 @@
         return { steps, contacts };
     }
 
-    /* ------------------------------------------------------------
-       LADO DA EXTENSÃO
-       ------------------------------------------------------------ */
+    // Extension side
 
     async function activeTab() {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -384,9 +374,9 @@
     const isCrmUrl = url => String(url || "").startsWith(CRM_ORIGIN);
 
     /**
-     * Preenche o email na ficha do CRM do separador ativo (o anexo é posto à mão).
+     * Fills the email on the CRM lead in the active tab (attachment is manual).
      * options: { subject, html, firstLine, recipient: { email, name } }
-     * Devolve { ok, notOnCrm, steps, contacts }.
+     * Returns { ok, notOnCrm, steps, contacts }.
      */
     async function fillEmail({ subject, html, firstLine, recipient }) {
         const tab = await activeTab();

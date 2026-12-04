@@ -1,28 +1,19 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / CONDIÇÕES DOS PARTICULARES
-
-   Painel "Condições do contrato" dos modelos de particulares:
-
-   Carwatch (carros):
-   - plano por defeito (Quick Base / Silver / Gold) e fidelização
-     por defeito (36 meses sem instalação, ou 12 meses com
-     instalação); cada viatura pode escolher outro plano ou
-     fidelização no seu cartão;
-   - tabela de preços (+ IVA) FIXA, só de leitura: os 9 valores
-     são escritos no quadro de preços do PDF.
-
-   Mota (valores fixos, impressos no PDF):
-   - fidelização e instalação (as 4 colunas do PDF);
-   - tipo de instalação (com/sem ligação direta na bateria);
-   - janela dos alertas telefónicos (24 h ou horário).
-
-   Guardado em contractData.privateConditions:
-   { carwatch: { plan, term, prices: { base: { m36, i12, m12 }, … } },
-     mota: { option, battery, alerts, alertStart, alertEnd } }
-
-   Depende de: CTUtils, CTContractServices
-   Global exposto: CTContractPrivateConditions
-   ============================================================ */
+/*
+ * "Condições do contrato" for the private client templates.
+ *
+ * Carwatch (cars): default plan (Quick Base / Silver / Gold) and default
+ * term (36 months without installation or 12 with). Each vehicle can override
+ * both. The price table (+ VAT) is fixed and read-only; its 9 values are
+ * printed in the PDF.
+ *
+ * Mota (fixed values printed on the PDF): term + installation (the 4 PDF
+ * columns), installation type (with/without direct battery connection) and
+ * the phone alert window (24 h or scheduled).
+ *
+ * Saved in contractData.privateConditions:
+ *   { carwatch: { plan, term, prices: { base: { m36, i12, m12 }, … } },
+ *     mota: { option, battery, alerts, alertStart, alertEnd } }
+ */
 
 (function (root) {
     "use strict";
@@ -41,7 +32,7 @@
     const pick = (value, allowed, fallback) => (allowed.includes(String(value)) ? String(value) : fallback);
     const isTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || ""));
 
-    /** Converte as condições guardadas (ou ausentes). */
+    // Normalises saved (or missing) conditions.
     function load(saved) {
         const base = defaults();
         const carwatch = saved?.carwatch || {};
@@ -51,7 +42,7 @@
             carwatch: {
                 plan: pick(carwatch.plan, Services.CARWATCH_PLAN_ORDER, base.carwatch.plan),
                 term: pick(carwatch.term, Services.CARWATCH_TERM_ORDER, base.carwatch.term),
-                // Preços fixos: valores alterados em versões anteriores são ignorados.
+                // Prices are fixed; values edited in older versions are ignored.
                 prices: base.carwatch.prices
             },
             mota: {
@@ -71,9 +62,7 @@
         render();
     }
 
-    /* ------------------------------------------------------------
-       PEQUENOS CONSTRUTORES DE INTERFACE
-       ------------------------------------------------------------ */
+    // Small UI builders
 
     const el = (tag, props = {}, ...children) => {
         const node = Object.assign(document.createElement(tag), props);
@@ -105,14 +94,10 @@
         return group;
     }
 
-    /* ------------------------------------------------------------
-       CARWATCH
-       Os valores são fixos (tabela do modelo PDF): o cliente só
-       escolhe o plano e a fidelização (36 meses sem instalação ou
-       12 meses com instalação).
-       ------------------------------------------------------------ */
+    // Carwatch. Prices come from the PDF template; the client only picks the
+    // plan and the term.
 
-    /** Célula só de leitura da tabela de preços. */
+    // Read-only price cell.
     function priceCell(plan, key) {
         const definition = Services.CARWATCH_PLANS[plan];
         const keyLabel = Services.CARWATCH_PRICE_KEYS.find(item => item.id === key).label;
@@ -144,7 +129,7 @@
             onChange({ defaultsChanged: true });
         });
 
-        // Tabela de preços fixos: plano × (36 m mensal, 12 m instalação, 12 m mensal)
+        // plan x (36 m monthly, 12 m installation, 12 m monthly)
         const grid = el("div", { className: "private-price-grid" });
         grid.appendChild(el("span"));
         Services.CARWATCH_PRICE_KEYS.forEach(({ short }) =>
@@ -172,9 +157,7 @@
         );
     }
 
-    /* ------------------------------------------------------------
-       MOTA
-       ------------------------------------------------------------ */
+    // Mota
 
     function renderMota() {
         const host = $("motaConditions");
@@ -195,7 +178,7 @@
                 onChange();
             }));
 
-        // Alertas telefónicos: 24 h ou horário (alertas temporários).
+        // Phone alerts: 24 h or a time window (temporary alerts).
         const timeInput = (labelText, key) => {
             const input = el("input", { type: "time", value: mota[key] });
             input.addEventListener("change", () => {
@@ -246,7 +229,7 @@
         reset,
         render,
         serialize: () => clone(state),
-        /** Condições de um modelo ("carwatch" ou "mota"). */
+        // Conditions for "carwatch" or "mota".
         get: template => clone(state[template] || {}),
         isTime
     };

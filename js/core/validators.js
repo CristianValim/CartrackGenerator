@@ -1,16 +1,9 @@
-/* ============================================================
-   CARTRACK — CORE / VALIDAÇÕES
-
-   Validações formais reutilizadas por documentos e contratos.
-   Funções puras (sem DOM).
-
-   Global exposto: CTValidators
-   ============================================================ */
+// Format checks shared by the document parsers and the contract form.
 
 (function (root) {
     "use strict";
 
-    /** NIF/NIPC português: 9 algarismos e dígito de controlo módulo 11. */
+    // Portuguese NIF/NIPC: 9 digits, mod 11 check digit.
     function isValidPortugueseNif(value) {
         const nif = String(value || "").replace(/\D/g, "");
 
@@ -28,7 +21,7 @@
         return digits[8] === checkDigit;
     }
 
-    /** Matrícula portuguesa (formatos antigos e atuais). */
+    // Portuguese plates, old and current formats.
     function isValidPortuguesePlate(value) {
         const compact = String(value || "")
             .toUpperCase()
@@ -37,13 +30,10 @@
         return /^(?:\d{2}[A-Z]{2}\d{2}|[A-Z]{2}\d{2}[A-Z]{2}|\d{2}[A-Z]{2}\d{2}|[A-Z]{2}\d{4}|\d{4}[A-Z]{2})$/.test(compact);
     }
 
-    // Comprimento oficial do IBAN por país (apenas os necessários).
+    // IBAN length per country (only the ones we see).
     const IBAN_LENGTHS = { PT: 25 };
 
-    /**
-     * IBAN: comprimento do país e dígitos de controlo MOD 97 (ISO 13616).
-     * Aceita espaços e hífens.
-     */
+    // Country length + MOD 97 (ISO 13616). Spaces and dashes are ignored.
     function isValidIban(value) {
         const iban = String(value || "").toUpperCase().replace(/[\s-]/g, "");
 

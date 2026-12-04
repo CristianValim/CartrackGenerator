@@ -1,20 +1,8 @@
-/* ============================================================
-   CARTRACK — COMPONENTES
+/* Components: document import, vehicle cards, contract client section,
+   confirm modal, per-document progress, contract conditions and vehicle
+   options. Loaded after style.css and overrides a few of its rules. */
 
-   1. Importação de documentos (seletor, cartões, ações, progresso)
-   2. Cartões das viaturas do contrato
-   3. Dados do cliente do contrato
-   4. Modal de confirmação
-   5. Progresso individual de cada documento
-   6. Condições do contrato e opções das viaturas (tipologia, serviço)
-
-   Carregado depois de style.css (algumas regras sobrepõem-se
-   às do tema).
-   ============================================================ */
-
-/* ============================================================
-   SELEÇÃO DE DOCUMENTOS
-   ============================================================ */
+/* Document picker */
 .document-picker {
     position: relative;
     display: flex;
@@ -82,7 +70,6 @@
 }
 .selected-files:empty { display: none; }
 
-/* Upload documental */
 .document-picker {
     min-height: 118px;
     border: 1.5px dashed #9baed4;
@@ -205,9 +192,7 @@
 #aiExtractDocument:hover { background: var(--ct-orange-hover); }
 #aiExtractDocument:disabled { background: #d9b29d; }
 
-/* ============================================================
-   CARTÕES DAS VIATURAS
-   ============================================================ */
+/* Vehicle cards */
 .vehicle-card {
     padding: 12px 0 16px;
     margin: 0;
@@ -254,9 +239,7 @@
     background: #fcebea;
 }
 
-/* ============================================================
-   CAMPOS E AVISOS DAS VIATURAS
-   ============================================================ */
+/* Vehicle fields and warnings */
 
 .vehicle-card {
     display: flex;
@@ -317,9 +300,8 @@
     margin-top: 12px;
 }
 
-/* "Remover viatura": texto vermelho escuro sobre branco (contraste 6,5:1).
-   Com ID porque a regra genérica dos botões (style.css) o pintava de laranja,
-   com o texto vermelho por cima quase ilegível. */
+/* "Remover viatura": dark red on white (6.5:1). Uses the id because the
+   generic button rule in style.css painted it orange. */
 #contractVehicles button.vehicle-remove {
     border: 1px solid #e2a9a3;
     background: #fff;
@@ -332,7 +314,7 @@
     color: #fff;
 }
 
-/* Opções do Dual Vision AI no cartão da viatura e no painel de condições */
+/* Dual Vision AI options (vehicle card and conditions panel) */
 .vehicle-card .vehicle-vision label.vehicle-service {
     margin-top: 10px;
 }
@@ -348,7 +330,7 @@
 
 .vehicle-field-warning { border-left-color: var(--ct-orange); }
 
-/* ---------- Dados do cliente: identidade Cartrack ---------- */
+/* Client section */
 .contract-client-panel .contract-data-group {
     margin-top: 16px;
     padding-top: 12px;
@@ -365,8 +347,7 @@
     font-weight: 700;
 }
 
-
-/* ---------- Modal de confirmação interno da extensão ---------- */
+/* Confirm modal */
 .ct-modal-backdrop[hidden] { display: none !important; }
 .ct-modal-backdrop {
     position: fixed;
@@ -411,7 +392,7 @@
     color: #657080;
     font-size: 13px;
     line-height: 1.55;
-    white-space: pre-line;      /* listas de avisos, uma por linha */
+    white-space: pre-line;      /* one warning per line */
     max-height: 50vh;
     overflow-y: auto;
 }
@@ -436,8 +417,7 @@
     .ct-confirm-modal { animation: none; }
 }
 
-
-/* Progresso individual de cada documento importado */
+/* Per-document progress */
 .document-item-progress {
     grid-column: 1 / -1;
     width: 100%;
@@ -489,12 +469,9 @@
     background: #c75c5c;
 }
 
+/* Contract conditions and vehicle options */
 
-/* ============================================================
-   6. CONDIÇÕES DO CONTRATO E OPÇÕES DAS VIATURAS
-   ============================================================ */
-
-/* Serviço e valor lado a lado */
+/* service and price side by side */
 .contract-field-title {
     display: block;
     margin: 12px 0 5px;
@@ -567,7 +544,7 @@
 .contract-price-hint[data-state="changed"] { color: var(--ct-orange-dark, #c9531d); }
 .contract-price-hint[data-state="error"] { color: #b3412f; }
 
-/* Serviços adicionais */
+/* Add-ons */
 .contract-extras {
     margin: 14px 0 6px;
     padding: 8px 10px 10px;
@@ -628,7 +605,7 @@ label.contract-extra-toggle {
 
 .contract-extra-controls[hidden] { display: none; }
 
-/* Dual Vision AI · Outros: descritivo em cima, valor + "por câmara extra / por viatura" em baixo. */
+/* Dual Vision AI "Outros": description on top, price + per camera/vehicle below */
 .contract-vision-other .contract-extra-controls { flex-direction: column; align-items: stretch; }
 .contract-vision-other-text { flex: none; width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .contract-vision-other-price { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -666,7 +643,7 @@ label.contract-extra-toggle {
 
 .contract-can-notice[hidden] { display: none; }
 
-/* Condições dos particulares (Carwatch / Mota) */
+/* Private conditions (Carwatch / Mota) */
 .private-hint {
     display: block;
     margin-top: 4px;
@@ -781,7 +758,7 @@ label.private-radio small {
     font-weight: 600;
 }
 
-/* Contactos de emergência */
+/* Emergency contacts */
 .emergency-contacts {
     margin-top: 14px;
 }
@@ -834,7 +811,7 @@ button.emergency-contact-remove {
     padding: 7px 8px;
 }
 
-/* Opções de cada viatura */
+/* Per-vehicle options */
 .vehicle-card .vehicle-options {
     margin-top: 12px;
     padding-top: 10px;
@@ -919,7 +896,7 @@ button.emergency-contact-remove {
     margin-top: 6px;
 }
 
-/* Tipologia numa linha de botões (contract-vehicles.js) */
+/* Vehicle type as a row of buttons (contract-vehicles.js) */
 .vehicle-card .vehicle-type-chips {
     display: flex;
     flex-wrap: wrap;
@@ -964,7 +941,7 @@ button.emergency-contact-remove {
     outline-offset: 1px;
 }
 
-/* Nota de um adicional (ex.: Inibição de arranque requer DID) */
+/* Add-on note (e.g. start inhibition needs DID) */
 .contract-extra-note {
     display: block;
     margin-top: 2px;
@@ -980,7 +957,7 @@ button.emergency-contact-remove {
     margin-top: 6px;
 }
 
-/* Botão "Confirmar" nos avisos de leitura OCR */
+/* "Confirmar" button on OCR warnings */
 .vehicle-card .vehicle-field-warning:not([hidden]) {
     display: flex !important;
     align-items: center;
@@ -1006,13 +983,10 @@ button.emergency-contact-remove {
     background: #fff3dc !important;
 }
 
+/* Status line, action bar, danger buttons */
 
-/* ============================================================
-   7. LINHA DE ESTADO, BARRA DE AÇÕES E BOTÕES DE PERIGO
-   ============================================================ */
-
-/* Tipo da mensagem (CTUtils.showStatus): cor e ícone próprios.
-   Antes, os erros apareciam a verde, como o sucesso. */
+/* Status types (CTUtils.showStatus) each get their own colour and icon;
+   errors used to show up green like successes. */
 .status {
     color: #3d4757;
 }
@@ -1049,7 +1023,7 @@ button.emergency-contact-remove {
 .status[data-state="warning"]::before { content: "!"; background: #d99532; }
 .status[data-state="error"]::before   { content: "×"; background: #c0392b; }
 
-/* Ação destrutiva (Limpar): contorno vermelho, longe do botão principal */
+/* Destructive action (Limpar): red outline, kept away from the primary button */
 button.danger-outline {
     border: 1px solid #e2a9a3;
     background: transparent;
@@ -1062,7 +1036,7 @@ button.danger-outline:hover {
     color: #fff;
 }
 
-/* Barra fixa no fundo do painel: estado e ações sempre à vista */
+/* Sticky bar at the bottom of the panel */
 .action-bar {
     position: sticky;
     bottom: 0;
@@ -1096,7 +1070,7 @@ button.danger-outline:hover {
     padding: 10px 6px;
 }
 
-/* Pendentes do contrato (contract-review.js) */
+/* Contract pending items (contract-review.js) */
 .action-issues {
     margin-bottom: 8px;
 }
@@ -1171,7 +1145,7 @@ button.issue-item::before {
 button.issue-item:hover { background: #f5f7fa; }
 button.issue-item:disabled { cursor: default; }
 
-/* Destaque breve do campo/secção para onde se saltou */
+/* Short highlight on the field/section we jumped to */
 .is-target {
     animation: ct-target-flash 1.6s ease-out;
 }
@@ -1181,17 +1155,14 @@ button.issue-item:disabled { cursor: default; }
     100%    { box-shadow: 0 0 0 3px rgba(244, 119, 53, 0); }
 }
 
-/* Campos assinalados pela validação */
+/* Fields flagged by validation */
 input[aria-invalid="true"],
 select[aria-invalid="true"] {
     border-color: #c0392b !important;
     background: #fdf3f2;
 }
 
-
-/* ============================================================
-   8. SECÇÕES RECOLHÍVEIS E RESUMO DO CONTRATO
-   ============================================================ */
+/* Collapsible sections and contract summary */
 
 [data-section] > h2 {
     display: flex;
@@ -1270,10 +1241,7 @@ button.section-toggle {
     font-weight: 400;
 }
 
-
-/* ============================================================
-   9. CARTÕES DAS VIATURAS: RESUMO, DUAS COLUNAS, AÇÕES EM MASSA
-   ============================================================ */
+/* Vehicle cards: summary, two columns, bulk actions */
 
 .vehicle-card .vehicle-header {
     justify-content: flex-start;
@@ -1319,7 +1287,7 @@ button.vehicle-toggle:hover { border-color: var(--ct-orange); }
     margin-bottom: 0;
 }
 
-/* Matrícula a toda a largura; Marca/Modelo e Ano/Cor lado a lado */
+/* plate full width; brand/model and year/colour side by side */
 .vehicle-card .vehicle-fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1384,7 +1352,7 @@ button.vehicle-bulk-apply:disabled {
     cursor: not-allowed;
 }
 
-/* 1.ª linha automática dos contactos de emergência */
+/* Automatic first emergency contact row */
 .emergency-contact-auto {
     display: grid;
     gap: 3px;
@@ -1402,10 +1370,7 @@ button.vehicle-bulk-apply:disabled {
     font-weight: 600;
 }
 
-
-/* ============================================================
-   10. PROPOSTAS: LINHAS DE SERVIÇO EM CARTÕES
-   ============================================================ */
+/* Proposals: service rows as cards */
 
 .service {
     margin: 8px 0;
@@ -1500,10 +1465,7 @@ button.subtoggle {
     font-size: 11px;
 }
 
-
-/* ============================================================
-   11. AVISO "DESFAZER" (core/toast.js)
-   ============================================================ */
+/* Undo toast (core/toast.js) */
 
 .ct-toast {
     position: fixed;
@@ -1552,10 +1514,7 @@ button.ct-toast-close {
     font-size: 17px;
 }
 
-
-/* ============================================================
-   12. LEGIBILIDADE: NADA DE TEXTO INFORMATIVO ABAIXO DE 11px
-   ============================================================ */
+/* Readability: no informative text under 11px */
 
 .sub,
 .app-navigation .main-tab,
@@ -1583,7 +1542,7 @@ button.emergency-contact-remove,
     font-size: 12px;
 }
 
-/* ---------- Pré-visualização do PDF (contract-preview.js) ---------- */
+/* PDF preview (contract-preview.js) */
 .ct-preview-modal {
     display: flex;
     flex-direction: column;
@@ -1641,7 +1600,7 @@ button.emergency-contact-remove,
     .ct-preview-modal { animation: none; }
 }
 
-/* ---------- Linhas fixas da proposta (Instalação, Lembretes, Formação): uma linha compacta ---------- */
+/* Fixed proposal rows (Instalação, Lembretes, Formação) */
 .service.service-fixed {
     display: flex;
     align-items: center;
@@ -1672,7 +1631,7 @@ button.emergency-contact-remove,
     font-weight: 600;
 }
 
-/* ---------- Trackfuel nos contratos ---------- */
+/* Trackfuel in contracts */
 .contract-extra-controls.trackfuel-controls {
     display: flex;
     flex-direction: column;

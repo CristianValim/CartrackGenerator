@@ -1,23 +1,12 @@
-/* ============================================================
-   CARTRACK — CORE / TEMA CLARO E ESCURO
-
-   Por defeito segue a preferência do Chrome/sistema
-   (prefers-color-scheme) e acompanha as suas mudanças.
-   O botão do cabeçalho (#themeToggle) troca entre claro e
-   escuro; a escolha fica em localStorage ("ct-theme"). Se a
-   escolha voltar a coincidir com a do sistema, é apagada e o
-   painel volta a seguir o sistema.
-
-   O tema fica em <html data-theme="light|dark">; as cores do
-   modo escuro estão em assets/css/theme-dark.css.
-
-   Exceção à regra "nada arranca sozinho": o tema é aplicado
-   logo no carregamento (no <head>), para a página não aparecer
-   clara antes de passar a escura. O botão só é ligado no init(),
-   chamado pelo app.js.
-
-   Global exposto: CTTheme
-   ============================================================ */
+/*
+ * Light/dark theme. Follows prefers-color-scheme by default. The header
+ * toggle (#themeToggle) stores an override in localStorage ("ct-theme");
+ * if the override ends up matching the system again it's dropped.
+ * The theme is set as <html data-theme>, dark colours are in theme-dark.css.
+ *
+ * Unlike other modules this runs on load (from <head>) so the page doesn't
+ * flash light before going dark. The button is wired in init().
+ */
 
 (function (root) {
     "use strict";
@@ -25,7 +14,7 @@
     const KEY = "ct-theme";
     const media = root.matchMedia ? root.matchMedia("(prefers-color-scheme: dark)") : null;
 
-    /** Escolha guardada ("dark" | "light") ou null (segue o sistema). */
+    // "dark" | "light", or null to follow the system.
     function stored() {
         try {
             const value = root.localStorage.getItem(KEY);
@@ -65,7 +54,7 @@
         try {
             if (next === systemTheme()) root.localStorage.removeItem(KEY);
             else root.localStorage.setItem(KEY, next);
-        } catch (_) { /* sem localStorage: muda só nesta sessão */
+        } catch (_) { /* no localStorage: this session only */
             document.documentElement.dataset.theme = next;
             updateButton(next);
             return;
@@ -77,10 +66,10 @@
     function init() {
         document.getElementById("themeToggle")?.addEventListener("click", toggle);
 
-        // O sistema/Chrome mudou de tema (só conta se não houver escolha guardada).
+        // System theme changed (ignored if there's an override).
         media?.addEventListener?.("change", apply);
 
-        // Escolha feita noutra página da extensão.
+        // Changed from another extension page.
         root.addEventListener("storage", event => {
             if (event.key === KEY) apply();
         });
@@ -88,7 +77,7 @@
         apply();
     }
 
-    // Aplicar já, antes de a página ser desenhada.
+    // Apply now, before first paint.
     apply();
 
     root.CTTheme = { init, toggle, current };

@@ -1,42 +1,31 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / GERADOR WORD (.docx)
-
-   Preenche os modelos Word (templates/proposals/) com o estado
-   da proposta: capa, tabela de serviços, condições, saudação e
-   assinatura. Partilhado pelo painel e pela pré-visualização.
-
-   Depende de: JSZip, CT (proposal-*.js), CTUtils
-   Global exposto: CTDoc
-   ============================================================ */
+// Word (.docx) proposal generator. Fills the templates in templates/proposals/
+// with the proposal state: cover, service table, conditions, greeting and
+// signature. Used by the side panel and the preview page.
 
 (function (root) {
     "use strict";
 
-    // Referência às funções e configurações gerais da extensão.
     const CT = root.CT;
 
-    // Namespaces utilizados na estrutura XML do Word.
+    // WordprocessingML namespaces.
     const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     const WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
     const WPS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
     const XML_NS = "http://www.w3.org/XML/1998/namespace";
 
-    // Tamanhos de letra utilizados nos documentos Word.
-    const COVER_SIZE = "28"; // 14 pt (capa)
-    const TABLE_SIZE = "20"; // 10 pt (tabelas)
+    // Font sizes in half-points.
+    const COVER_SIZE = "28"; // 14 pt (cover)
+    const TABLE_SIZE = "20"; // 10 pt (tables)
 
 
-    // ==================================================
-    // FUNÇÕES AUXILIARES DE XML
-    // ==================================================
+    // XML helpers
 
-    // Obtém os elementos filhos diretos pertencentes ao namespace do Word.
     const kids = (el, name) =>
         [...el.children].filter(x =>
             x.namespaceURI === W && (!name || x.localName === name)
         );
 
-    // Verifica se um elemento está dentro de uma caixa de texto do Word.
+    // Inside a Word text box?
     const isTxbx = n => {
         while (n) {
             if (n.localName === "txbxContent") return true;
@@ -46,7 +35,7 @@
         return false;
     };
 
-    // Extrai o texto de um elemento, ignorando caixas de texto.
+    // Element text, text boxes excluded.
     function textOf(el) {
         return [...el.getElementsByTagNameNS(W, "t")]
             .filter(t => !isTxbx(t))
@@ -54,14 +43,13 @@
             .join("");
     }
 
-    // Elementos que devem aparecer depois das propriedades de tamanho.
+    // Elements that must come after the size properties in rPr (schema order).
     const RPR_AFTER_SZ = [
         "highlight", "u", "effect", "bdr", "shd", "fitText",
         "vertAlign", "rtl", "cs", "em", "lang", "eastAsianLayout",
         "specVanish", "oMath"
     ];
 
-    // Garante que um elemento run tenha uma estrutura de propriedades rPr.
     function ensureRPr(doc, run) {
         let rPr = kids(run, "rPr")[0];
 
@@ -73,7 +61,6 @@
         return rPr;
     }
 
-    // Define o tamanho da letra para texto normal e complexo.
     function setSize(doc, rPr, size) {
         let prev = null;
 
@@ -97,7 +84,6 @@
         });
     }
 
-    // Define ou remove o negrito de um elemento run.
     function setBold(doc, rPr, on) {
         ["b", "bCs"].forEach(n =>
             kids(rPr, n).forEach(x => rPr.removeChild(x))
@@ -124,7 +110,6 @@
         });
     }
 
-    // Define o conteúdo de texto de um elemento run.
     function setRunText(doc, run, value) {
         let t = run.getElementsByTagNameNS(W, "t")[0];
 
@@ -137,12 +122,11 @@
         t.setAttributeNS(XML_NS, "xml:space", "preserve");
     }
 
-    // Escreve texto num parágrafo, preservando a formatação existente.
-    // Utiliza o primeiro run com texto e limpa os restantes.
+    // Writes into the first run that has text and empties the others, so the
+    // template formatting is kept.
     function setParaText(doc, p, value, { bold = null, size = null } = {}) {
         const inBox = isTxbx(p);
 
-        // Obtém os runs do parágrafo, respeitando as caixas de texto.
         const runs = [...p.getElementsByTagNameNS(W, "r")]
             .filter(r => inBox || !isTxbx(r));
 
@@ -150,7 +134,6 @@
             r.getElementsByTagNameNS(W, "t").length
         ) || runs[0];
 
-        // Cria um run caso o parágrafo ainda não tenha nenhum.
         if (!run) {
             run = doc.createElementNS(W, "w:r");
             p.appendChild(run);
@@ -164,14 +147,11 @@
 
         const rPr = ensureRPr(doc, run);
 
-        // Aplica o tamanho e o negrito, quando solicitados.
         if (size) setSize(doc, rPr, size);
         if (bold !== null) setBold(doc, rPr, bold);
 
-        // Escreve o novo texto.
         setRunText(doc, run, value);
 
-        // Limpa o texto dos restantes runs para evitar duplicações.
         runs
             .filter(r => r !== run)
             .forEach(r =>
@@ -180,8 +160,7 @@
             );
     }
 
-    // Preenche uma célula de tabela, permitindo configurar
-    // negrito, tamanho da letra e alinhamento.
+    // options: bold, font size, alignment.
     function setCellText(doc, cell, value, bold = null, size = TABLE_SIZE, align = null) {
         let p = kids(cell, "p")[0];
 
@@ -192,7 +171,6 @@
 
         setParaText(doc, p, value, { bold, size });
 
-        // Aplica o alinhamento horizontal, se indicado.
         if (align) {
             let pPr = kids(p, "pPr")[0];
 
@@ -206,7 +184,7 @@
             const jc = doc.createElementNS(W, "w:jc");
             jc.setAttributeNS(W, "w:val", align);
 
-            // O elemento jc deve respeitar a ordem definida pelo esquema Word.
+            // jc has to follow the schema element order.
             pPr.insertBefore(
                 jc,
                 kids(pPr).find(x =>
@@ -221,11 +199,8 @@
     }
 
 
-    // ==================================================
-    // CAPA DA PROPOSTA
-    // ==================================================
+    // Cover
 
-    // Preenche o texto de uma caixa de texto específica da capa.
     function setShapeText(doc, shapeName, value, bold = false, size = COVER_SIZE) {
         const shape = [...doc.getElementsByTagNameNS(WP, "docPr")]
             .find(x => x.getAttribute("name") === shapeName);
@@ -234,7 +209,7 @@
             throw new Error("Campo não encontrado: " + shapeName);
         }
 
-        // Localiza a âncora ou o elemento inline da caixa.
+        // anchor or inline element of the box
         let node = shape;
 
         while (
@@ -245,7 +220,6 @@
             node = node.parentNode;
         }
 
-        // Localiza o conteúdo e o primeiro parágrafo da caixa.
         const content = node
             ?.getElementsByTagNameNS(WPS, "txbx")[0]
             ?.getElementsByTagNameNS(W, "txbxContent")[0];
@@ -262,7 +236,6 @@
         });
     }
 
-    // Obtém a âncora ou o elemento inline de uma caixa de texto.
     const shapeAnchor = (doc, name) => {
         const dp = [...doc.getElementsByTagNameNS(WP, "docPr")]
             .find(x => x.getAttribute("name") === name);
@@ -280,12 +253,10 @@
         return n;
     };
 
-    // Remove uma caixa de texto da estrutura do documento.
     function removeShape(doc, name) {
         let n = shapeAnchor(doc, name);
 
-        // Localiza o run que contém a caixa de texto,
-        // incluindo a versão alternativa VML.
+        // The run holding the box, including the VML fallback.
         while (
             n &&
             !(n.namespaceURI === W && n.localName === "r")
@@ -298,7 +269,7 @@
         }
     }
 
-    // Copia a posição vertical de uma caixa de texto para outra.
+    // Copies one text box's vertical position to another.
     function copyShapeTop(doc, fromName, toName) {
         const a = shapeAnchor(doc, fromName);
         const b = shapeAnchor(doc, toName);
@@ -315,15 +286,11 @@
     }
 
 
-    // ==================================================
-    // TEXTO CORRENTE E ASSINATURA
-    // ==================================================
+    // Body text and signature
 
-    // Obtém o elemento principal body do documento Word.
     const bodyOf = doc =>
         doc.getElementsByTagNameNS(W, "body")[0];
 
-    // Atualiza a saudação do documento.
     function setGreeting(doc, text) {
         const p = kids(bodyOf(doc), "p")
             .find(x => /^\s*Car[oa]\b/i.test(textOf(x)));
@@ -334,26 +301,23 @@
 
         setParaText(doc, p, text);
 
-        // Remove o realce amarelo dos campos por preencher.
+        // Removes the yellow highlight from the placeholder fields.
         [...p.getElementsByTagNameNS(W, "highlight")]
             .forEach(h => h.parentNode.removeChild(h));
     }
 
-    // Preenche automaticamente os dados da assinatura do utilizador.
     function setUserSignature(doc, profile) {
         if (!profile) return;
 
         const paragraphs = kids(bodyOf(doc), "p");
 
-        // Procura o parágrafo que contém o marcador GESTOR.
+        // paragraph with the GESTOR marker
         for (let i = 0; i < paragraphs.length; i++) {
             const text = textOf(paragraphs[i]).trim();
 
             if (text === "GESTOR") {
-                // Nome do responsável comercial.
                 setParaText(doc, paragraphs[i], profile.name);
 
-                // Número de telefone.
                 if (paragraphs[i + 1]) {
                     setParaText(
                         doc,
@@ -362,7 +326,6 @@
                     );
                 }
 
-                // Endereço de e-mail.
                 if (paragraphs[i + 2]) {
                     setParaText(
                         doc,
@@ -376,7 +339,7 @@
         }
     }
 
-    // Atualiza o prazo de fidelização e outras referências ao número de meses.
+    // Term and other "N meses" references.
     function setTerm(doc, term) {
         // Vision: "Fidelização: 36 meses | Validade da proposta: 30 dias".
         const fp = kids(bodyOf(doc), "p")
@@ -394,7 +357,7 @@
             });
         }
 
-        // Atualiza também referências como "mínimo de 36 meses".
+        // also "mínimo de 36 meses" and similar
         [...doc.getElementsByTagNameNS(W, "t")].forEach(t => {
             if (/mínimo de \d+ meses/.test(t.textContent)) {
                 t.textContent = t.textContent.replace(
@@ -406,22 +369,18 @@
     }
 
 
-    // ==================================================
-    // AJUSTES ESPECÍFICOS DOS MODELOS FLEET
-    // ==================================================
+    // Fleet template tweaks
 
-    // CN5: remove do documento a secção sobre a ligação CAN-BUS.
+    // CN5 (no CAN-BUS row): drop the CAN-BUS section.
     function removeCanSection(doc) {
         const body = bodyOf(doc);
         const list = kids(body);
 
-        // Localiza o início da secção CAN-BUS.
         const start = list.findIndex(k =>
             k.localName === "p" &&
             /^Funcionalidades principais da liga..o CanBus/i.test(textOf(k).trim())
         );
 
-        // Localiza o início da secção seguinte.
         const end = list.findIndex((k, i) =>
             i > start &&
             k.localName === "p" &&
@@ -432,8 +391,7 @@
             throw new Error("Secção CAN-BUS não encontrada no modelo.");
         }
 
-        // Identifica parágrafos vazios que não contenham desenhos
-        // nem propriedades de quebra de secção.
+        // empty paragraphs with no drawings and no section break
         const isBlank = k =>
             k.localName === "p" &&
             !textOf(k).trim() &&
@@ -442,12 +400,12 @@
 
         const toRemove = list.slice(start, end);
 
-        // Mantém o espaço antes do título "Faturação".
+        // keep the gap before the "Faturação" heading
         if (isBlank(toRemove[toRemove.length - 1])) {
             toRemove.pop();
         }
 
-        // Remove também o espaço anterior à secção, se existir.
+        // and drop the gap before the section, if any
         if (start > 0 && isBlank(list[start - 1])) {
             toRemove.push(list[start - 1]);
         }
@@ -455,10 +413,10 @@
         toRemove.forEach(k => body.removeChild(k));
     }
 
-    // Trackfuel: acrescenta a secção "Funcionalidades TrackFuel" logo a seguir
-    // à lista "Funcionalidades principais da ligação CanBus (Centralina)",
-    // com o mesmo formato (título e pontos clonados dessa secção).
-    // O ponto da sirene só entra se a sirene estiver na proposta.
+    // Trackfuel: adds a "Funcionalidades TrackFuel" section right after the
+    // "Funcionalidades principais da ligação CanBus (Centralina)" list, cloned
+    // from it so the formatting matches. The siren bullet only goes in when the
+    // proposal has the siren.
     function addTrackfuelSection(doc, trackfuel) {
         const body = bodyOf(doc);
         const list = kids(body);
@@ -504,7 +462,7 @@
 
         const nodes = [];
 
-        // Espaço antes do título (o mesmo que antecede o título CAN-BUS).
+        // same gap as before the CAN-BUS heading
         if (blankBefore) nodes.push(blankLike(doc, blankBefore));
 
         const heading = list[start].cloneNode(true);
@@ -524,8 +482,7 @@
         });
     }
 
-    // Cria um parágrafo vazio com o mesmo formato do modelo,
-    // sem duplicar identificadores ou propriedades desnecessárias.
+    // Empty paragraph with the template formatting, without copying ids.
     function blankLike(doc, proto) {
         const p = doc.createElementNS(W, "w:p");
         const pPr = kids(proto, "pPr")[0];
@@ -546,8 +503,7 @@
         return p;
     }
 
-    // Adiciona linhas em branco antes do título das funcionalidades base,
-    // ajudando a posicionar o título na página seguinte.
+    // Blank lines before the base features heading so it starts on the next page.
     function padBeforeBaseHeading(doc, n = 1) {
         const body = bodyOf(doc);
         const list = kids(body);
@@ -568,8 +524,7 @@
         }
     }
 
-    // CN5: adiciona linhas em branco antes da assinatura,
-    // para posicioná-la na última página.
+    // CN5: blank lines before the signature to push it onto the last page.
     function padBeforeSignature(doc, n) {
         const body = bodyOf(doc);
         const list = kids(body);
@@ -591,19 +546,15 @@
     }
 
 
-    // ==================================================
-    // TABELAS E CÉLULAS
-    // ==================================================
+    // Tables and cells
 
-    // Obtém as linhas de uma tabela Word.
     const rowsOf = tbl =>
         kids(tbl, "tr");
 
-    // Obtém as células de uma linha.
     const cellsOf = row =>
         kids(row, "tc");
 
-    // Configura a união vertical de células e o alinhamento vertical.
+    // Vertical merge and vertical alignment for a cell.
     function setVMerge(doc, cell, mode) {
         let tcPr = kids(cell, "tcPr")[0];
 
@@ -612,7 +563,6 @@
             cell.insertBefore(tcPr, cell.firstChild);
         }
 
-        // Remove configurações anteriores de união e alinhamento.
         kids(tcPr)
             .filter(x =>
                 x.localName === "vMerge" ||
@@ -620,7 +570,6 @@
             )
             .forEach(x => tcPr.removeChild(x));
 
-        // Define o início ou a continuação da união vertical.
         const vm = doc.createElementNS(W, "w:vMerge");
 
         if (mode === "restart") {
@@ -640,7 +589,6 @@
             after ? after.nextSibling : tcPr.firstChild
         );
 
-        // Centraliza verticalmente o conteúdo da célula.
         const va = doc.createElementNS(W, "w:vAlign");
         va.setAttributeNS(W, "w:val", "center");
 
@@ -650,29 +598,24 @@
         );
     }
 
-    // Formata os preços para utilização nos documentos Word.
     const price = v =>
         CT.forDoc(CT.fmtPrice(v));
 
-    // Adiciona uma nota imediatamente depois de uma tabela,
-    // mantendo a formatação definida para notas externas.
+    // Note right after a table, in the ExternalNote style.
     function appendOutsideTableNote(doc, table, text) {
         const p = doc.createElementNS(W, "w:p");
         const pPr = doc.createElementNS(W, "w:pPr");
 
-        // Aplica o estilo ExternalNote.
         const style = doc.createElementNS(W, "w:pStyle");
         style.setAttributeNS(W, "w:val", "ExternalNote");
         pPr.appendChild(style);
 
-        // Define o espaçamento inferior.
         const spacing = doc.createElementNS(W, "w:spacing");
         spacing.setAttributeNS(W, "w:after", "80");
         pPr.appendChild(spacing);
 
         p.appendChild(pPr);
 
-        // Cria o elemento de texto com tamanho de 10 pt.
         const r = doc.createElementNS(W, "w:r");
         const rPr = doc.createElementNS(W, "w:rPr");
 
@@ -693,19 +636,15 @@
         r.appendChild(t);
         p.appendChild(r);
 
-        // Insere a nota imediatamente a seguir à tabela.
         table.parentNode.insertBefore(p, table.nextSibling);
     }
 
-    // Adiciona sub-pontos à célula de descrição de um serviço.
-    // Os novos parágrafos utilizam o formato do modelo original.
+    // Sub-points in a service description cell, using the template formatting.
     function addBullets(doc, cell, bullets, makeProto) {
-        // Remove sub-parágrafos anteriores.
         kids(cell, "p").slice(1).forEach(p =>
             cell.removeChild(p)
         );
 
-        // Adiciona os novos sub-pontos.
         bullets.forEach(b => {
             const p = makeProto();
 
@@ -721,11 +660,8 @@
     }
 
 
-    // ==================================================
-    // TABELA DE SERVIÇOS FLEET
-    // ==================================================
+    // Fleet service table
 
-    // Constrói a tabela de serviços e preços dos modelos Fleet.
     function buildFleetTable(doc, state) {
         const tables = [...doc.getElementsByTagNameNS(W, "tbl")];
 
@@ -733,26 +669,24 @@
             throw new Error("As tabelas de preços/condições não foram encontradas.");
         }
 
-        // A primeira tabela contém os serviços e preços.
+        // The first table holds services and prices.
         const priceTable = tables[0];
         const orig = rowsOf(priceTable);
 
-        // Guarda os modelos das linhas de instalação e dos restantes serviços.
+        // template rows: installation and regular services
         const installTpl = orig[1];
         const regularTpl = orig[2];
 
-        // Remove as linhas antigas, mantendo apenas o cabeçalho.
         orig.forEach((r, i) => {
             if (i > 0) {
                 r.parentNode.removeChild(r);
             }
         });
 
-        // Guarda notas especiais que serão colocadas fora da tabela.
+        // special notes that go under the table
         const externalNotes = [];
 
-        // Ordena os serviços por grupo, mantendo a ordem original dentro
-        // de cada grupo.
+        // stable sort by group
         const ordered = state.services
             .map((svc, index) => ({
                 svc,
@@ -793,9 +727,8 @@
             )
             .map(x => x.svc);
 
-        // Percorre os serviços ordenados e cria uma linha para cada um.
         ordered.forEach((svc, i) => {
-            // A instalação utiliza uma linha com formatação própria.
+            // installation has its own row formatting
             const useInstall =
                 svc.description.trim().toLowerCase() === "instalação";
 
@@ -808,8 +741,7 @@
                 throw new Error("A estrutura da tabela de preços é diferente da esperada.");
             }
 
-            // Une verticalmente a célula do número de viaturas.
-            // O número é escrito apenas na primeira linha.
+            // Vehicle count cell is merged vertically and only written on the first row.
             setVMerge(
                 doc,
                 cells[1],
@@ -824,7 +756,6 @@
                 "22"
             );
 
-            // Remove uniões verticais das restantes células.
             cells.forEach((c, idx) => {
                 if (idx !== 1) {
                     kids(kids(c, "tcPr")[0] || c, "vMerge")
@@ -832,7 +763,6 @@
                 }
             });
 
-            // Preenche a descrição do serviço.
             setCellText(
                 doc,
                 cells[0],
@@ -840,7 +770,6 @@
                 null
             );
 
-            // Centraliza verticalmente o conteúdo das células.
             cells.slice(1).forEach(cell => {
                 let tcPr = kids(cell, "tcPr")[0];
 
@@ -859,19 +788,17 @@
                 tcPr.appendChild(va);
             });
 
-            // Prepara o formato dos sub-pontos com base no parágrafo
-            // original da descrição, tal como no modelo de tacógrafos.
+            // Sub-point formatting taken from the original description paragraph.
             const proto = kids(cells[0], "p")[0].cloneNode(true);
 
             const regularBullets = [];
             const starredBullets = [];
 
-            // Separa os sub-pontos normais das notas especiais.
+            // regular sub-points vs special notes
             (svc.bullets || []).forEach(b =>
                 (/^\s*\*/.test(b) ? starredBullets : regularBullets).push(b)
             );
 
-            // Adiciona os sub-pontos normais com um hífen.
             addBullets(
                 doc,
                 cells[0],
@@ -879,14 +806,12 @@
                 () => proto.cloneNode(true)
             );
 
-            // Guarda as notas especiais para inserir fora da tabela.
             starredBullets.forEach(b =>
                 externalNotes.push(
                     b.replace(/^\s*\*\s*/, "").trim()
                 )
             );
 
-            // Preenche o número de viaturas.
             setCellText(
                 doc,
                 cells[1],
@@ -896,18 +821,17 @@
                 "center"
             );
 
-            // Trackfuel: a mensalidade é uma só para todas as linhas do Trackfuel
-            // seguidas (célula "Mensal" unida, com o valor da primeira linha).
+            // Trackfuel: consecutive Trackfuel rows share one monthly cell (merged,
+            // with the first row's value).
             const isTf = s => /trackfuel/i.test(s?.description || "");
             const tfGroup = isTf(svc) && (isTf(ordered[i - 1]) || isTf(ordered[i + 1]));
             const tfContinue = tfGroup && isTf(ordered[i - 1]);
 
-            // Preenche os valores mensais e unitários.
             setCellText(
                 doc,
                 cells[2],
                 tfContinue ? "" : (price(svc.monthly) || " "),
-                CT.isOferta(svc.monthly),
+                CT.isOffer(svc.monthly),
                 "20",
                 "center"
             );
@@ -918,16 +842,14 @@
                 doc,
                 cells[3],
                 price(svc.unit) || " ",
-                CT.isOferta(svc.unit),
+                CT.isOffer(svc.unit),
                 "20",
                 "center"
             );
 
-            // Insere a nova linha na tabela.
             priceTable.appendChild(clone);
         });
 
-        // Insere as notas especiais depois da tabela, caso existam.
         if (externalNotes.length) {
             appendOutsideTableNote(
                 doc,
@@ -936,12 +858,10 @@
             );
         }
 
-        // Preenche a tabela de condições comerciais.
         fillConditions(doc, tables[1], state);
     }
 
-    // Preenche a tabela de condições com o número de viaturas
-    // e o prazo de fidelização.
+    // Conditions table: number of vehicles and term.
     function fillConditions(doc, tbl, state) {
         const r = rowsOf(tbl);
 
@@ -977,27 +897,22 @@
     }
 
 
-    // ==================================================
-    // MODELOS VISION E VISION TVDE
-    // ==================================================
+    // Vision and Vision TVDE templates
 
-    // Preenche a capa dos modelos Vision.
-    // Empresas: Empresa, NIF, A/c e Data.
-    // Particulares e TVDE: Nome e Data.
+    // Vision cover. Companies: Empresa, NIF, A/c and Data.
+    // Private and TVDE: Nome and Data.
     function fillVisionCover(doc, st, tpl, mode) {
 
-        // Atualiza uma caixa de texto mantendo o tamanho e estilo do modelo.
+        // Updates a text box keeping the template size and style.
         const keep = (name, val, bold = false) =>
             setShapeText(doc, name, val, bold, null);
 
-        // Modelo TVDE: empresa/nome e data.
         if (tpl.tvde) {
             keep("Text Box 4", st.company);
             keep("Text Box 6", st.date);
             return;
         }
 
-        // Modelo para empresas.
         if (mode === "company") {
             keep("Text Box 4", st.company);
             keep("Text Box 6", st.nif);
@@ -1006,16 +921,14 @@
             return;
         }
 
-        // Modelo para particulares:
-        // apresenta apenas Nome e Data.
+        // Private: only Nome and Data.
         keep("Text Box 3", "Nome");
         keep("Text Box 4", st.company);
 
-        // Ajusta a posição vertical das caixas para a nova disposição.
+        // move the boxes to the new layout
         copyShapeTop(doc, "Text Box 5", "Text Box 9");
         copyShapeTop(doc, "Text Box 6", "Text Box 10");
 
-        // Remove as caixas que já não são necessárias.
         [
             "Text Box 5",
             "Text Box 6",
@@ -1023,13 +936,12 @@
             "Text Box 8"
         ].forEach(n => removeShape(doc, n));
 
-        // Preenche a data na nova posição.
         keep("Text Box 10", st.date);
     }
 
-    // Constrói a tabela de serviços e preços dos modelos Vision.
+    // Vision service table.
     function buildVisionTable(doc, state) {
-        // Localiza a tabela através do texto do cabeçalho.
+        // found by its header text
         const priceTable = [...doc.getElementsByTagNameNS(W, "tbl")]
             .find(t =>
                 /NÚMERO DE VIATURAS/.test(
@@ -1043,24 +955,20 @@
 
         const orig = rowsOf(priceTable);
 
-        // Guarda as linhas com fundo cinzento e branco,
-        // utilizadas alternadamente para os serviços.
+        // grey and white template rows, alternated per service
         const shaded = orig[1];
         const plain = orig[2] || orig[1];
 
-        // Remove as linhas antigas, mantendo o cabeçalho.
         orig.forEach((r, i) => {
             if (i > 0) {
                 r.parentNode.removeChild(r);
             }
         });
 
-        // Guarda notas especiais para inserir fora da tabela.
+        // special notes that go under the table
         const notes = [];
 
-        // Cria uma linha para cada serviço.
         state.services.forEach((svc, i) => {
-            // Alterna entre linha cinzenta e linha branca.
             const clone = (i % 2 === 0 ? shaded : plain).cloneNode(true);
             const cells = cellsOf(clone);
 
@@ -1068,7 +976,6 @@
                 throw new Error("A estrutura da tabela de preços é diferente da esperada.");
             }
 
-            // Une verticalmente a célula do número de viaturas.
             setVMerge(
                 doc,
                 cells[1],
@@ -1084,7 +991,6 @@
                 "center"
             );
 
-            // Preenche a descrição do serviço.
             setCellText(
                 doc,
                 cells[0],
@@ -1092,12 +998,10 @@
                 null
             );
 
-            // Utiliza a formatação do parágrafo original para os sub-pontos.
             const proto = kids(cells[0], "p")[0].cloneNode(true);
 
             const reg = [];
 
-            // Separa as notas especiais dos sub-pontos normais.
             (svc.bullets || []).forEach(b => {
                 if (/^\s*\*/.test(b)) {
                     notes.push(
@@ -1108,7 +1012,6 @@
                 }
             });
 
-            // Adiciona os sub-pontos normais com um hífen.
             addBullets(
                 doc,
                 cells[0],
@@ -1116,12 +1019,11 @@
                 () => proto.cloneNode(true)
             );
 
-            // Preenche os preços mensais e unitários.
             setCellText(
                 doc,
                 cells[2],
                 price(svc.monthly) || " ",
-                CT.isOferta(svc.monthly),
+                CT.isOffer(svc.monthly),
                 "20",
                 "center"
             );
@@ -1130,16 +1032,14 @@
                 doc,
                 cells[3],
                 price(svc.unit) || " ",
-                CT.isOferta(svc.unit),
+                CT.isOffer(svc.unit),
                 "20",
                 "center"
             );
 
-            // Adiciona a linha à tabela.
             priceTable.appendChild(clone);
         });
 
-        // Insere as notas especiais depois da tabela.
         if (notes.length) {
             appendOutsideTableNote(
                 doc,
@@ -1150,113 +1050,89 @@
     }
 
 
-    // ==================================================
-    // PONTO DE ENTRADA: GERAÇÃO DO DOCUMENTO
-    // ==================================================
-
-    // Recebe o estado da proposta e o carregador do modelo Word.
-    // Devolve o ZIP original e o documento XML já preenchido.
-    // Carregador por omissão: lê o modelo Word empacotado na extensão.
+    // Takes the proposal state and a template loader; returns the original zip
+    // and the filled document XML. The default loader reads the template bundled
+    // with the extension.
     const loadTemplate = name => root.CTUtils.fetchAsset(CT.TEMPLATE_DIR + name);
 
     async function renderDocument(state, getBuf = loadTemplate) {
 
-        // Identifica o modelo selecionado.
         const tpl = CT.TEMPLATES[state.template] || CT.TEMPLATES.standard;
 
-        // Carrega o ficheiro DOCX através do JSZip.
         const zip = await root.JSZip.loadAsync(
             await getBuf(tpl.base)
         );
 
-        // Extrai o XML principal do documento Word.
         const source = await zip.file("word/document.xml").async("text");
 
-        // Converte o XML para um documento manipulável.
         const doc = new DOMParser().parseFromString(
             source,
             "application/xml"
         );
 
-        // Verifica se ocorreu algum erro ao interpretar o XML.
+        // XML parse error?
         if (doc.getElementsByTagName("parsererror").length) {
             throw new Error("Não foi possível interpretar o modelo Word.");
         }
 
-        // Prepara o estado da proposta e normaliza os serviços.
         const st = {
             ...state,
             services: CT.cleanSvcs(state.services)
         };
 
 
-        // ----------------------------------------------
-        // PROCESSAMENTO DOS MODELOS VISION
-        // ----------------------------------------------
+        // Vision templates
 
         if (tpl.kind === "vision") {
 
-            // Nos modelos TVDE, assume uma viatura caso não exista
-            // um número preenchido.
+            // TVDE: assume one vehicle when the count is empty.
             if (tpl.tvde && !String(st.vehicleCount || "").trim()) {
                 st.vehicleCount = "1";
             }
 
-            // Preenche a capa e a tabela de serviços.
             fillVisionCover(doc, st, tpl, CT.coverMode(st));
             buildVisionTable(doc, st);
 
-            // Atualiza o prazo de fidelização.
             setTerm(doc, st.term);
 
-            // Preenche a assinatura do responsável comercial.
             setUserSignature(doc, st.userProfile);
 
             return { zip, doc };
         }
 
 
-        // ----------------------------------------------
-        // PROCESSAMENTO DOS MODELOS FLEET
-        // ----------------------------------------------
+        // Fleet templates
 
-        // Preenche os campos da capa.
         setShapeText(doc, "Text Box 4", st.company, true);
         setShapeText(doc, "Text Box 6", st.nif);
         setShapeText(doc, "Text Box 8", st.contact);
         setShapeText(doc, "Text Box 14", st.date);
 
-        // Preenche a saudação com o tratamento automático.
         setGreeting(doc, CT.greetingText(st));
 
-        // Constrói a tabela de serviços e preços.
         buildFleetTable(doc, st);
 
-        // Atualiza o prazo de fidelização.
         setTerm(doc, st.term);
 
-        // Preenche os dados da assinatura.
         setUserSignature(doc, st.userProfile);
 
-        // Adiciona espaço antes do título das funcionalidades base.
         padBeforeBaseHeading(doc, 1);
 
-        // Sem a linha Ligação CAN-BUS (só localização, o antigo "CN5"),
-        // o Word perde a secção das funcionalidades da centralina.
+        // Without the CAN-BUS row (location only, the old "CN5") the Word file
+        // drops the ECU features section.
         const withCan = CT.hasCan(st.services);
 
         if (!withCan) {
             removeCanSection(doc);
         }
 
-        // Funcionalidades TrackFuel, a seguir às da ligação à centralina.
+        // Trackfuel features, after the ECU ones.
         if (CT.trackfuelActive(st)) {
             addTrackfuelSection(doc, { siren: CT.trackfuelSiren(st.services) });
         }
 
-        // Adiciona espaço antes da assinatura, quando configurado.
-        // (Como no antigo modelo CN5: sem a secção CAN-BUS, a assinatura
-        // desce para a última página.)
+        // Gap before the signature when configured (as in the old CN5 template:
+        // without the CAN-BUS section the signature moves to the last page).
         if (!withCan) {
             padBeforeSignature(doc, 12);
         }
@@ -1265,23 +1141,18 @@
     }
 
 
-    // ==================================================
-    // EXPORTAÇÃO DO DOCUMENTO WORD
-    // ==================================================
+    // Export
 
-    // Gera o ficheiro DOCX final em formato Blob.
+    // Final DOCX as a Blob.
     async function renderBlob(state, getBuf = loadTemplate) {
 
-        // Gera o documento com os dados da proposta.
         const { zip, doc } = await renderDocument(state, getBuf);
 
-        // Substitui o XML original pelo documento preenchido.
         zip.file(
             "word/document.xml",
             new XMLSerializer().serializeToString(doc)
         );
 
-        // Exporta o DOCX com o MIME type correto.
         return zip.generateAsync({
             type: "blob",
             mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -1289,11 +1160,6 @@
     }
 
 
-    // ==================================================
-    // DISPONIBILIZAÇÃO DAS FUNÇÕES PARA A EXTENSÃO
-    // ==================================================
-
-    // Expõe as funções utilizadas pelo painel e pela pré-visualização.
     root.CTDoc = {
         renderDocument,
         renderBlob,

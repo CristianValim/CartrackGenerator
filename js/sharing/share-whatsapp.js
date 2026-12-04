@@ -1,18 +1,10 @@
-/* ============================================================
-   CARTRACK — ENVIO / WHATSAPP (APLICAÇÃO OU WHATSAPP WEB)
-
-   - "app" (por defeito): abre o WhatsApp instalado no computador
-     com whatsapp://send?phone=…&text=… . Na primeira vez o Chrome
-     pergunta "Abrir WhatsApp?" (pode marcar-se "Permitir sempre").
-   - "web": abre https://web.whatsapp.com/send?… e reutiliza o
-     separador do WhatsApp Web se já existir.
-
-   Em ambos o utilizador carrega em enviar e arrasta o anexo
-   (a extensão só descarrega o documento).
-
-   Depende de: nada (chrome.tabs / chrome.windows)
-   Global exposto: CTShareWhatsApp
-   ============================================================ */
+/*
+ * Opens a WhatsApp chat with the message filled in.
+ *   "app" (default): whatsapp://send?phone=…&text=… on the desktop app.
+ *                    Chrome asks "Abrir WhatsApp?" the first time.
+ *   "web":           web.whatsapp.com/send?…, reusing an open WhatsApp tab.
+ * The user presses send and drags the attachment in; we only download it.
+ */
 
 (function (root) {
     "use strict";
@@ -20,9 +12,8 @@
     const WA_ORIGIN = "https://web.whatsapp.com/";
 
     /**
-     * Normaliza o número: só dígitos, sem "+", "00", espaços ou
-     * parênteses; com 9 dígitos acrescenta o indicativo 351.
-     * Devolve { phone, valid, landline }.
+     * Digits only (no "+", "00", spaces, brackets); 9 digits get 351 prepended.
+     * Returns { phone, valid, landline }.
      */
     function normalizePhone(value) {
         let digits = String(value || "").replace(/\D/g, "");
@@ -36,7 +27,7 @@
         return {
             phone: digits,
             valid,
-            // Números portugueses que não começam por 9 são fixos (sem WhatsApp, normalmente).
+            // PT numbers not starting with 9 are landlines (usually no WhatsApp).
             landline: portuguese && !digits.startsWith("3519")
         };
     }
@@ -46,11 +37,8 @@
     const appUrl = (phone, text) => `whatsapp://send?${query(phone, text)}`;
     const webUrl = (phone, text) => `${WA_ORIGIN}send?${query(phone, text)}`;
 
-    /**
-     * Abre o WhatsApp instalado. Tem de ser chamado logo a seguir ao
-     * clique do utilizador (o Chrome só abre aplicações externas com
-     * um gesto do utilizador). Não mexe em nenhum separador.
-     */
+    // Must run right after the click: Chrome only opens external apps on a
+    // user gesture. Doesn't touch any tab.
     function openApp(phone, text) {
         const link = document.createElement("a");
         link.href = appUrl(phone, text);
@@ -61,7 +49,7 @@
         link.remove();
     }
 
-    /** Abre (ou reutiliza) o separador do WhatsApp Web com a conversa e o texto. */
+    // Opens (or reuses) the WhatsApp Web tab with the chat and text.
     async function openWeb(phone, text) {
         const url = webUrl(phone, text);
         let tabs = [];
@@ -69,7 +57,7 @@
         try {
             tabs = await chrome.tabs.query({ url: WA_ORIGIN + "*" });
         } catch (error) {
-            console.warn("[Cartrack] Não foi possível procurar o WhatsApp Web:", error);
+            console.warn("[Cartrack] Could not look for a WhatsApp Web tab:", error);
         }
 
         const existing = tabs[0];
@@ -84,7 +72,6 @@
         return { reused: false };
     }
 
-    /** mode: "app" | "web". */
     async function open(phone, text, mode = "app") {
         if (mode === "web") return openWeb(phone, text);
         openApp(phone, text);

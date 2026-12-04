@@ -1,20 +1,13 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / REVISÃO CONTÍNUA
-
-   Mostra, enquanto se preenche o contrato:
-   - em cada secção ([data-section]): um indicador "✓", "1 aviso"
-     ou "2 erros", e um botão para recolher/expandir a secção;
-   - na barra fixa de ações: o total de pendentes, que abre a
-     lista; cada pendente leva ao campo, à secção ou à viatura;
-   - o "Resumo do contrato" (o que vai ser escrito no PDF).
-
-   A verificação é a mesma de "Gerar contrato"
-   (CTContractValidation.checkContract), corrida com um pequeno
-   atraso depois de cada alteração (schedule()).
-
-   Depende de: CTUtils, CTContractVehicles
-   Global exposto: CTContractReview
-   ============================================================ */
+/*
+ * Live review while the contract is being filled in:
+ *  - each [data-section] gets a "✓ / 1 aviso / 2 erros" badge and a
+ *    collapse toggle;
+ *  - the sticky action bar shows the pending count and opens the list
+ *    (each item jumps to its field, section or vehicle);
+ *  - the "Resumo do contrato" shows what goes into the PDF.
+ * Uses the same check as "Gerar contrato" (CTContractValidation.checkContract),
+ * debounced through schedule().
+ */
 
 (function (root) {
     "use strict";
@@ -35,9 +28,7 @@
         vehicles: "Viaturas"
     };
 
-    /* ------------------------------------------------------------
-       SECÇÕES RECOLHÍVEIS
-       ------------------------------------------------------------ */
+    // Collapsible sections
 
     function setCollapsed(section, collapsed) {
         section.dataset.collapsed = String(collapsed);
@@ -45,7 +36,7 @@
         toggle?.setAttribute("aria-expanded", String(!collapsed));
     }
 
-    /** Transforma o h2 de cada secção num botão de recolher/expandir com indicador. */
+    // Turns each section h2 into a collapse button with a badge.
     function enhanceSections() {
         $("contractsPanel")?.querySelectorAll("[data-section]").forEach(section => {
             const heading = section.querySelector(":scope > h2");
@@ -69,7 +60,7 @@
 
             const title = document.createElement("span");
             title.className = "section-title";
-            // Mantém os textos que mudam com o modelo (data-text-*) no próprio h2.
+            // Keep the template-dependent texts (data-text-*) on the h2 itself.
             title.append(...heading.childNodes);
 
             toggle.append(chevron, title);
@@ -80,7 +71,6 @@
 
             heading.replaceChildren(toggle, badge);
 
-            // O texto variável (data-text-*) passa para o título.
             ["textPrivate", "textCarwatch", "textMota", "textDefault"].forEach(key => {
                 if (heading.dataset[key] !== undefined) {
                     title.dataset[key] = heading.dataset[key];
@@ -96,16 +86,14 @@
         });
     }
 
-    /** Secção de um alvo ("vehicle:…" é a secção das viaturas). */
+    // "vehicle:…" targets live in the vehicles section.
     function sectionOf(target) {
         if (!target) return null;
         if (target.startsWith("vehicle:")) return $("contractVehicles")?.closest("[data-section]") || null;
         return $(target)?.closest("[data-section]") || null;
     }
 
-    /* ------------------------------------------------------------
-       IR PARA UM PENDENTE
-       ------------------------------------------------------------ */
+    // Jump to a pending item
 
     function reveal(target) {
         if (!target) return;
@@ -133,9 +121,7 @@
         element.classList.add("is-target");
     }
 
-    /* ------------------------------------------------------------
-       DESENHO
-       ------------------------------------------------------------ */
+    // Rendering
 
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -222,9 +208,7 @@
         }));
     }
 
-    /* ------------------------------------------------------------
-       VERIFICAÇÃO
-       ------------------------------------------------------------ */
+    // Checking
 
     async function run() {
         try {
@@ -238,17 +222,17 @@
             renderIssues(result.issues);
             renderSummary(values);
         } catch (error) {
-            console.error("[Cartrack Contratos] Erro na revisão do contrato:", error);
+            console.error("[Cartrack Contracts] Contract review failed:", error);
         }
     }
 
-    /** Agenda uma nova verificação (várias alterações seguidas = uma só). */
+    // Debounced: a burst of changes runs one check.
     function schedule(delay = 300) {
         clearTimeout(timer);
         timer = setTimeout(() => { running = running.then(run); }, delay);
     }
 
-    /** Verifica já (ex.: antes de mostrar a lista). */
+    // Check right away (e.g. before opening the list).
     function now() {
         clearTimeout(timer);
         running = running.then(run);
@@ -271,7 +255,7 @@
             toggle.setAttribute("aria-expanded", String(open));
         });
 
-        // Qualquer alteração nos campos do painel volta a verificar.
+        // Any change in the panel triggers a new check.
         $("contractsPanel")?.addEventListener("input", () => schedule());
         $("contractsPanel")?.addEventListener("change", () => schedule());
     }

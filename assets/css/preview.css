@@ -1,19 +1,9 @@
-/* ==================================================
-   CARTRACK PROPOSAL GENERATOR
-   Estilos da pré-visualização das propostas
-   ================================================== */
+/* Proposal preview page */
 
-
-/* ==================================================
-   CONFIGURAÇÕES GERAIS
-   ================================================== */
-
-/* Garante que padding e border são incluídos nas dimensões. */
 * {
     box-sizing: border-box;
 }
 
-/* Estilo base da página. */
 body {
     margin: 0;
     background: #e9ebed;
@@ -21,12 +11,8 @@ body {
     color: #222;
 }
 
+/* Top bar */
 
-/* ==================================================
-   BARRA SUPERIOR
-   ================================================== */
-
-/* Barra fixa no topo durante a navegação. */
 .bar {
     position: sticky;
     top: 0;
@@ -42,29 +28,22 @@ body {
     padding: 12px 24px;
 }
 
-/* Identificação da marca. */
 .bar b {
     letter-spacing: 1px;
 }
 
-/* Indicador de estado da pré-visualização. */
 .live {
     font-size: 12px;
     color: #39734a;
 }
 
-/* Nome do modelo de proposta selecionado. */
 #tplName {
     color: #e96725;
     font-weight: bold;
 }
 
+/* Notices */
 
-/* ==================================================
-   AVISOS E INFORMAÇÕES
-   ================================================== */
-
-/* Caixa de aviso apresentada ao utilizador. */
 .warn {
     max-width: 820px;
     margin: 12px auto 0;
@@ -78,7 +57,7 @@ body {
     font-size: 13px;
 }
 
-/* Informação complementar sobre valores aproximados. */
+/* Note about approximate values */
 .approx {
     max-width: 820px;
     margin: 12px auto 0;
@@ -88,18 +67,14 @@ body {
     text-align: center;
 }
 
+/* Layout */
 
-/* ==================================================
-   ESTRUTURA PRINCIPAL
-   ================================================== */
-
-/* Área central onde são apresentadas as páginas. */
 main {
     max-width: 820px;
     margin: 14px auto 40px;
 }
 
-/* Folha individual da proposta. */
+/* One proposal sheet */
 .sheet {
     background: #fff;
     box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
@@ -111,12 +86,8 @@ main {
     font-size: 14.5px;
 }
 
+/* Cover */
 
-/* ==================================================
-   CAPA DA PROPOSTA
-   ================================================== */
-
-/* Estrutura e alinhamento da capa. */
 .cover {
     min-height: 420px;
     border-top: 10px solid #e75b21;
@@ -126,7 +97,6 @@ main {
     justify-content: center;
 }
 
-/* Título principal da capa. */
 .cover h1 {
     margin: 0 0 4px;
 
@@ -134,7 +104,6 @@ main {
     letter-spacing: 2px;
 }
 
-/* Subtítulo ou identificação do serviço. */
 .cover .tag {
     margin-bottom: 34px;
 
@@ -144,7 +113,7 @@ main {
     font-size: 12px;
 }
 
-/* Grelha dos campos de identificação do cliente. */
+/* Client fields grid */
 .cover dl {
     display: grid;
     grid-template-columns: 110px 1fr;
@@ -154,7 +123,6 @@ main {
     font-size: 15px;
 }
 
-/* Rótulos dos campos da capa. */
 .cover dt {
     padding-top: 3px;
 
@@ -164,24 +132,18 @@ main {
     letter-spacing: 1px;
 }
 
-/* Valores dos campos da capa. */
 .cover dd {
     margin: 0;
     font-weight: bold;
 }
 
+/* Text and headings */
 
-/* ==================================================
-   TEXTO E TÍTULOS
-   ================================================== */
-
-/* Parágrafos do documento. */
 .sheet p {
     margin: 0 0 12px;
     text-align: justify;
 }
 
-/* Títulos de secção. */
 .sheet h2 {
     margin: 22px 0 8px;
 
@@ -189,7 +151,6 @@ main {
     font-size: 18px;
 }
 
-/* Subtítulos de secção. */
 .sheet h3 {
     margin: 16px 0 6px;
 
@@ -197,28 +158,19 @@ main {
     font-size: 15px;
 }
 
+/* Lists */
 
-/* ==================================================
-   LISTAS
-   ================================================== */
-
-/* Lista principal. */
 .sheet ul {
     margin: 0 0 12px;
     padding-left: 24px;
 }
 
-/* Espaçamento entre os elementos da lista. */
 .sheet li {
     margin: 0 0 2px;
 }
 
+/* Service tables */
 
-/* ==================================================
-   TABELAS DE SERVIÇOS
-   ================================================== */
-
-/* Estrutura geral das tabelas. */
 .sheet table {
     width: 100%;
     margin: 12px 0 18px;
@@ -229,46 +181,38 @@ main {
     font-size: 13px;
 }
 
-/* Células das tabelas. */
 .sheet td {
     border: 1px solid #fff;
     padding: 5px 7px;
     vertical-align: top;
 }
 
-/* Remove margens internas dos elementos nas células. */
 .sheet td div {
     margin: 0;
 }
 
-/* Alinhamento dos subpontos dentro das células. */
+/* sub-points inside cells */
 .sheet td .li {
     padding-left: 14px;
     text-indent: -14px;
 }
 
-/* Centralização horizontal e vertical das células. */
 .sheet td.c {
     text-align: center !important;
     vertical-align: middle !important;
 }
 
-/* Alinhamento vertical ao centro. */
 .sheet td.m {
     vertical-align: middle;
 }
 
+/* Notes */
 
-/* ==================================================
-   NOTAS ADICIONAIS
-   ================================================== */
-
-/* Estilo para notas em itálico. */
 .note-i {
     font-style: italic;
 }
 
-/* Notas externas à tabela, apresentadas abaixo dos serviços. */
+/* notes under the service table */
 .sheet p.external-note {
     margin: 3px 0 8px;
 
@@ -277,39 +221,31 @@ main {
     text-align: justify;
 }
 
-
-/* ==================================================
-   IMPRESSÃO
-   ================================================== */
+/* Print */
 
 @media print {
 
-    /* Remove o fundo cinzento na impressão. */
     body {
         background: #fff;
     }
 
-    /* Ajusta a barra superior para impressão. */
     .bar {
         position: static;
         padding: 0 0 8px;
         border-bottom: 1px solid #ddd;
     }
 
-    /* Oculta elementos que não devem aparecer no documento impresso. */
     .live,
     .warn,
     .approx {
         display: none !important;
     }
 
-    /* Remove as limitações de largura da página. */
     main {
         max-width: none;
         margin: 0;
     }
 
-    /* Ajusta cada folha para impressão. */
     .sheet {
         box-shadow: none;
         margin: 0;
@@ -317,18 +253,14 @@ main {
         page-break-after: always;
     }
 
-    /* Evita uma página em branco depois da última folha. */
+    /* no blank page after the last sheet */
     .sheet:last-child {
         page-break-after: auto;
     }
 }
 
-
-/* ==================================================
-   MODO ESCURO (js/core/theme.js)
-   Só muda o que está à volta das folhas: as folhas
-   continuam brancas, como o documento Word final.
-   ================================================== */
+/* Dark mode only changes the surroundings; sheets stay white like the
+   final Word document. */
 
 @media screen {
     [data-theme="dark"] {

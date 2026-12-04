@@ -2,35 +2,29 @@
 <html lang="pt-PT">
 
 <head>
-    <!-- Configuração da codificação e da apresentação em dispositivos. -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <!-- Título apresentado no separador do navegador. -->
     <title>Cartrack | Gerador de Documentos</title>
 
-    <!-- Estilos: base/layout e componentes (documentos, viaturas, modal). -->
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/components.css">
     <link rel="stylesheet" href="assets/css/theme-dark.css">
     <link rel="stylesheet" href="assets/css/sharing.css">
 
-    <!-- Tema aplicado antes de desenhar a página (evita o "flash" claro). -->
+    <!-- Theme set before first paint (no light flash). -->
     <script src="js/core/theme.js"></script>
 </head>
 
 <body>
 
-    <!-- ==================================================
-         CABEÇALHO
-         ================================================== -->
+    <!-- Header -->
     <header>
 
-        <!-- Identidade visual da extensão. As definições estão disponíveis na navegação. -->
         <div class="brand-row">
             <div class="brand">CARTRACK</div>
 
-            <!-- Modo claro/escuro (js/core/theme.js). Por defeito segue o Chrome/sistema. -->
+            <!-- Light/dark toggle (js/core/theme.js), follows the system by default. -->
             <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false"
                     title="Mudar para modo escuro" aria-label="Mudar para modo escuro">
                 <span class="theme-icon" aria-hidden="true">☾</span>
@@ -40,16 +34,10 @@
     </header>
 
 
-    <!-- ==================================================
-         CONTEÚDO PRINCIPAL
-         ================================================== -->
     <main>
 
-        <!-- ==============================================
-             CONFIGURAÇÃO DA ASSINATURA
-             ============================================== -->
+        <!-- Signature settings -->
 
-        <!-- Painel oculto que permite editar os dados do utilizador. -->
         <section
             id="profileEditor"
             class="panel profile-panel"
@@ -58,7 +46,6 @@
 
             <h2>Editar assinatura</h2>
 
-            <!-- Nome utilizado na assinatura dos documentos. -->
             <label>
                 Nome completo
                 <input
@@ -68,7 +55,6 @@
                 >
             </label>
 
-            <!-- Número de telemóvel utilizado na assinatura. -->
             <label>
                 Telemóvel
                 <input
@@ -78,7 +64,6 @@
                 >
             </label>
 
-            <!-- Guarda os dados atualizados da assinatura. -->
             <button
                 id="saveProfile"
                 class="secondary"
@@ -90,10 +75,7 @@
         </section>
 
 
-        <!-- ==============================================
-             MODELOS DE MENSAGEM (js/sharing/sharing.js)
-             Também na vista Config.
-             ============================================== -->
+        <!-- Message templates (js/sharing/sharing.js), shown under Settings -->
         <section id="shareTemplatesEditor" class="panel share-editor" hidden>
 
             <h2>Modelos de mensagem</h2>
@@ -179,11 +161,8 @@
         </section>
 
 
-        <!-- ==============================================
-             NAVEGAÇÃO PRINCIPAL
-             ============================================== -->
+        <!-- Main navigation -->
 
-        <!-- Alterna entre o gerador de propostas e contratos. -->
         <nav class="main-tabs app-navigation" aria-label="Navegação principal">
             <button id="tabDashboard" class="main-tab active" type="button" aria-selected="true">
                 <span class="nav-glyph" aria-hidden="true">⌂</span><span>Início</span>
@@ -233,38 +212,30 @@
         </section>
 
 
-        <!-- ==================================================
-             ABA DE PROPOSTAS
-             ================================================== -->
+        <!-- Proposals -->
         <div id="proposalsPanel" hidden>
 
-            <!-- ==============================================
-                 INFORMAÇÃO INICIAL
-                 ============================================== -->
 
-            <!-- Explicação sobre o funcionamento do gerador. -->
             <p class="hint">
                 Escolhe o modelo, preenche os dados do cliente e configura os serviços.
                 Os dados ficam guardados automaticamente enquanto trabalhas no CRM.
             </p>
 
 
-            <!-- ==============================================
-                 MODELO DE PROPOSTA
-                 ============================================== -->
+            <!-- Proposal template -->
 
             <section class="panel">
 
                 <h2>Modelo de proposta</h2>
 
-                <!-- Lista de modelos disponíveis, preenchida pelo JavaScript. -->
+                <!-- filled by proposal-form.js -->
                 <label>
                     Tipo de proposta
                     <select id="template"></select>
                 </label>
 
-                <!-- Propostas fechadas (documento sempre igual para todos): não se geram aqui,
-                     só se envia a mensagem; o PDF anexa-se à mão (js/sharing/). -->
+                <!-- Fixed proposals (same document for everyone) aren't generated here, we
+                     only send the message; the PDF is attached by hand (js/sharing/). -->
                 <div class="fixed-proposals">
                     <span class="fixed-proposals-title">Propostas de particulares <small>(documento fixo, anexa-se à mão)</small></span>
                     <div class="fixed-proposals-buttons">
@@ -284,15 +255,12 @@
             </section>
 
 
-            <!-- ==============================================
-                 DADOS DO CLIENTE
-                 ============================================== -->
+            <!-- Client -->
 
             <section class="panel">
 
                 <h2>Dados do cliente</h2>
 
-                <!-- Importa os dados disponíveis na aba do CRM. -->
                 <button
                     id="importCrm"
                     class="secondary"
@@ -301,7 +269,6 @@
                     ↻ Importar da aba do CRM
                 </button>
 
-                <!-- Nome da empresa ou do cliente particular. -->
                 <label id="companyLabel">
                     Nome da empresa
                     <input
@@ -310,10 +277,7 @@
                     >
                 </label>
 
-                <!--
-                    Permite definir o tipo de cliente nos modelos Vision.
-                    A opção automática identifica empresas através da designação.
-                -->
+                <!-- Client type for Vision templates; auto detects companies by name. -->
                 <label id="clientTypeLabel" hidden>
                     Tipo de cliente
                     <select id="clientType">
@@ -323,17 +287,14 @@
                     </select>
                 </label>
 
-                <!-- Informação complementar sobre o tipo de cliente. -->
                 <div class="small" id="clientTypeHint" hidden></div>
 
-                <!-- Tratamento automático da saudação. -->
                 <input
                     type="hidden"
                     id="greeting"
                     value="auto"
                 >
 
-                <!-- Número de identificação fiscal do cliente. -->
                 <label id="nifLabel">
                     NIF
                     <input
@@ -343,7 +304,6 @@
                     >
                 </label>
 
-                <!-- Nome da pessoa de contacto. -->
                 <label id="contactLabel">
                     Contacto
                     <input
@@ -352,7 +312,6 @@
                     >
                 </label>
 
-                <!-- Data de emissão da proposta. -->
                 <label>
                     Data
                     <input
@@ -361,7 +320,6 @@
                     >
                 </label>
 
-                <!-- Quantidade de viaturas abrangidas pela proposta. -->
                 <label id="countLabel">
                     Quantidade de viaturas
                     <input
@@ -376,35 +334,30 @@
             </section>
 
 
-            <!-- ==============================================
-                 SERVIÇOS E PREÇOS
-                 ============================================== -->
+            <!-- Services and prices -->
 
             <section class="panel">
 
                 <h2>Serviços e preços</h2>
 
-                <!-- Instruções para editar e organizar os serviços. -->
                 <p class="small">
                     Podes alterar, reordenar (▲ ▼), remover (com "Desfazer") ou adicionar
                     linhas e sub-pontos. Os preços são formatados automaticamente
                     (ex.: 9,00 €). A quantidade aparece uma só vez na tabela. Nas propostas de empresas começa-se pela localização e junta-se o resto em "Adicionar serviço adicional" (os que precisam de CAN-BUS trazem-na automaticamente).
                 </p>
 
-                <!-- Área onde o JavaScript apresenta as linhas de serviços. -->
+                <!-- rendered by proposal-services.js -->
                 <div id="services"></div>
 
-                <!-- Menu de serviços predefinidos. -->
                 <label id="presetLabel">
                     Adicionar serviço adicional
 
-                    <!-- Opções preenchidas por proposal-form.js conforme o modelo. -->
+                    <!-- options filled by proposal-form.js per template -->
                     <select id="servicePreset">
                         <option value="">Seleciona um serviço…</option>
                     </select>
                 </label>
 
-                <!-- Adiciona uma linha de serviço personalizada. -->
                 <button
                     id="addRow"
                     class="secondary"
@@ -416,15 +369,12 @@
             </section>
 
 
-            <!-- ==============================================
-                 CONDIÇÕES DO CONTRATO
-                 ============================================== -->
+            <!-- Conditions -->
 
             <section class="panel">
 
                 <h2>Condições do contrato</h2>
 
-                <!-- Define o período inicial de fidelização. -->
                 <label>
                     Período inicial de fidelização
 
@@ -437,37 +387,30 @@
             </section>
 
 
-            <!-- ==============================================
-                 ESTADO E AÇÕES DAS PROPOSTAS
-                 ============================================== -->
+            <!-- Status and actions -->
 
-            <!-- Barra fixa de ações: estado, ação principal primeiro, "Limpar" afastado. -->
+            <!-- Sticky action bar: status, primary action first, "Limpar" kept apart. -->
             <div class="action-bar" id="proposalActions">
 
-                <!-- Mensagens de estado, gravação e validação. -->
                 <div class="status" id="status" role="status" aria-live="polite">
                     Os dados são guardados automaticamente neste Chrome.
                 </div>
 
-                <!-- Gera o documento Word preenchido. -->
                 <button id="generate" type="button">
                     Gerar documento Word preenchido
                 </button>
 
                 <div class="action-secondary">
-                    <!-- Abre a pré-visualização da proposta. -->
                     <button id="preview" class="secondary" type="button">
                         <span aria-hidden="true">▢</span> Pré-visualizar
                     </button>
 
-                    <!-- Passa os dados desta proposta para um contrato Empresa / Frota. -->
                     <button id="proposalToContract" class="secondary" type="button"
                             title="Criar um contrato Empresa / Frota com os dados desta proposta">
                         <span aria-hidden="true">▣</span> Criar contrato
                     </button>
                 </div>
 
-                <!-- Envio da proposta pelo MiCRM / WhatsApp (js/sharing/). -->
                 <div class="action-secondary action-share">
                     <button id="shareProposalCrm" class="secondary" type="button"
                             title="Preencher o email na ficha do lead no MiCRM (não envia)">
@@ -479,7 +422,6 @@
                     </button>
                 </div>
 
-                <!-- Limpa os dados da proposta atual (pede confirmação). -->
                 <button class="danger-outline" id="clear" type="button">
                     Limpar proposta
                 </button>
@@ -487,12 +429,9 @@
             </div>
 
         </div>
-        <!-- FIM DA ABA DE PROPOSTAS -->
 
 
-        <!-- ==================================================
-             ABA DE CONTRATOS
-             ================================================== -->
+        <!-- Contracts -->
         <div id="contractsPanel" hidden>
 
             <p class="hint">
@@ -501,9 +440,7 @@
             </p>
 
 
-            <!-- ==============================================
-                MODELO DE CONTRATO
-                ============================================== -->
+            <!-- Contract template -->
 
             <section class="panel" data-section="model">
 
@@ -529,9 +466,7 @@
 
             </section>
 
-<!-- ==============================================
-    IMPORTAÇÃO DE DOCUMENTOS
-    ============================================== -->
+<!-- Document import -->
 
 <section class="panel document-ai-panel" data-section="documents">
 
@@ -581,9 +516,7 @@
 
 </section>
 
-            <!-- ==============================================
-                DADOS DO CLIENTE
-                ============================================== -->
+            <!-- Client -->
 
             <section class="panel contract-client-panel" data-section="client">
 
@@ -605,7 +538,7 @@
                 <div class="contract-data-group">
                     <h3 data-text-private="Dados do cliente">Dados da empresa</h3>
 
-                    <!-- Empresa / Frota também serve particulares (ex.: instalação Vision). -->
+                    <!-- Empresa / Frota is also used for private clients (e.g. a Vision install). -->
                     <label data-templates="fleet">
                         Tipo de cliente
                         <select id="contractClientType">
@@ -641,7 +574,7 @@
                         <input id="contractEmail" type="email" placeholder="E-mail">
                     </label>
 
-                    <!-- Contactos de emergência (contract-emergency.js) -->
+                    <!-- Emergency contacts (contract-emergency.js) -->
                     <div class="emergency-contacts">
                         <span class="emergency-contacts-title">Contactos de emergência</span>
                         <p class="small" data-text-private="O cliente entra automaticamente como 1.º contacto (primeiro e último nome, o seu telefone, &quot;TITULAR&quot;). O contrato tem 3 linhas.">
@@ -693,9 +626,7 @@
             </section>
 
 
-    <!-- ==============================================
-        CONDIÇÕES DO CONTRATO
-        ============================================== -->
+    <!-- Contract conditions -->
 
     <section class="panel contract-conditions-panel" data-templates="fleet" data-section="conditions">
 
@@ -709,7 +640,7 @@
             </select>
         </label>
 
-        <!-- Serviço por defeito e valor mensal por viatura, lado a lado -->
+        <!-- default service and monthly price per vehicle -->
         <span class="contract-field-title">Serviço por defeito · valor mensal por viatura</span>
         <div class="contract-line contract-line-main">
             <select id="contractDefaultService" aria-label="Serviço por defeito das viaturas"></select>
@@ -721,13 +652,13 @@
         </div>
         <small id="contractDefaultPriceHint" class="contract-price-hint" hidden></small>
 
-        <!-- Outros serviços escolhidos nas viaturas (contract-conditions.js) -->
+        <!-- other services picked on the vehicle cards (contract-conditions.js) -->
         <div id="contractServicePrices"></div>
 
-        <!-- Vision: instalação, câmaras extra e sensor de porta (contract-conditions.js) -->
+        <!-- Vision: installation, extra cameras, door sensor (contract-conditions.js) -->
         <fieldset id="contractVisionOptions" class="contract-extras contract-vision" hidden></fieldset>
 
-        <!-- Serviços adicionais (contract-conditions.js) -->
+        <!-- add-ons (contract-conditions.js) -->
         <fieldset class="contract-extras">
             <legend>Serviços adicionais</legend>
             <div id="contractExtras"></div>
@@ -746,9 +677,7 @@
     </section>
 
 
-    <!-- ==============================================
-        CONDIÇÕES DOS PARTICULARES (contract-private-conditions.js)
-        ============================================== -->
+    <!-- Private client conditions (contract-private-conditions.js) -->
 
     <section class="panel contract-conditions-panel" data-templates="carwatch mota" data-section="conditions" hidden>
 
@@ -760,9 +689,7 @@
     </section>
 
 
-    <!-- ==============================================
-        DADOS DAS VIATURAS
-        ============================================== -->
+    <!-- Vehicles -->
 
     <section class="panel" data-section="vehicles">
 
@@ -774,7 +701,7 @@
             preencher ou corrigir os dados manualmente.
         </p>
 
-        <!-- Recolher/expandir e "Aplicar a todas" (contract-vehicles.js) -->
+        <!-- collapse/expand and "Aplicar a todas" (contract-vehicles.js) -->
         <div id="contractVehicleBulk" class="vehicle-bulk" hidden></div>
 
         <div id="contractVehicles"></div>
@@ -790,9 +717,7 @@
     </section>
 
 
-            <!-- ==============================================
-                RESUMO DO CONTRATO (contract-review.js)
-                ============================================== -->
+            <!-- Contract summary (contract-review.js) -->
 
             <section class="panel contract-summary" data-section="summary">
                 <h2>Resumo do contrato</h2>
@@ -801,13 +726,11 @@
             </section>
 
 
-            <!-- ==============================================
-                BARRA FIXA: PENDENTES, ESTADO E GERAÇÃO
-                ============================================== -->
+            <!-- Sticky bar: pending items, status, generate -->
 
             <div class="action-bar" id="contractActions">
 
-                <!-- Pendentes (erros e avisos); cada um leva ao campo. -->
+                <!-- pending errors/warnings, each one jumps to its field -->
                 <div class="action-issues">
                     <button id="contractIssuesToggle" class="issues-toggle" type="button"
                             aria-expanded="false" aria-controls="contractIssueList">
@@ -820,7 +743,7 @@
                     Importa os dados do CRM ou preenche os campos manualmente.
                 </div>
 
-                <!-- Comprimido: PDF achatado, não editável. Editável: formulário do modelo. -->
+                <!-- Comprimido = flattened PDF; Editável = the template form stays fillable. -->
                 <div class="action-secondary action-generate">
                     <button id="generateContract" type="button"
                             title="PDF comprimido e não editável (os campos passam a fazer parte da página)">
@@ -832,7 +755,7 @@
                     </button>
                 </div>
 
-                <!-- Ver o contrato antes de o descarregar / juntar contrato e documentos num só PDF. -->
+                <!-- preview before download / contract + documents in one PDF -->
                 <div class="action-secondary action-preview">
                     <button id="previewContract" class="secondary" type="button"
                             title="Ver o contrato (comprimido) dentro da extensão antes de o descarregar">
@@ -844,7 +767,7 @@
                     </button>
                 </div>
 
-                <!-- Envio do contrato / pedido de documentos pelo MiCRM ou WhatsApp (js/sharing/). -->
+                <!-- send the contract or ask for documents via MiCRM / WhatsApp (js/sharing/) -->
                 <div class="action-secondary action-share">
                     <button id="shareContractCrm" class="secondary" type="button"
                             title="Preencher o email na ficha do lead no MiCRM (não envia)">
@@ -863,12 +786,11 @@
             </div>
 
         </div>
-        <!-- FIM DA ABA DE CONTRATOS -->
     </main>
 
 
-    <!-- Janela "Enviar" pelo MiCRM / WhatsApp (js/sharing/sharing.js).
-         Fica antes do modal de confirmação para este aparecer por cima. -->
+    <!-- Share sheet (js/sharing/sharing.js). Placed before the confirm modal so
+         the modal stacks on top. -->
     <div id="shareSheet" class="ct-modal-backdrop share-backdrop" hidden>
         <section class="share-sheet" role="dialog" aria-modal="true" aria-labelledby="shareHeading">
 
@@ -946,7 +868,7 @@
         </section>
     </div>
 
-    <!-- Janela de confirmação interna da extensão (texto definido por js/core/dialog.js) -->
+    <!-- Confirm modal (text set by js/core/dialog.js) -->
     <div id="ctConfirmModal" class="ct-modal-backdrop" hidden>
         <section class="ct-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="ctConfirmTitle" aria-describedby="ctConfirmText">
             <div class="ct-confirm-icon" aria-hidden="true">!</div>
@@ -959,7 +881,7 @@
         </section>
     </div>
 
-    <!-- Pré-visualização do contrato / pacote do cliente (js/contracts/contract-preview.js). -->
+    <!-- Contract / client package preview (js/contracts/contract-preview.js) -->
     <div id="ctPdfPreview" class="ct-modal-backdrop" hidden>
         <section class="ct-preview-modal" role="dialog" aria-modal="true" aria-labelledby="ctPreviewTitle">
             <header class="ct-preview-header">
@@ -975,19 +897,15 @@
         </section>
     </div>
 
-    <!-- ==================================================
-         BIBLIOTECAS E SCRIPTS
-         Scripts clássicos (sem ES modules), por ordem de dependência.
-         Cada ficheiro regista um objeto global CT*; só o app.js
-         executa o arranque.
-         ================================================== -->
+    <!-- Classic scripts (no ES modules) in dependency order. Each file registers a
+         CT* global; only app.js starts things. -->
 
-    <!-- Bibliotecas externas (DOCX, OCR e preenchimento de PDF, locais). O PDF.js é importado a pedido. -->
+    <!-- Bundled libraries (DOCX, OCR, PDF filling). PDF.js is imported on demand. -->
     <script src="lib/jszip.min.js"></script>
     <script src="lib/tesseract/tesseract.min.js"></script>
     <script src="lib/pdf-lib.min.js"></script>
 
-    <!-- Core: utilitários e serviços partilhados -->
+    <!-- Core -->
     <script src="js/core/catalog.js"></script>
     <script src="js/core/utils.js"></script>
     <script src="js/core/formatters.js"></script>
@@ -999,19 +917,19 @@
     <script src="js/core/crm.js"></script>
     <script src="js/core/navigation.js"></script>
 
-    <!-- Propostas: regras e dados (partilhados com preview.html) -->
+    <!-- Proposals: rules and data (shared with preview.html) -->
     <script src="js/proposals/proposal-pricing.js"></script>
     <script src="js/proposals/proposal-greeting.js"></script>
     <script src="js/proposals/proposal-templates.js"></script>
     <script src="js/proposals/proposal-rules.js"></script>
     <script src="js/proposals/proposal-store.js"></script>
     <script src="js/proposals/proposal-generator.js"></script>
-    <!-- Propostas: interface -->
+    <!-- Proposals: UI -->
     <script src="js/proposals/proposal-services.js"></script>
     <script src="js/proposals/proposal-form.js"></script>
     <script src="js/proposals/proposals.js"></script>
 
-    <!-- Documentos: leitura, OCR, classificação e interpretação -->
+    <!-- Documents: reading, OCR, classification, parsing -->
     <script src="js/documents/document-ocr.js"></script>
     <script src="js/documents/document-reader.js"></script>
     <script src="js/documents/dua-ocr.js"></script>
@@ -1024,7 +942,7 @@
     <script src="js/documents/document-list.js"></script>
     <script src="js/documents/document-ai.js"></script>
 
-    <!-- Contratos -->
+    <!-- Contracts -->
     <script src="js/contracts/contract-services.js"></script>
     <script src="js/contracts/contract-validation.js"></script>
     <script src="js/contracts/contract-conditions.js"></script>
@@ -1041,18 +959,18 @@
     <script src="js/contracts/contract-review.js"></script>
     <script src="js/contracts/contracts.js"></script>
 
-    <!-- Envio pelo MiCRM / WhatsApp -->
+    <!-- Sharing (MiCRM / WhatsApp) -->
     <script src="js/sharing/share-templates.js"></script>
     <script src="js/sharing/share-store.js"></script>
     <script src="js/sharing/share-crm.js"></script>
     <script src="js/sharing/share-whatsapp.js"></script>
     <script src="js/sharing/sharing.js"></script>
 
-    <!-- Dashboard e definições -->
+    <!-- Dashboard and settings -->
     <script src="js/dashboard/dashboard.js"></script>
     <script src="js/settings/settings.js"></script>
 
-    <!-- Arranque (sempre o último) -->
+    <!-- Boot (always last) -->
     <script src="js/core/app.js"></script>
 
 </body>

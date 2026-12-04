@@ -1,24 +1,14 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / PRÉ-VISUALIZAÇÃO DO PDF
-
-   Mostra um PDF gerado (contrato ou pacote do cliente) dentro da
-   extensão, página a página (PDF.js), antes de o descarregar.
-   O HTML do modal está no fim do sidepanel.html (#ctPdfPreview).
-
-   - Clicar numa página amplia-a (e volta ao tamanho normal).
-   - "Descarregar" grava exatamente o ficheiro pré-visualizado.
-   - Fechar (botão, Escape ou clique fora) não descarrega nada.
-
-   Depende de: CTDocumentReader (PDF.js), CTUtils
-   Global exposto: CTContractPreview
-   ============================================================ */
+// In-extension PDF preview (contract or client package) rendered with
+// PDF.js before downloading. Modal markup: #ctPdfPreview in sidepanel.html.
+// Click a page to zoom. "Descarregar" saves exactly the previewed bytes;
+// closing never downloads anything.
 
 (function (root) {
     "use strict";
 
     const { $, downloadBlob } = root.CTUtils;
 
-    let session = 0;   // cada abertura invalida a renderização da anterior
+    let session = 0;   // bumped on every open so an older render stops
 
     async function renderPages(bytes, container, current) {
         const pdfjs = await root.CTDocumentReader.loadPdfJs();
@@ -29,7 +19,7 @@
             const info = $("ctPreviewInfo");
             if (info) info.textContent = `${pdf.numPages} página(s)`;
 
-            // Resolução suficiente para ler ampliado (2× a largura visível).
+            // Render at 2x the visible width so zoomed pages stay sharp.
             const target = Math.max(600, container.clientWidth * 2 * (window.devicePixelRatio || 1));
 
             for (let number = 1; number <= pdf.numPages; number++) {
@@ -62,7 +52,7 @@
 
     /**
      * options: { bytes: Uint8Array, fileName, title, note, downloadLabel }
-     * Resolve com true se o utilizador descarregou o ficheiro, false se fechou.
+     * Resolves true if the user downloaded, false if they closed it.
      */
     function show({ bytes, fileName, title, note = "", downloadLabel = "Descarregar" }) {
         const modal = $("ctPdfPreview");
@@ -70,7 +60,7 @@
         const download = $("ctPreviewDownload");
         const close = $("ctPreviewClose");
 
-        // Sem o HTML do modal, descarrega diretamente (comportamento antigo).
+        // No modal markup: download directly, like before.
         if (!modal || !pages || !download || !close) {
             downloadBlob(new Blob([bytes], { type: "application/pdf" }), fileName);
             return Promise.resolve(true);
@@ -95,7 +85,7 @@
         download.focus();
 
         renderPages(bytes, pages, current).catch(error => {
-            console.error("[Cartrack Pré-visualização]", error);
+            console.error("[Cartrack Preview]", error);
             if (current !== session) return;
             const message = document.createElement("p");
             message.className = "ct-preview-error";
@@ -106,7 +96,7 @@
 
         return new Promise(resolve => {
             function finish(downloaded) {
-                session++;   // interrompe a renderização em curso
+                session++;   // stop the render in progress
                 modal.hidden = true;
                 pages.replaceChildren();
                 download.removeEventListener("click", onDownload);

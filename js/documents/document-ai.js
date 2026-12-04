@@ -1,26 +1,14 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / IMPORTAÇÃO E ANÁLISE (orquestrador)
-
-   Fluxo de cada documento da sessão:
-   1. Leitura do texto (document-reader.js: TXT, DOCX, PDF, OCR).
-   2. Classificação (document-classifier.js).
-   3. PDFs de DUA (ou não identificados): leitura por zonas (dua-ocr.js).
-   4. Interpretação com o parser do tipo (certidão, CC/passaporte,
-      DUA, listagem, IBAN).
-   5. Emissão de um evento com os dados (core/events.js); o módulo
-      de contratos aplica-os e responde com o resultado, que entra
-      no resumo final.
-
-   Mantém a lista de ficheiros da sessão (só em memória; os bytes
-   não são guardados no chrome.storage) e o estado de cada um.
-
-   PRIVACIDADE: tudo é processado localmente; o texto extraído
-   não é guardado nem registado na consola.
-
-   Depende de: CTDocumentReader, CTDocumentClassifier, CTDuaOcr,
-               CT*Parser, CTDocumentList, CTEvents, CTUtils
-   Global exposto: CTDocumentAI
-   ============================================================ */
+/*
+ * Document import pipeline. For each file in the session:
+ *   1. read the text (document-reader.js: TXT, DOCX, PDF, OCR)
+ *   2. classify it (document-classifier.js)
+ *   3. DUA or unknown PDFs: crop-based re-read (dua-ocr.js)
+ *   4. run the parser for that type (certificate, ID, DUA, list, IBAN)
+ *   5. emit an event (core/events.js); contracts applies the data and
+ *      replies, and the reply goes into the final summary.
+ * Files live in memory only (bytes are never written to chrome.storage).
+ * Everything runs locally and extracted text is never stored or logged.
+ */
 
 (function (root) {
     "use strict";
@@ -33,15 +21,13 @@
 
     let selectedFiles = [];
     let isExtracting = false;
-    let queuedRun = false;   // ficheiros adicionados durante uma análise
-    let carriedSummary = ""; // resumo da ronda anterior (quando há fila)
+    let queuedRun = false;   // files added while an analysis was running
+    let carriedSummary = ""; // previous round's summary (when there was a queue)
     const documentStates = new Map();
 
     const PENDING = () => ({ status: "pending", label: "A aguardar processamento" });
 
-    /* ------------------------------------------------------------
-       ESTADO E MENSAGENS
-       ------------------------------------------------------------ */
+    // State and messages
 
     function setStatus(message, isError = false) {
         const status = $("aiDocumentStatus");
@@ -58,7 +44,7 @@
         renderList();
     }
 
-    /** Atualiza a barra de progresso de um ficheiro sem redesenhar a lista. */
+    // Updates one file's progress bar without re-rendering the list.
     function setProgress(file, percent, progressLabel) {
         const state = { ...stateOf(file), progress: percent, progressLabel };
         documentStates.set(file, state);
@@ -66,7 +52,7 @@
         if (progressLabel) setStatus(progressLabel);
     }
 
-    /** Converte o progresso de uma fase (0–100) para o intervalo [from, to]. */
+    // Maps a step's 0–100 progress into [from, to].
     const phase = (file, from, to) => ({ percent, label }) =>
         setProgress(file, from + (to - from) * (Math.max(0, Math.min(100, percent)) / 100), label);
 
@@ -100,9 +86,7 @@
         if (!selectedFiles.length) setStatus("Seleciona ou arrasta documentos para começar.");
     }
 
-    /* ------------------------------------------------------------
-       GESTÃO DA LISTA DE FICHEIROS
-       ------------------------------------------------------------ */
+    // File list
 
     const fileKey = file => `${file.name}:${file.size}:${file.lastModified}`;
 
@@ -129,7 +113,7 @@
         renderList();
         updateSelectionStatus();
 
-        // A análise começa sozinha (só os ficheiros novos).
+        // Analysis starts on its own, new files only.
         if (selectedFiles.length) analyzeAll({ pendingOnly: true });
     }
 
@@ -176,32 +160,24 @@
         setStatus("Documentos removidos da sessão.");
     }
 
-    /* ------------------------------------------------------------
-       INTERPRETAÇÃO POR TIPO
-
-       Cada função interpreta o texto, emite o evento do tipo e
-       espera que o módulo de contratos aplique os dados.
-       Devolve o estado final do cartão:
-       { status, label, error?, notes? }
-       ------------------------------------------------------------ */
+    // Per-type handlers. Each one parses the text, emits its event, waits for
+    // contracts to apply the data and returns the card's final state:
+    // { status, label, error?, notes? }
 
     const PROCESSED = { status: "success", label: "Processado — confirme os dados" };
 
-    /*
-     * Segunda leitura OCR, só para documentos digitalizados/fotografados em
-     * que o IBAN ou o NIF não validou. Tenta cada variante pela ordem e
-     * para na primeira que dá um valor válido:
-     * - alta resolução (Título de Residência: números sobre o fundo de segurança);
-     * - preto e branco (comprovativos com letra fina e cinzenta e tabelas);
-     * - letra engrossada (o mesmo, digitalizações mais claras).
-     */
+    // Second OCR pass, only for scans/photos where the IBAN or NIF didn't
+    // validate. Variants are tried in order until one gives a valid value:
+    //  - high resolution (residence permit digits on the security background)
+    //  - black and white (thin grey print and tables on bank proofs)
+    //  - bold strokes (same, for lighter scans)
     const RETRY_VARIANTS = [
         { maxSide: 4200, filter: "contrast", psm: "3" },
         { maxSide: 2400, filter: "threshold", threshold: 215, psm: "6" },
         { maxSide: 3200, filter: "bold", threshold: 200, psm: "3" }
     ];
 
-    /** Relê o documento até accept(texto) devolver um valor; senão, null. */
+    // Re-reads the file until accept(text) returns something; null otherwise.
     async function retryRead(file, readResult, label, accept) {
         if (!file || !readResult?.scanned) return null;
 
@@ -214,14 +190,14 @@
                 const value = accept(await Reader.reread(file, RETRY_VARIANTS[index]));
                 if (value) return value;
             } catch (error) {
-                console.warn(`[Cartrack Document AI] Segunda leitura falhou (${file.name}):`, error);
+                console.warn(`[Cartrack Document AI] Second OCR pass failed (${file.name}):`, error);
             }
         }
 
         return null;
     }
 
-    /** Emite e converte as respostas dos ouvintes no estado do cartão. */
+    // Emits the event and turns the listeners' replies into a card state.
     async function publish(eventName, detail, fileName) {
         const responses = await emit(eventName, detail);
         const failed = responses.find(response => response && response.ok === false);
@@ -252,7 +228,7 @@
                 confidence: duaConfidence(readResult, crop, vehicle)
             }, metadata.fileName);
 
-            // Declaração de compra (moto/carro ainda sem DUA): traz também o titular.
+            // Purchase declaration (vehicle without a DUA yet) also names the buyer.
             const holder = root.CTIdentityParser?.parseHolder(text);
             if (!holder) return outcome;
 
@@ -316,8 +292,8 @@
             const Parser = root.CTIdentityParser;
             let identity = Parser.parse(text);
 
-            // Rótulo do NIF lido mas número inválido (ex.: Título de Residência
-            // com o fundo de segurança): relê e completa o que faltar.
+            // NIF label is there but the number didn't validate (e.g. residence permit
+            // security background): re-read and fill in whatever is missing.
             if (!identity.nif && identity.kind !== "passport" && Parser.hasNifLabel(text)) {
                 const retried = await retryRead(file, readResult, "A reler o NIF com outras definições", retryText => {
                     const retry = Parser.parse(retryText);
@@ -368,18 +344,14 @@
         }
     };
 
-    /* ------------------------------------------------------------
-       ANÁLISE DE UM DOCUMENTO
-       ------------------------------------------------------------ */
+    // Single document
 
     /**
-     * Confiança OCR por campo do DUA (0–100), ou {} se não houve OCR.
-     *
-     * 1. Confiança das palavras que formam o valor lido (matrícula/modelo),
-     *    nas zonas desse campo (PDF) ou na imagem inteira (fotografia).
-     * 2. Se o valor não aparecer tal e qual (ex.: foi corrigido 0→O),
-     *    usa a confiança da zona (PDF) ou a geral (fotografia) — e, como
-     *    houve correção, normalmente fica abaixo do limite e pede confirmação.
+     * Per-field OCR confidence for a DUA (0–100), or {} when there was no OCR.
+     * Uses the words that make up the plate/model value, from that field's crops
+     * (PDF) or the whole image (photo). If the value isn't in the words as is
+     * (an O/0 fix was applied) it falls back to the crop or overall confidence,
+     * which is usually below the threshold, so the user is asked to confirm.
      */
     function duaConfidence(readResult, crop, vehicle) {
         const Ocr = root.CTOcr;
@@ -409,7 +381,7 @@
 
         const isPdf = Reader.isPdf(file);
 
-        // Leitura: até 80% (PDF) ou 90% (restantes).
+        // Reading gets 80% of the bar for PDFs, 90% otherwise.
         const result = await Reader.read(file, phase(file, 0, isPdf ? 80 : 90));
         let text = String(result.text || "").trim();
 
@@ -418,7 +390,7 @@
         let kind = root.CTDocumentClassifier.classify(text, file.name);
         let crop = null;
 
-        // PDF não identificado ou DUA: tenta a leitura por zonas.
+        // Unknown PDF or DUA: try the crop-based read.
         if (isPdf && (kind === KINDS.DUA || kind === KINDS.UNKNOWN)) {
             try {
                 setState(file, { ...stateOf(file), status: "processing", kind, label: "A melhorar a leitura do PDF" });
@@ -430,7 +402,7 @@
                 crop = cropped;
                 kind = root.CTDocumentClassifier.classify(text, file.name);
             } catch (cropError) {
-                // Sem recortes, mantém-se a extração integral.
+                // No crops, keep the full-page text.
             }
         }
 
@@ -454,15 +426,12 @@
         return { kind, error: outcome.error, notes: outcome.notes || [] };
     }
 
-    /* ------------------------------------------------------------
-       ANÁLISE DE TODOS OS DOCUMENTOS
-       ------------------------------------------------------------ */
+    // All documents
 
     /**
-     * Analisa os documentos da sessão. O botão analisa todos (de novo); ao
-     * adicionar ficheiros a análise começa sozinha só para os que ainda não
-     * foram analisados (pendingOnly). Ficheiros adicionados durante uma
-     * análise ficam em fila e são analisados logo a seguir.
+     * The button re-analyses everything; adding files starts an analysis of the
+     * new ones only (pendingOnly). Files added during a run are queued and
+     * analysed right after.
      */
     async function analyzeAll({ pendingOnly = false } = {}) {
         const button = $("aiExtractDocument");
@@ -492,7 +461,7 @@
         try {
             for (let index = 0; index < targets.length; index++) {
                 const file = targets[index];
-                if (!selectedFiles.includes(file)) continue;   // removido entretanto
+                if (!selectedFiles.includes(file)) continue;   // removed meanwhile
 
                 setStatus(`A analisar ${index + 1} de ${targets.length}: ${file.name}`);
 
@@ -504,7 +473,7 @@
                     notes.push(...result.notes);
 
                 } catch (error) {
-                    console.error(`[Cartrack Document AI] Erro em ${file.name}:`, error);
+                    console.error(`[Cartrack Document AI] Failed on ${file.name}:`, error);
 
                     errors.push(`${file.name}: ${error?.message || "erro de leitura"}`);
                     setState(file, { status: "error", label: "Erro de leitura", progress: 100, progressLabel: "Erro de leitura" });
@@ -521,8 +490,8 @@
                 `${counts[KINDS.UNKNOWN]} não identificado(s)`
             ].join(" · ");
 
-            // Resumo final: contagens, avisos e o que foi aplicado ao contrato.
-            // Se esta ronda veio de ficheiros em fila, mantém o resumo da ronda anterior.
+            // Final summary: counts, warnings and what was applied to the contract.
+            // If this round came from queued files, keep the previous round's summary.
             setStatus(
                 (carriedSummary ? carriedSummary + "\n\n" : "") +
                 summary +
@@ -544,7 +513,7 @@
 
             renderList();
 
-            // Ficheiros que chegaram durante a análise.
+            // Files that arrived during the analysis.
             if (queuedRun) {
                 queuedRun = false;
                 carriedSummary = $("aiDocumentStatus")?.textContent || "";
@@ -553,9 +522,7 @@
         }
     }
 
-    /* ------------------------------------------------------------
-       INICIALIZAÇÃO
-       ------------------------------------------------------------ */
+    // Init
 
     function init() {
         const input = $("aiDocumentFile");
@@ -588,11 +555,10 @@
 
     root.CTDocumentAI = {
         init,
-        /** Analisa os documentos da sessão (o mesmo que o botão). */
+        // Same as the button.
         analyze: analyzeAll,
-        /** Remove todos os documentos da sessão. */
         clear,
-        /** Ficheiros da sessão, pela ordem da lista, com o tipo reconhecido (se já analisados). */
+        // Session files in list order, with the detected type once analysed.
         files: () => selectedFiles.map(file => ({ file, kind: stateOf(file).kind || null }))
     };
 

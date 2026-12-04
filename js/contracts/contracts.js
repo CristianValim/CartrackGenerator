@@ -1,28 +1,14 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / CONTROLADOR DO MÓDULO
-
-   Liga a vista "Contratos":
-   - recebe os dados extraídos pelo módulo de documentos
-     (Certidão, DUA, listagem de viaturas, IBAN) e aplica-os;
-   - importação do CRM, adicionar viatura e limpar dados
-     (com o modal de confirmação da extensão).
-
-   - modelo de contrato (Empresa/Frota, Carwatch, Mota): mostra
-     os painéis e textos de cada modelo (com confirmação se as
-     viaturas não couberem no novo modelo);
-   - "Criar contrato a partir desta proposta" (evento das propostas);
-   - revisão contínua e resumo (contract-review.js);
-   - geração do contrato PDF (AcroForm) depois de verificados
-     os dados (erros impedem; avisos pedem confirmação).
-
-   Depende de: CTContractForm, CTContractVehicles, CTEvents,
-               CTCrm, CTDialog, CTUtils, CTContractValidation,
-               CTContractRegistry, CTContractGen, CTSettings,
-               CTContractConditions, CTContractPrivateConditions,
-               CTContractServices, CTContractEmergency, CTContractReview,
-               CTContractFromProposal
-   Global exposto: CTContracts
-   ============================================================ */
+/*
+ * Contracts view controller:
+ *  - applies data coming from the documents module (certificate, ID, DUA,
+ *    vehicle list, IBAN);
+ *  - CRM import, add vehicle, clear (with the confirm modal);
+ *  - contract template (Empresa/Frota, Carwatch, Mota): shows the right
+ *    panels and texts, asks first if the vehicles won't fit the new template;
+ *  - "Criar contrato a partir desta proposta" (event from proposals);
+ *  - live review and summary (contract-review.js);
+ *  - PDF generation once the data checks out (errors block, warnings ask).
+ */
 
 (function (root) {
     "use strict";
@@ -37,15 +23,11 @@
     const PrivateConditions = root.CTContractPrivateConditions;
     const Review = root.CTContractReview;
 
-    /* ------------------------------------------------------------
-       DADOS VINDOS DOS DOCUMENTOS
+    // Data from documents. Each listener replies { ok, message } through
+    // event.detail.waitUntil(); the documents module adds the messages to its
+    // final summary.
 
-       Cada ouvinte devolve { ok, message } através de
-       event.detail.waitUntil(); o módulo de documentos junta as
-       mensagens ao resumo final da análise.
-       ------------------------------------------------------------ */
-
-    /** Regista o trabalho do ouvinte para que o emissor espere por ele. */
+    // Registers the listener's work so the emitter waits for it.
     function respond(event, work) {
         const promise = work();
         event.detail?.waitUntil?.(promise);
@@ -69,7 +51,7 @@
                     message: "A certidão foi lida, mas não foram identificados dados suficientes para preencher o contrato."
                 };
         } catch (error) {
-            console.error("[Cartrack Contratos] Erro ao aplicar a certidão:", error);
+            console.error("[Cartrack Contracts] Failed to apply the certificate:", error);
             return { ok: false, message: "O documento foi lido, mas ocorreu um erro ao preencher os campos." };
         }
     }
@@ -82,14 +64,14 @@
         try {
             result = Vehicles.applyDua(candidate, confidence, sourceFile);
         } catch (error) {
-            console.error("[Cartrack DUA] Erro ao aplicar os dados:", error);
+            console.error("[Cartrack DUA] Failed to apply the data:", error);
             return { ok: false, message: `O DUA foi reconhecido, mas não foi possível aplicar os dados: ${error.message}` };
         }
 
         try {
             await Form.save();
         } catch (error) {
-            console.error("[Cartrack DUA] Erro ao guardar viatura:", error);
+            console.error("[Cartrack DUA] Failed to save the vehicle:", error);
             return { ok: false, message: "Os dados do DUA foram reconhecidos, mas ocorreu um erro ao guardá-los." };
         }
 
@@ -134,7 +116,7 @@
                     `${created} adicionada(s) e ${updated} atualizada(s).`
             };
         } catch (error) {
-            console.error("[Cartrack Listagem] Erro ao importar viaturas:", error);
+            console.error("[Cartrack Vehicle list] Import failed:", error);
             return { ok: false, message: `Não foi possível importar a listagem: ${error.message}` };
         }
     }
@@ -145,11 +127,11 @@
             : { ok: false, message: "O IBAN foi identificado, mas não foi possível preenchê-lo." };
     }
 
-    // Último documento de identificação lido (só em memória, nunca guardado):
-    // ao passar o contrato para Particular, completa o NIF e a morada.
+    // Last ID document read (memory only, never saved). Used to fill in the NIF
+    // and address when the contract is switched to private.
     let lastIdentity = null;
 
-    /** Campos do contrato que um documento de identificação pode preencher. */
+    // Contract fields an ID document can fill.
     const identityFields = (identity, { withNif }) => [
         withNif ? ["contractNif", identity.nif, "NIF"] : null,
         ["contractStreet", identity.street, "morada"],
@@ -157,7 +139,7 @@
         ["contractLocality", identity.locality, "localidade"]
     ].filter(Boolean);
 
-    /** Preenche só os campos vazios. Devolve os rótulos preenchidos. */
+    // Fills empty fields only. Returns the labels that were filled.
     function fillEmpty(fields) {
         return fields.filter(([id, value]) => {
             const field = $(id);
@@ -168,14 +150,14 @@
     }
 
     /**
-     * Cartão de Cidadão / Título de Residência / Passaporte / Certidão de NIF:
-     * - cliente particular (modelos de particulares ou Empresa / Frota em modo
-     *   particular): nome do cliente, NIF e morada (só nos campos vazios);
-     * - empresa: o documento é do gerente -> campo Gerente; a morada só preenche
-     *   os campos vazios (sem Certidão Permanente).
-     * Em Empresa / Frota automático, sem NIF no contrato, um documento com NIF de
-     * pessoa singular faz do contrato um contrato de particular.
-     * Um nome já preenchido e diferente só é substituído com confirmação.
+     * CC / residence permit / passport / NIF certificate:
+     *  - person client (private templates, or Empresa / Frota in private mode):
+     *    client name, NIF and address (empty fields only);
+     *  - company: the document is the manager's -> Gerente field; the address
+     *    only fills empty fields (no company certificate).
+     * In Empresa / Frota auto mode with no NIF yet, a personal NIF on the
+     * document turns the contract into a private one.
+     * A different name that's already filled is only replaced after confirming.
      */
     async function applyIdentity(identity) {
         const name = String(identity?.name || "").toLocaleUpperCase("pt-PT").trim();
@@ -198,7 +180,7 @@
         let isPrivate = Form.isPerson(template);
         const notes = [];
 
-        // Automático, ainda sem NIF nem nome de empresa: o documento é de uma pessoa.
+        // Auto, no NIF and no company name yet: the document belongs to a person.
         const nifInput = $("contractNif");
         if (fleet && !isPrivate && Form.getClientType() === "auto" && Services.isPersonalNif(identity.nif) &&
             !nifInput?.value.trim() && !root.CT?.isCompanyName?.($("contractCompany")?.value || "")) {
@@ -206,8 +188,8 @@
             notes.push(`${docLabel} com NIF de pessoa singular: contrato de particular (muda em "Tipo de cliente" se for uma empresa).`);
         }
 
-        // Certidão de NIF e declaração de compra: dados de um titular particular.
-        // Num contrato de empresa o titular pode ser a própria empresa: não se aplicam.
+        // NIF certificate and purchase declaration describe a private holder; on a
+        // company contract the holder may be the company itself, so skip them.
         if (!isPrivate && (identity.kind === "nif" || identity.kind === "declaration")) {
             return { ok: true, message: `${docLabel}: dados do titular não aplicados (contrato de empresa).` };
         }
@@ -221,8 +203,8 @@
 
         const simplify = value => value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").toUpperCase();
 
-        // A MRZ abrevia os nomes compridos ("ANATIARA P DE O QUINT D SILVA"):
-        // nunca substitui um nome completo já preenchido.
+        // The MRZ abbreviates long names ("ANATIARA P DE O QUINT D SILVA"), so it
+        // never replaces a full name that's already there.
         const abbreviated = identity.source === "mrz" &&
             name.split(" ").some(word => word.length === 1 && word !== "E");
 
@@ -236,7 +218,7 @@
         } else if (!current || simplify(current) !== simplify(name)) {
             let replace = true;
 
-            // "RICARDO SANTOS" (CRM) dentro de "RICARDO JOSÉ SILVA SANTOS": é a mesma pessoa.
+            // "RICARDO SANTOS" (CRM) inside "RICARDO JOSÉ SILVA SANTOS": same person.
             const docWords = new Set(simplify(name).split(" "));
             const sameperson = current && simplify(current).split(" ").every(word => docWords.has(word));
 
@@ -255,15 +237,15 @@
                 notes.push(`${docLabel}: mantido o ${fieldLabel} "${current}".`);
             }
         } else if (current !== name && name !== simplify(name)) {
-            // Mesmo nome, mas o documento tem os acentos (a MRZ não tem).
+            // Same name, but the document has the accents (the MRZ doesn't).
             input.value = name;
             notes.push(`${docLabel}: ${fieldLabel} acentuado (${name}).`);
         } else {
             notes.push(`${docLabel}: o ${fieldLabel} já coincide com o documento.`);
         }
 
-        // NIF (verso do CC, Título de Residência, certidão, declaração): só nos
-        // particulares e só se o campo estiver vazio.
+        // NIF (back of the CC, residence permit, certificate, declaration): private
+        // clients only, and only into an empty field.
         if (isPrivate && identity.nif && nifInput) {
             if (!nifInput.value.trim()) {
                 nifInput.value = identity.nif;
@@ -273,7 +255,7 @@
             }
         }
 
-        // Morada: só nos campos vazios (a Certidão Permanente, se vier, prevalece).
+        // Address: empty fields only (a company certificate wins if there is one).
         const filled = fillEmpty(identityFields(identity, { withNif: false }));
         if (filled.length) notes.push(`Preenchido (${docLabel}): ${filled.join(", ")}.`);
 
@@ -283,11 +265,9 @@
         return { ok: true, message: notes.join(" ") + " Confirma os dados." };
     }
 
-    /**
-     * "Criar contrato a partir desta proposta": aplica o cliente, a
-     * fidelização, o serviço e os adicionais da proposta ao contrato
-     * Empresa / Frota (ver contract-from-proposal.js).
-     */
+    // "Criar contrato a partir desta proposta": applies the proposal's client,
+    // term, service and add-ons to an Empresa / Frota contract
+    // (see contract-from-proposal.js).
     async function applyProposal(proposal) {
         if (!String(proposal.company || "").trim()) {
             return { ok: false, message: "A proposta não tem nome do cliente." };
@@ -307,14 +287,14 @@
 
             if (!confirmed) return { cancelled: true };
 
-            // Outro cliente: nada do contrato anterior pode ficar (viaturas, contactos, IBAN…).
+            // Different client: nothing from the previous contract may stay (vehicles, contacts, IBAN…).
             await Form.clear();
             Object.assign(current, Form.getData());
         }
 
         const mapped = root.CTContractFromProposal.map(proposal, Conditions.get());
 
-        // Modelo Empresa / Frota (os serviços das propostas são os do Fleet).
+        // Empresa / Frota template (proposal services are the fleet ones).
         const select = $("contractTemplate");
         if (select) select.value = "fleet";
 
@@ -328,7 +308,7 @@
 
         Conditions.load(mapped.conditions);
 
-        // Cartões vazios para as viaturas da proposta, se o contrato ainda não tiver viaturas.
+        // Empty cards for the proposal's vehicles if the contract has none yet.
         let created = 0;
         if (!Vehicles.serialize().length && mapped.vehicleCount) {
             Vehicles.load(Array.from({ length: mapped.vehicleCount }, () => ({})));
@@ -356,9 +336,7 @@
         return { ok: true, message: "Contrato preparado a partir da proposta." };
     }
 
-    /* ------------------------------------------------------------
-       AÇÕES DA VISTA
-       ------------------------------------------------------------ */
+    // View actions
 
     async function importFromCrm() {
         const button = $("importContractCrm");
@@ -397,7 +375,7 @@
             Review.schedule(0);
 
         } catch (error) {
-            console.error("Erro ao importar contrato:", error);
+            console.error("[Cartrack Contracts] CRM import failed:", error);
             Form.setStatus("Erro ao importar dados: " + error.message, "error");
 
         } finally {
@@ -420,13 +398,11 @@
         Review.schedule(0);
     }
 
-    /* ------------------------------------------------------------
-       GERAÇÃO DO CONTRATO PDF
-       ------------------------------------------------------------ */
+    // PDF generation
 
     const { formatPhone } = root.CTFormat;
 
-    /** Separa um número português em telemóvel (9…) ou telefone fixo (2…/3…), já formatado. */
+    // Splits a PT number into mobile (9…) or landline (2…/3…), formatted.
     function splitPhone(phone) {
         const formatted = formatPhone(phone);
         const digits = formatted.replace(/\D/g, "");
@@ -438,29 +414,25 @@
             : { mobile: formatted, landline: "" };
     }
 
-    /**
-     * "11,00 €" (símbolo do euro depois do valor). Um valor de 0 é escrito como
-     * OFERTA, exceto no custo da instalação (zeroAsOffer: false -> "0,00 €").
-     */
+    // "11,00 €" (euro sign after the value). 0 prints as OFERTA, except for the
+    // installation cost (zeroAsOffer: false -> "0,00 €").
     function money(value, { zeroAsOffer = true } = {}) {
         const price = Services.parsePrice(value);
         if (zeroAsOffer && price === 0) return "OFERTA";
         return `${Services.formatPrice(value) || value || "0,00"} €`;
     }
 
-    /** Valor de um adicional: "3,00 € / MÊS", "100,00 € INSTALAÇÃO" ou "OFERTA". */
+    // Add-on value: "3,00 € / MÊS", "100,00 € INSTALAÇÃO" or "OFERTA".
     function extraAmount(price, billing) {
         const text = money(price);
         if (text === "OFERTA") return text;
         return billing === "instalacao" ? `${text} INSTALAÇÃO` : `${text} / MÊS`;
     }
 
-    /**
-     * Texto do "Serviço Mensal": mensalidade TOTAL por viatura (serviço + opções
-     * Vision + adicionais mensais: DID, Tacógrafo, Trackfuel, Outro).
-     * Um valor: "13,00 €". Valor por serviço: "11,00 € (CN5) / 13,00 € (CTG3 + CAN)".
-     * Configurações Vision com valores diferentes: "VER COMENTÁRIOS" (detalhe lá).
-     */
+    // "Serviço Mensal" text: TOTAL monthly per vehicle (service + Vision options
+    // + monthly add-ons: DID, tachograph, Trackfuel, other).
+    // One value: "13,00 €". Per service: "11,00 € (CN5) / 13,00 € (CTG3 + CAN)".
+    // Vision configs with different values: "VER COMENTÁRIOS" (details there).
     function monthlyText(vehicles, serviceIds) {
         const totals = [...new Set(vehicles.map(vehicle => vehicle.monthlyTotal))];
         if (totals.length === 1) return money(totals[0]);
@@ -477,17 +449,14 @@
             .join(" / ");
     }
 
-    /** Gerente: só o primeiro e o último nome ("JOÃO MANUEL SILVA" -> "JOÃO SILVA"). */
+    // Manager: first and last name only ("JOÃO MANUEL SILVA" -> "JOÃO SILVA").
     function shortName(fullName) {
         const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
         return parts.length > 2 ? `${parts[0]} ${parts[parts.length - 1]}` : parts.join(" ");
     }
 
-    /**
-     * Linhas dos contactos de emergência: primeiro o gerente (empresa)
-     * ou o próprio cliente (particulares, "TITULAR"), com o telefone
-     * do cliente; depois os contactos adicionados.
-     */
+    // Emergency contact rows: the manager (company) or the client themself
+    // (private, "TITULAR") with the client's phone first, then the added contacts.
     function emergencyRows(data, template) {
         const rows = [];
         const isPrivate = Form.isPerson(template);
@@ -507,12 +476,10 @@
         return rows;
     }
 
-    /**
-     * Serviços adicionais ativos, já com o texto para o PDF.
-     * didText / immobilizerText: campos próprios do PDF;
-     * others: linhas "Outros" (página 1);
-     * vehicleLabels: coluna "Outros" dos periféricos de cada viatura.
-     */
+    // Active add-ons with their PDF text.
+    //   didText / immobilizerText: dedicated PDF fields
+    //   others: "Outros" rows (page 1)
+    //   vehicleLabels: each vehicle's "Outros" peripherals column
     function extrasValues(extras) {
         const result = {
             did: false, didText: "", immobilizerText: "", others: [], vehicleLabels: [],
@@ -543,7 +510,7 @@
             result.vehicleLabels.push(Services.EXTRAS.inibicao.vehicleLabel);
         }
 
-        // Trackfuel: mensalidade numa linha "Outros"; equipamento por viatura em "Custo do Equipamento".
+        // Trackfuel: monthly fee on an "Outros" row; per-vehicle equipment in "Custo do Equipamento".
         if (extras.trackfuel?.enabled) {
             const equipment = Services.trackfuelEquipment(extras.trackfuel);
             result.others.push({ label: Services.EXTRAS.trackfuel.short, value: extraAmount(extras.trackfuel.price, "mensal") });
@@ -570,14 +537,14 @@
         return result;
     }
 
-    /** Dados do cliente comuns a todos os modelos (chaves usadas em contract-registry.js). */
+    // Client values shared by every template (keys used in contract-registry.js).
     async function clientValues(data, template) {
         const profile = await root.CTSettings.getProfile();
         const definition = root.CTContractRegistry.get(template);
 
         return {
             template,
-            // Gestor de Conta = nome da assinatura (Config.), em maiúsculas.
+            // Account manager = signature name (Settings), uppercase.
             accountManager: (profile?.name || "").toLocaleUpperCase("pt-PT"),
             company: data.contractCompany,
             nif: data.contractNif,
@@ -587,20 +554,18 @@
             email: data.contractEmail,
             invoiceEmail: data.contractEmail,
             iban: data.contractIban,
-            // A data do contrato fica em branco, para o cliente preencher.
+            // Contract date stays blank for the client.
 
-            // Cliente pessoa (particulares ou Empresa / Frota em modo particular).
+            // Person client (private templates or Empresa / Frota in private mode).
             person: Form.isPerson(template),
             emergencyContacts: emergencyRows(data, template),
-            // Sem folhas anexas, só cabem as linhas do PDF.
+            // No annex sheets: only the PDF rows fit.
             maxVehicles: definition.vehicles.annexCheckbox ? null : definition.vehicles.rows
         };
     }
 
-    /**
-     * Valores dos contratos de particulares (Carwatch e Mota).
-     * Carwatch: cada viatura com o plano (planId) e o tempo de contrato (termId).
-     */
+    // Private contract values (Carwatch and Mota).
+    // Carwatch: each vehicle with its plan (planId) and term (termId).
     async function buildPrivateValues(data, template) {
         const conditions = PrivateConditions.get(template);
 
@@ -621,7 +586,7 @@
 
         return {
             ...await clientValues(data, template),
-            // Os modelos de particulares só têm "Telemóvel": vai o número que houver.
+            // Private templates only have "Telemóvel": use whichever number there is.
             mobile: formatPhone(data.contractPhone),
             landline: "",
             conditions,
@@ -629,7 +594,6 @@
         };
     }
 
-    /** Valores do contrato do modelo escolhido. */
     async function buildContractValues(template) {
         const data = Form.getData();
 
@@ -638,16 +602,14 @@
             : buildFleetValues(data);
     }
 
-    /** Valores do contrato de frota (Contrato Fleet.pdf). */
+    // Fleet contract values (Contrato Fleet.pdf).
     const price = value => Services.parsePrice(value) || 0;
     const cents = value => Math.round(value * 100) / 100;
 
-    /**
-     * Vision da viatura: câmaras extra e sensor de porta (só Dual Vision AI;
-     * "" no cartão = valor por defeito do contrato), mensalidade e instalação
-     * por viatura. A mensalidade e a instalação incluem os adicionais do contrato
-     * (mensais e com instalação, respetivamente).
-     */
+    // Vehicle Vision setup: extra cameras and door sensor (Dual Vision AI only;
+    // "" on the card = contract default), monthly and installation per vehicle.
+    // Monthly and installation include the contract's monthly and installation
+    // add-ons respectively.
     function vehicleVision(vehicle, service, conditions, extrasInstallation, extrasMonthly = 0) {
         const vision = conditions.vision;
         const extrasAllowed = Boolean(service.visionExtras);
@@ -668,7 +630,7 @@
         const installationTotal = cents(
             (service.vision ? price(vision.installation) : 0) +
             cameras * price(vision.cameraInstallation) +
-            // Dual Vision AI · Outros (ex.: suporte feito sob medida por câmara extra).
+            // Dual Vision AI "Outros" (e.g. custom bracket per extra camera).
             (extrasAllowed ? Services.visionOtherCost(vision.other, cameras) : 0) +
             extrasInstallation
         );
@@ -676,7 +638,7 @@
         return { cameras, doorSensor, monthlyTotal, installationTotal };
     }
 
-    /** "DUAL VISION AI + 2 CÂMARAS EXTRA + SENSOR DE PORTA" */
+    // "DUAL VISION AI + 2 CÂMARAS EXTRA + SENSOR DE PORTA"
     function configurationLabel(vehicle) {
         return [
             String(vehicle.serviceLabel || "").toLocaleUpperCase("pt-PT"),
@@ -685,14 +647,12 @@
         ].filter(Boolean).join(" + ");
     }
 
-    /** "2 CÂMARAS EXTRAS" / "1 CÂMARA EXTRA". */
+    // "2 CÂMARAS EXTRAS" / "1 CÂMARA EXTRA"
     const extraCamerasLabel = n => `${n} ${n > 1 ? "CÂMARAS EXTRAS" : "CÂMARA EXTRA"}`;
 
-    /**
-     * Instalação de uma configuração Vision, para os Comentários:
-     * tudo a 0,00 €  -> "INSTALAÇÕES: CÂMARA DUAL VISION AI + 2 CÂMARAS EXTRAS: OFERTA";
-     * com valores    -> "INSTALAÇÃO DUAL VISION AI: 90,00 € + CÂMARA EXTRA: 50,00 € / CADA".
-     */
+    // Installation line for one Vision setup, for the comments:
+    //   all 0,00 €  -> "INSTALAÇÕES: CÂMARA DUAL VISION AI + 2 CÂMARAS EXTRAS: OFERTA"
+    //   with prices -> "INSTALAÇÃO DUAL VISION AI: 90,00 € + CÂMARA EXTRA: 50,00 € / CADA"
     function visionInstallationLine(serviceLabel, cameras, vision) {
         const label = String(serviceLabel || "").toLocaleUpperCase("pt-PT");
         const free = price(vision.installation) === 0 && (!cameras || price(vision.cameraInstallation) === 0);
@@ -706,13 +666,11 @@
             (cameras ? ` + CÂMARA EXTRA: ${money(vision.cameraInstallation)} / CADA` : "");
     }
 
-    /**
-     * Comentários do contrato quando há serviços Vision:
-     * - instalação de cada configuração (serviço + câmaras extra), OFERTA se for 0,00 €;
-     * - "Outros" do Dual Vision AI (descritivo + valor, ex.: suporte feito sob medida);
-     * - mensalidade e instalação por configuração, só quando o "Serviço Mensal" ou o
-     *   "Custo da Instalação" dizem "VER COMENTÁRIOS".
-     */
+    // Contract comments when there are Vision services:
+    //  - installation per setup (service + extra cameras), OFERTA at 0,00 €;
+    //  - Dual Vision AI "Outros" (description + price, e.g. a custom bracket);
+    //  - monthly and installation per setup, only when "Serviço Mensal" or
+    //    "Custo da Instalação" say "VER COMENTÁRIOS".
     function visionComments(vehicles, conditions, { detail = false } = {}) {
         const visionVehicles = vehicles.filter(vehicle => Services.isVisionService(vehicle.serviceId));
         if (!visionVehicles.length) return "";
@@ -721,7 +679,7 @@
         const lines = [...new Set(visionVehicles.map(vehicle =>
             visionInstallationLine(vehicle.serviceLabel, vehicle.cameras, vision)))];
 
-        // Dual Vision AI · Outros: só se alguma viatura o usa (por câmara extra, só com câmaras).
+        // Dual Vision AI "Outros": only if some vehicle uses it (per camera needs cameras).
         const other = vision.other;
         const otherUsed = other?.enabled && visionVehicles.some(vehicle =>
             Services.allowsVisionExtras(vehicle.serviceId) && (other.per === "vehicle" || vehicle.cameras > 0));
@@ -752,11 +710,9 @@
         return lines.join("\n");
     }
 
-    /**
-     * Linha "CÂMARA EXTRA" dos periféricos: só a mensalidade, uma parcela por
-     * câmara ("2,00 € / MÊS", "2,00 € + 2,00 € / MÊS"); a instalação vai para os
-     * Comentários. Viaturas com números de câmaras diferentes: "2,00 € / MÊS CADA".
-     */
+    // "CÂMARA EXTRA" peripheral row: monthly only, one term per camera
+    // ("2,00 € / MÊS", "2,00 € + 2,00 € / MÊS"); installation goes to the
+    // comments. Vehicles with different camera counts: "2,00 € / MÊS CADA".
     function extraCameraMonthly(vehicles, vision) {
         const counts = [...new Set(vehicles.filter(vehicle => vehicle.cameras).map(vehicle => vehicle.cameras))];
         const each = money(vision.cameraMonthly);
@@ -771,8 +727,8 @@
         const contractVehicles = Vehicles.forContract();
         const serviceOf = vehicle => vehicle.service || conditions.defaultService;
 
-        // O Vision não admite periféricos: os serviços adicionais só se aplicam
-        // às viaturas com outro serviço (sem nenhuma, não vão para o contrato).
+        // Vision takes no peripherals: add-ons only apply to vehicles on another
+        // service (none of those, none on the contract).
         const withPeripherals = contractVehicles.length
             ? contractVehicles.some(vehicle => !Services.isVisionService(serviceOf(vehicle)))
             : !Services.isVisionService(conditions.defaultService);
@@ -789,8 +745,8 @@
                 ownExtras ? extras.monthlyTotal : 0
             );
 
-            // Coluna "Outros" dos periféricos: serviço Vision e as suas opções,
-            // depois os adicionais (o serviço CTG3 + CAN já é a coluna CAN).
+            // "Outros" peripherals column: the Vision service and its options, then the
+            // add-ons (CTG3 + CAN already has its own CAN column).
             const peripherals = [
                 service.vision ? service.label : "",
                 vision.cameras ? `${vision.cameras} CÂM. EXTRA` : "",
@@ -813,17 +769,17 @@
             };
         });
 
-        // Serviços na ordem do catálogo, só os usados pelas viaturas.
+        // Services in catalogue order, only the ones in use.
         const serviceIds = Services.SERVICE_ORDER.filter(id => vehicles.some(v => v.serviceId === id));
 
-        // Custo da Instalação: o valor por viatura; se for diferente entre viaturas
-        // (ex.: Vision com e sem câmaras extra), o detalhe fica nos Comentários.
+        // Installation cost per vehicle; when it differs between vehicles (e.g.
+        // Vision with and without extra cameras) the details go into the comments.
         const installations = [...new Set(vehicles.map(vehicle => vehicle.installationTotal))];
         const installation = installations.length > 1
             ? "VER COMENTÁRIOS"
             : money(installations[0] ?? extras.installationTotal, { zeroAsOffer: false });
 
-        // Câmara extra numa linha "Outros" dos periféricos.
+        // Extra camera on an "Outros" peripherals row.
         const otherExtras = [...extras.others];
         if (vehicles.some(vehicle => vehicle.cameras)) {
             otherExtras.push({
@@ -844,14 +800,14 @@
             monthly,
             canbus: vehicles.some(vehicle => vehicle.can) ? "OFERTA" : "",
 
-            // Serviços adicionais
+            // Add-ons
             extras: conditions.extras,
             didText: extras.didText,
             immobilizerText: extras.immobilizerText,
             otherExtras,
-            // Instalação por viatura: Vision, câmaras extra e adicionais com instalação ("0,00 €" se nenhum).
+            // Installation per vehicle: Vision, extra cameras and installation add-ons ("0,00 €" if none).
             installation,
-            // Custo do equipamento por viatura (Trackfuel); vazio = preenche-se à mão no PDF.
+            // Equipment cost per vehicle (Trackfuel); empty means filled in by hand on the PDF.
             equipment: extras.equipmentTotal ? money(extras.equipmentTotal, { zeroAsOffer: false }) : "",
             doorSensorText: vehicles.some(vehicle => vehicle.doorSensor)
                 ? extraAmount(conditions.vision.doorSensorMonthly, "mensal")
@@ -864,7 +820,7 @@
         };
     }
 
-    /** Resumo na linha de estado depois de gerar o contrato. */
+    // Status line summary after generating.
     function generatedMessage(values, result) {
         const annex = result.annexPages ? `, com ${result.annexPages} folha(s) anexa(s).` : ".";
 
@@ -889,10 +845,8 @@
 
     const bulletList = items => items.map(item => `• ${item}`).join("\n");
 
-    /**
-     * Linhas do "Resumo do contrato": [rótulo, valor, { multiline }].
-     * Mostra o que vai ser escrito nos campos principais do PDF.
-     */
+    // "Resumo do contrato" rows: [label, value, { multiline }], i.e. what goes
+    // into the main PDF fields.
     function describeContract(values) {
         const template = Services.getTemplate(values.template);
         const noun = template.vehicleNoun.toLocaleLowerCase("pt-PT");
@@ -959,7 +913,7 @@
         package: "packageContract"
     };
 
-    /** Mensagem final: num PDF comprimido os campos em branco preenchem-se à mão. */
+    // Final message: on a flattened PDF the blank fields are filled in by hand.
     function generatedStatus(values, result) {
         const message = generatedMessage(values, result);
         return result.editable
@@ -968,9 +922,9 @@
     }
 
     /**
-     * mode: "compressed" | "editable" -> descarrega logo;
-     *       "preview"  -> contrato comprimido na pré-visualização;
-     *       "package"  -> contrato comprimido + documentos da sessão, na pré-visualização.
+     * mode: "compressed" | "editable" -> download right away
+     *       "preview"  -> flattened contract in the preview
+     *       "package"  -> flattened contract + session documents, in the preview
      */
     async function generateContract(mode = "compressed") {
         const editable = mode === "editable";
@@ -994,7 +948,7 @@
             if (errors.length) {
                 Form.setStatus("Não é possível gerar o contrato:\n" + bulletList(errors), "error");
 
-                // Abre a lista de pendentes e leva ao primeiro erro.
+                // Open the pending list at the first error.
                 await Review.now();
                 const list = $("contractIssueList");
                 if (list?.hidden) $("contractIssuesToggle")?.click();
@@ -1044,7 +998,7 @@
                 return;
             }
 
-            // Pacote do cliente
+            // Client package
             button.textContent = "A juntar documentos…";
             const pack = await root.CTContractPackage.build(result.bytes);
 
@@ -1069,7 +1023,7 @@
             downloaded ? (pack.skipped.length ? "warning" : "success") : "info");
 
         } catch (error) {
-            console.error("[Cartrack Contratos] Erro ao gerar o contrato:", error);
+            console.error("[Cartrack Contracts] Contract generation failed:", error);
             Form.setStatus("Erro ao gerar o contrato: " + error.message, "error");
 
         } finally {
@@ -1078,14 +1032,10 @@
         }
     }
 
-    /* ------------------------------------------------------------
-       MODELO DE CONTRATO
-
-       Elementos com data-templates="fleet" / "carwatch mota" só
-       aparecem nesses modelos. Textos com data-text-<modelo> ou
-       data-text-private (particulares) mudam conforme o modelo;
-       o texto original fica em data-text-default.
-       ------------------------------------------------------------ */
+    // Contract template. Elements with data-templates="fleet" / "carwatch mota"
+    // only show on those templates. Texts with data-text-<template> or
+    // data-text-private change per template; the original is kept in
+    // data-text-default.
 
     function applyTemplateView() {
         const template = Services.getTemplate(Form.getTemplate());
@@ -1100,11 +1050,9 @@
         Vehicles.render();
     }
 
-    /**
-     * Textos e campos que dependem de o cliente ser uma pessoa (particulares e
-     * Empresa / Frota em modo particular): "Dados do cliente", "Nome completo",
-     * "Morada", sem gerente (a pessoa é o TITULAR).
-     */
+    // Texts and fields that depend on the client being a person (private
+    // templates and Empresa / Frota in private mode): "Dados do cliente",
+    // "Nome completo", "Morada", no manager (the person is the TITULAR).
     function applyClientView() {
         const template = Services.getTemplate(Form.getTemplate());
         const panel = $("contractsPanel");
@@ -1121,7 +1069,7 @@
                 ?? element.dataset.textDefault;
         });
 
-        // Gerente: só nas empresas (data-templates já o esconde fora do Empresa / Frota).
+        // Manager: companies only (data-templates already hides it outside Empresa / Frota).
         panel.querySelectorAll("[data-company-only]").forEach(element => {
             if (!element.dataset.templates || element.dataset.templates.split(/\s+/).includes(template.id)) {
                 element.hidden = person;
@@ -1140,11 +1088,9 @@
         Emergency.render();
     }
 
-    /**
-     * Passou a particular: a pessoa é o titular. Se só o "Gerente" foi lido
-     * (ex.: CC lido antes de escolher Particular), passa para o nome do cliente,
-     * e aplica o NIF e a morada do último documento de identificação lido.
-     */
+    // Switched to private: the person is the holder. If only "Gerente" was read
+    // (e.g. a CC read before picking private), move it to the client name and
+    // apply the NIF and address from the last ID document.
     function adoptPersonData() {
         if (!Form.isPerson()) return;
 
@@ -1155,9 +1101,7 @@
         if (lastIdentity) fillEmpty(identityFields(lastIdentity, { withNif: true }));
     }
 
-    /* ------------------------------------------------------------
-       INICIALIZAÇÃO
-       ------------------------------------------------------------ */
+    // Init
 
     function init() {
         Vehicles.configure({
@@ -1173,7 +1117,7 @@
             onChange: change => {
                 Form.saveInBackground();
                 Review.schedule();
-                // Uma viatura passou a usar outro serviço: mostra o respetivo preço.
+                // A vehicle switched service: show that service's price.
                 if (change?.serviceChanged) Conditions.refreshPrices();
             }
         });
@@ -1182,16 +1126,16 @@
             getServicesInUse: () => Vehicles.servicesInUse(),
             onChange: change => {
                 if (change?.canRequired && Conditions.canRequired()) {
-                    // Viaturas com CN5 escolhido à mão passam para o serviço do contrato (com CAN).
+                    // Vehicles with a hand-picked CN5 move to the contract service (with CAN).
                     Vehicles.enforceCanService();
                     Conditions.refreshPrices();
                 } else if (change?.defaultServiceChanged || change?.canRequired || change?.visionDefaultsChanged) {
-                    // Os cartões mostram "Igual ao contrato (<serviço>)", as opções disponíveis
-                    // e, no Dual Vision AI, as câmaras extra/sensor por defeito.
+                    // Cards show "Igual ao contrato (<service>)", the available options and,
+                    // for Dual Vision AI, the default extra cameras/sensor.
                     Vehicles.render();
                 }
 
-                // Em automático, um serviço Vision sem NIF de empresa é de um particular.
+                // In auto mode, a Vision service without a company NIF means a private client.
                 if (change?.defaultServiceChanged) applyClientView();
 
                 Form.saveInBackground();
@@ -1201,7 +1145,7 @@
 
         PrivateConditions.init({
             onChange: change => {
-                // Os cartões mostram "Igual ao contrato (<plano>)".
+                // Cards show "Igual ao contrato (<plan>)".
                 if (change?.defaultsChanged) Vehicles.render();
                 Form.saveInBackground();
                 Review.schedule();
@@ -1224,14 +1168,14 @@
 
         Form.init();
 
-        // A linha automática acompanha o nome, o gerente e o telefone; o NIF e o
-        // nome também decidem, em automático, se o cliente é uma empresa ou uma pessoa.
+        // The automatic row follows the name, manager and phone; in auto mode the
+        // NIF and name also decide whether the client is a company or a person.
         ["contractCompany", "contractNif", "contractContact", "contractPhone"].forEach(id => {
             $(id)?.addEventListener("input", () => applyClientView());
             $(id)?.addEventListener("change", () => applyClientView());
         });
 
-        // Tipo de cliente (Empresa / Frota): empresa, particular ou automático.
+        // Client type (Empresa / Frota): company, private or auto.
         $("contractClientType")?.addEventListener("change", () => {
             adoptPersonData();
             applyClientView();
@@ -1245,7 +1189,7 @@
             describe: describeContract
         });
 
-        // Trocar de modelo com viaturas a mais para o novo PDF pede confirmação.
+        // Switching to a template with fewer rows than vehicles asks first.
         let previousTemplate = Form.getTemplate();
 
         $("contractTemplate")?.addEventListener("change", async () => {

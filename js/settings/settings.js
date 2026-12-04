@@ -1,15 +1,6 @@
-/* ============================================================
-   CARTRACK — DEFINIÇÕES / ASSINATURA DO UTILIZADOR
-
-   - Configuração inicial (nome e telemóvel) no primeiro uso.
-   - Edição da assinatura na vista "Config.".
-   - O e-mail é gerado automaticamente: primeiro.ultimo@cartrack.com
-
-   Dados em chrome.storage.local -> userProfile
-   { name, phone, email, configured }
-
-   Global exposto: CTSettings
-   ============================================================ */
+// User signature: first-run setup (name + phone) and editing under Settings.
+// Email is derived as first.last@cartrack.com.
+// Stored in chrome.storage.local -> userProfile { name, phone, email, configured }
 
 (function (root) {
     "use strict";
@@ -17,13 +8,13 @@
     const { $, stripAccents } = root.CTUtils;
     const { KEYS } = root.CTStorage;
 
-    // As mensagens da assinatura aparecem na linha de estado do painel.
+    // Signature messages go to the panel status line.
     const setStatus = message => {
         const status = $("status");
         if (status) status.textContent = message;
     };
 
-    /** primeiro.ultimo@cartrack.com, sem acentos nem símbolos. */
+    // first.last@cartrack.com, accents and symbols stripped.
     function generateEmail(name) {
         const parts = name.trim().split(/\s+/);
 
@@ -46,7 +37,7 @@
 
     const getProfile = () => root.CTStorage.getValue(KEYS.USER_PROFILE);
 
-    /** Pede nome e telemóvel; devolve false se o utilizador cancelar. */
+    // Asks for name and phone; false if the user cancels.
     async function promptProfileSetup() {
         let name = "";
         let phone = "";
@@ -68,13 +59,11 @@
         return true;
     }
 
-    /** Garante que a assinatura está configurada antes de usar a extensão. */
     async function ensureProfile() {
         const profile = await getProfile();
         return profile?.configured ? true : promptProfileSetup();
     }
 
-    /** Preenche o formulário de edição com a assinatura guardada. */
     async function loadForm() {
         const profile = await getProfile();
         if (!profile) return;

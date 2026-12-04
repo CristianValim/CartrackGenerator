@@ -1,11 +1,5 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / SAUDAÇÃO AUTOMÁTICA (Sr. / Sra.)
-
-   Determina o tratamento a partir do nome do contacto e gera
-   a saudação da proposta: "Caro Sr. João Silva," / "Cara Sra. ...".
-
-   Parte do namespace CT.
-   ============================================================ */
+// Picks "Sr." / "Sra." from the contact name and builds the proposal
+// greeting ("Caro Sr. João Silva,").
 
 (function (root) {
     "use strict";
@@ -15,7 +9,7 @@
             .replace(/[̀-ͯ]/g, "")
             .toLowerCase();
 
-    // Nomes femininos que não terminam em "a".
+    // Female names that don't end in "a".
     const FEM_EXCEPT = new Set([
         "ines", "beatriz", "isabel", "raquel", "rachel", "carmen",
         "mercedes", "merces", "ester", "esther", "ruth", "rute",
@@ -31,7 +25,7 @@
         "ana", "joana", "maria"
     ]);
 
-    // Nomes masculinos que não terminam em "o".
+    // Male names that don't end in "o".
     const MASC_EXCEPT = new Set([
         "luca", "joshua", "nikita", "mika", "sasha", "jonas",
         "tomas", "andrea", "elias", "matias", "jose", "jorge",
@@ -51,7 +45,7 @@
 
         let skip = 0;
 
-        // Tratamento no início do nome.
+        // Title already typed at the start of the name.
         if (parts.length > 1) {
             if (HONOR_F.test(parts[0])) return "Sra.";
             if (HONOR_M.test(parts[0])) return "Sr.";
@@ -72,14 +66,14 @@
         return "Sr.";
     }
 
-    /** Respeita uma escolha manual válida; caso contrário, deteta pelo nome. */
+    // Keep a valid manual choice, otherwise guess from the name.
     function resolveTitle(state) {
         return state.greeting === "Sr." || state.greeting === "Sra."
             ? state.greeting
             : guessTitle(state.contact);
     }
 
-    /** Saudação completa, sem repetir tratamentos já presentes no nome. */
+    // Don't repeat a title the name already has.
     function greetingText(state) {
         const t = resolveTitle(state);
         const word = t === "Sra." ? "Cara" : "Caro";
@@ -88,7 +82,6 @@
         const parts = name.split(/\s+/);
 
         if (parts.length > 1 && /^(sr|sra|d)\.?$/i.test(parts[0])) {
-            // Remove tratamentos simples já presentes.
             parts.shift();
             name = parts.join(" ");
 
@@ -99,7 +92,7 @@
                 /^(dra|engª|eng\.ª|arqª|arq\.ª|profª|prof\.ª)\.?$/i.test(parts[0])
             )
         ) {
-            // Mantém tratamentos profissionais.
+            // Professional titles (Dr., Eng.…) are kept.
             return word + " " + name + ",";
         }
 

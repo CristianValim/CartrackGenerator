@@ -1,17 +1,7 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / INTERPRETAÇÃO DE LISTAGENS DE VIATURAS
-
-   Lê tabelas de viaturas (PDF, Word, TXT) com as colunas
-   Marca, Matrícula, Ano, Mês (opcional), Modelo/Designação e Cor,
-   em qualquer ordem. Usa a posição das colunas do cabeçalho e,
-   quando falha, interpreta a linha pelos seus elementos.
-
-   Função pura (sem DOM). Lança Error com mensagem para o
-   utilizador quando a listagem não pode ser interpretada.
-
-   Depende de: CTFormat
-   Global exposto: CTVehicleListParser
-   ============================================================ */
+// Parses vehicle tables (PDF, Word, TXT) with Marca, Matrícula, Ano,
+// Mês (optional), Modelo/Designação and Cor columns in any order.
+// Uses the header column positions and falls back to reading each row by
+// its tokens. Throws an Error with a user-facing message when it can't.
 
 (function (root) {
     "use strict";
@@ -35,11 +25,11 @@
             .replace(/[̀-ͯ]/g, "")
             .toLowerCase();
 
-    /** Só os formatos 00-AA-00 e AA-00-AA. */
+    // 00-AA-00 and AA-00-AA only.
     const isListPlate = value =>
         /^(?:\d{2}[A-Z]{2}\d{2}|[A-Z]{2}\d{2}[A-Z]{2})$/.test(compactPlate(value));
 
-    /** Procura a linha de cabeçalho e a posição de cada coluna. */
+    // Finds the header row and each column's offset.
     function findHeader(lines) {
         for (let index = 0; index < lines.length; index++) {
             const normalized = normalizeHeader(lines[index]);
@@ -61,7 +51,6 @@
         return null;
     }
 
-    /** Corta a linha nas posições das colunas do cabeçalho. */
     function sliceColumns(line, columns) {
         const values = {};
 
@@ -73,7 +62,7 @@
         return values;
     }
 
-    /** Alternativa: MARCA MATRÍCULA ANO [MÊS] MODELO… COR */
+    // Fallback: MARCA MATRÍCULA ANO [MÊS] MODELO… COR
     function parseRowByTokens(line) {
         const tokens = String(line || "").replace(/\t/g, " ").trim().split(/\s+/).filter(Boolean);
 
@@ -87,33 +76,33 @@
         );
         if (yearIndex === -1) return null;
 
-        const marca = tokens.slice(0, plateIndex).join(" ");
+        const make = tokens.slice(0, plateIndex).join(" ");
 
         let modelStart = yearIndex + 1;
 
-        // O mês pode aparecer entre o ano e o modelo.
+        // The month may sit between the year and the model.
         if (tokens[modelStart] && /^(?:[1-9]|1[0-2])$/.test(tokens[modelStart])) {
             modelStart++;
         }
 
         const remaining = tokens.slice(modelStart);
-        if (!marca || remaining.length < 2) return null;
+        if (!make || remaining.length < 2) return null;
 
-        const cor = remaining[remaining.length - 1];
-        const modelo = remaining.slice(0, -1).join(" ");
-        if (!modelo) return null;
+        const colour = remaining[remaining.length - 1];
+        const model = remaining.slice(0, -1).join(" ");
+        if (!model) return null;
 
-        return { marca, matricula: tokens[plateIndex], ano: tokens[yearIndex], modelo, cor };
+        return { marca: make, matricula: tokens[plateIndex], ano: tokens[yearIndex], modelo: model, cor: colour };
     }
 
-    /** Devolve [{ marca, matricula, ano, modelo, cor }]. */
+    // Returns [{ marca, matricula, ano, modelo, cor }].
     function parse(text) {
         const source = String(text || "")
             .replace(/\u0000/g, "")
             .replace(/\r\n?/g, "\n")
             .replace(/\u00a0/g, " ");
 
-        // Os espaços internos são mantidos: a posição das colunas conta.
+        // Keep inner spaces, column offsets depend on them.
         const lines = source.split("\n").map(line => line.trim()).filter(Boolean);
 
         const header = findHeader(lines);
@@ -133,24 +122,24 @@
             if (/^\[p[aá]gina\s+\d+\]$/i.test(line)) continue;
 
             let values = sliceColumns(line, header.columns);
-            let matricula = values.matricula || "";
+            let plate = values.matricula || "";
 
-            if (!isListPlate(matricula)) {
+            if (!isListPlate(plate)) {
                 const fallback = parseRowByTokens(line);
                 if (!fallback) continue;
 
                 values = { ...values, ...fallback };
-                matricula = fallback.matricula;
+                plate = fallback.matricula;
             }
 
-            if (!isListPlate(matricula)) continue;
+            if (!isListPlate(plate)) continue;
 
             const year = String(values.ano || "").match(/\b(?:19|20)\d{2}\b/)?.[0] || "";
             if (!year) continue;
 
             const vehicle = {
                 marca: toUpperText(values.marca),
-                matricula: formatPlate(matricula),
+                matricula: formatPlate(plate),
                 ano: year,
                 modelo: toUpperText(values.modelo),
                 cor: toUpperText(values.cor)
@@ -158,7 +147,7 @@
 
             if (!vehicle.marca || !vehicle.modelo) continue;
 
-            // Duplicados no mesmo documento: completa os campos em falta.
+            // Same plate twice in one file: merge the missing fields.
             const existing = vehicles.find(item =>
                 compactPlate(item.matricula) === compactPlate(vehicle.matricula)
             );

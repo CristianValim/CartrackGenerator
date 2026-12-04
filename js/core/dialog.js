@@ -1,13 +1,5 @@
-/* ============================================================
-   CARTRACK — CORE / JANELA DE CONFIRMAÇÃO
-
-   Usa o modal interno da extensão (identidade Cartrack) em vez
-   do confirm() nativo do Chrome. O HTML do modal está no fim
-   do sidepanel.html (#ctConfirmModal); título, texto e botão
-   são definidos em cada chamada.
-
-   Global exposto: CTDialog
-   ============================================================ */
+// Confirmation dialog using our own modal (#ctConfirmModal at the bottom of
+// sidepanel.html) instead of window.confirm().
 
 (function (root) {
     "use strict";
@@ -15,9 +7,7 @@
     const { $ } = root.CTUtils;
 
     /**
-     * Mostra o modal e resolve com true (confirmar) ou false
-     * (cancelar, Escape ou clique fora da caixa).
-     *
+     * Resolves true on confirm, false on cancel / Escape / backdrop click.
      * options: { title, message, confirmLabel, cancelLabel }
      */
     function confirm({ title, message, confirmLabel = "Confirmar", cancelLabel = "Cancelar" }) {
@@ -25,7 +15,7 @@
         const confirmButton = $("ctConfirmOk");
         const cancelButton = $("ctConfirmCancel");
 
-        // Sem o HTML do modal, recorre à confirmação nativa.
+        // Modal markup missing: fall back to the native confirm.
         if (!modal || !confirmButton || !cancelButton) {
             return Promise.resolve(root.confirm(`${title}\n\n${message}`));
         }

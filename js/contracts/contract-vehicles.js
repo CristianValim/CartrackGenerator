@@ -1,32 +1,22 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / VIATURAS
-
-   Lista de viaturas do contrato:
-   - criação, edição, remoção (com "Desfazer") e desenho dos
-     cartões, que se podem recolher numa linha de resumo;
-   - ações em massa ("Aplicar a todas": tipologia/serviço no
-     Fleet, plano/tempo no Carwatch);
-   - aplicação dos dados de um DUA (nova viatura, atualização
-     pela matrícula ou viatura provisória sem matrícula);
-   - importação de listagens (atualiza pela matrícula);
-   - avisos de confirmação (contract-validation.js).
-
-   Formato guardado em contractData.vehicles[]:
-   { id, matricula, marca, modelo, ano, cor, duaReview,
-     duaSource?: ficheiro do DUA (só em viaturas provisórias),
-     ocrConfidence?: { matricula?, modelo? },
-     tipologia: "" | "ligeiro-merc" | "ligeiro-pass" | "pesado-merc" | "pesado-pass" | "outros",
-     tipologiaOutros: texto quando tipologia = "outros",
-     service: "" (= serviço por defeito do contrato) | "cn5" | "ctg3can",
-     plan: "" (= plano por defeito, Carwatch) | "base" | "silver" | "gold",
-     planTerm: "" (= fidelização por defeito, Carwatch) | "36" | "12",
-     visionCameras: "" (= contrato) | "0" | "1" | "2"   (só Dual Vision AI),
-     visionDoorSensor: "" (= contrato) | "sim" | "nao"  (só Dual Vision AI) }
-
-   Depende de: CTUtils, CTFormat, CTValidators, CTContractValidation,
-               CTContractServices
-   Global exposto: CTContractVehicles
-   ============================================================ */
+/*
+ * Contract vehicle list: cards (collapsible to a summary line), editing,
+ * removal with undo, bulk "Aplicar a todas" (type/service on fleet,
+ * plan/term on Carwatch), applying DUA data (new vehicle, update by plate,
+ * or a provisional vehicle with no plate), vehicle list imports (update by
+ * plate) and confirmation warnings (contract-validation.js).
+ *
+ * Saved as contractData.vehicles[]:
+ * { id, matricula, marca, modelo, ano, cor, duaReview,
+ *   duaSource?: DUA file name (provisional vehicles only),
+ *   ocrConfidence?: { matricula?, modelo? },
+ *   tipologia: "" | "ligeiro-merc" | "ligeiro-pass" | "pesado-merc" | "pesado-pass" | "outros",
+ *   tipologiaOutros: text when tipologia = "outros",
+ *   service: "" (contract default) | "cn5" | "ctg3can" | …,
+ *   plan: "" (default, Carwatch) | "base" | "silver" | "gold",
+ *   planTerm: "" (default, Carwatch) | "36" | "12",
+ *   visionCameras: "" (contract) | "0" | "1" | "2"   (Dual Vision AI only),
+ *   visionDoorSensor: "" (contract) | "sim" | "nao"  (Dual Vision AI only) }
+ */
 
 (function (root) {
     "use strict";
@@ -49,7 +39,7 @@
     let vehicles = [];
     let onChange = () => {};
 
-    // Cartões recolhidos (só nesta sessão; não é guardado).
+    // Collapsed cards (this session only, not saved).
     const collapsed = new Set();
     let getDefaultService = () => Services.DEFAULT_SERVICE;
     let getCanRequired = () => false;
@@ -58,12 +48,10 @@
     let getMaxVehicles = () => null;
     let getVisionDefaults = () => Services.defaultVision();
 
-    // Câmaras extra: "" = igual ao contrato, "0" a "2". Sensor de porta: "" = igual ao contrato, "sim" | "nao".
+    // Extra cameras: "" = same as contract, "0"–"2". Door sensor: "" = contract, "sim" | "nao".
     const isCameras = value => /^\d$/.test(String(value)) && Number(value) <= Services.VISION.maxCameras;
 
-    /* ------------------------------------------------------------
-       DADOS
-       ------------------------------------------------------------ */
+    // Data
 
     const fieldValue = (field, value) =>
         field === "cor" ? toUpperText(normalizeVehicleColor(value)) : toUpperText(value);
@@ -88,7 +76,7 @@
         };
     }
 
-    /** Só guarda confianças numéricas dos campos com aviso. */
+    // Only keeps numeric confidences for fields with a warning.
     function cleanConfidence(confidence) {
         const result = {};
 
@@ -102,7 +90,7 @@
         return Object.keys(result).length ? result : undefined;
     }
 
-    /** Converte viaturas guardadas (incluindo versões antigas). */
+    // Normalises saved vehicles (old versions included).
     function load(list) {
         vehicles = Array.isArray(list)
             ? list.map(vehicle => ({
@@ -129,7 +117,6 @@
         render();
     }
 
-    /** Lista pronta a guardar. */
     function serialize() {
         return vehicles.map(vehicle => {
             const data = {
@@ -160,11 +147,8 @@
     const findByPlate = plate =>
         vehicles.find(item => compactPlate(item.matricula) === compactPlate(plate));
 
-    /* ------------------------------------------------------------
-       TIPOLOGIA AUTOMÁTICA
-       Só preenche quando o utilizador ainda não escolheu (vazia ou
-       sugerida antes). Uma escolha manual nunca é substituída.
-       ------------------------------------------------------------ */
+    // Automatic vehicle type. Only filled while the user hasn't picked one
+    // (empty or previously suggested); a manual choice is never replaced.
 
     function suggestType(vehicle, typeHints = null) {
         if (vehicle.tipologia && !vehicle.tipologiaAuto) return false;
@@ -176,7 +160,7 @@
         });
 
         if (!suggestion) {
-            // Sugestão anterior pelo modelo deixou de fazer sentido.
+            // The earlier model-based suggestion no longer applies.
             if (vehicle.tipologiaAuto === "modelo") {
                 vehicle.tipologia = "";
                 vehicle.tipologiaAuto = "";
@@ -185,7 +169,7 @@
             return false;
         }
 
-        // Uma sugestão vinda do DUA não é trocada por uma só pelo modelo.
+        // A DUA-based suggestion isn't replaced by a model-only one.
         if (vehicle.tipologiaAuto && vehicle.tipologiaAuto !== "modelo" && suggestion.source === "modelo") return false;
 
         const changed = vehicle.tipologia !== suggestion.tipologia;
@@ -212,7 +196,7 @@
         return vehicle;
     }
 
-    /** O utilizador confirmou o campo manualmente: deixa de haver aviso de OCR. */
+    // User confirmed the field by hand, so the OCR warning goes away.
     function confirmField(vehicle, field) {
         if (!vehicle.ocrConfidence?.[field]) return;
 
@@ -228,7 +212,7 @@
         onChange();
     }
 
-    /** Remove a viatura, com "Desfazer" durante alguns segundos. */
+    // Removes the vehicle; can be undone for a few seconds.
     function remove(vehicleId) {
         const index = vehicles.findIndex(item => item.id === vehicleId);
         if (index < 0) return;
@@ -253,33 +237,29 @@
         render();
     }
 
-    /* ------------------------------------------------------------
-       IMPORTAÇÃO DE DOCUMENTOS
-       ------------------------------------------------------------ */
+    // Document import
 
     /**
-     * Aplica os campos de um DUA.
-     * Com matrícula válida: atualiza a viatura com essa matrícula ou cria uma nova.
-     * Sem matrícula: cria uma viatura provisória (duaReview) por ficheiro.
-     * Só reutiliza a provisória do MESMO ficheiro (nova análise do mesmo DUA);
-     * dois DUA diferentes sem matrícula nunca se fundem numa só viatura.
-     *
-     * Devolve { created, applied, hasValidPlate, plate }.
+     * Applies DUA fields. With a valid plate: updates the vehicle with that plate
+     * or creates one. Without: creates a provisional vehicle (duaReview) per file.
+     * A provisional vehicle is only reused for the SAME file (re-analysis); two
+     * different plateless DUAs never merge.
+     * Returns { created, applied, hasValidPlate, plate }.
      */
     function applyDua(candidate, confidence, sourceFile = "") {
         const hasPlate = Boolean(candidate.matricula);
         const hasVehicleData = Boolean(candidate.marca || candidate.modelo || candidate.cor);
 
-        // O cartão de matrícula vem muitas vezes em dois ficheiros:
-        // frente (matrícula, ano) e verso (marca, modelo, cor, tipologia).
-        // Se só houver UMA viatura à espera da outra metade, junta-as.
+        // The registration card often comes as two files: front (plate, year) and
+        // back (brand, model, colour, type). If exactly ONE vehicle is waiting for
+        // its other half, merge them.
         const single = list => (list.length === 1 ? list[0] : null);
         const waitingBack = () => single(vehicles.filter(item => item.duaPart === "front" && !item.marca && !item.modelo));
         const waitingFront = () => single(vehicles.filter(item => item.duaReview && !item.matricula && item.duaSource !== sourceFile));
 
         let vehicle = hasPlate
             ? findByPlate(candidate.matricula) ||
-              // Nova análise de um DUA que antes ficou sem matrícula.
+              // Re-analysis of a DUA that had no plate before.
               vehicles.find(item => item.duaReview && !item.matricula && sourceFile && item.duaSource === sourceFile) ||
               (!hasVehicleData ? waitingFront() : null)
             : vehicles.find(item => item.duaReview && !item.matricula && item.duaSource === sourceFile) ||
@@ -300,7 +280,7 @@
         if (hasValidPlate) delete vehicle.duaSource;
         else vehicle.duaSource = sourceFile;
 
-        // Frente sem dados da viatura: fica à espera do verso.
+        // Front with no vehicle data: wait for the back.
         if (hasPlate && !hasVehicleData && !(vehicle.marca || vehicle.modelo)) vehicle.duaPart = "front";
         else delete vehicle.duaPart;
 
@@ -315,7 +295,7 @@
             applied++;
         }
 
-        // Junta a confiança das duas metades (a do verso não traz a da matrícula).
+        // Merge both halves' confidence (the back has none for the plate).
         const incoming = { ...(confidence || {}) };
         if (!hasPlate) delete incoming.matricula;
         if (!candidate.modelo) delete incoming.modelo;
@@ -328,11 +308,8 @@
         return { created, applied, hasValidPlate, plate: vehicle.matricula };
     }
 
-    /**
-     * Aplica uma listagem: os dados da listagem passam a ser a
-     * referência dos campos que traz. Limpa a confiança OCR.
-     * Devolve { created, updated }.
-     */
+    // Applies a vehicle list: its values become the reference for the fields it
+    // has, and OCR confidence is cleared. Returns { created, updated }.
     function applyList(list) {
         let created = 0;
         let updated = 0;
@@ -364,15 +341,11 @@
         return { created, updated };
     }
 
-    /* ------------------------------------------------------------
-       DESENHO
-       ------------------------------------------------------------ */
+    // Rendering
 
-    /**
-     * Mostra o aviso do campo. Avisos de leitura OCR têm um botão
-     * "Confirmar" (o valor foi verificado no DUA); a matrícula de uma
-     * viatura provisória só deixa de ter aviso quando for preenchida.
-     */
+    // Shows the field warning. OCR warnings get a "Confirmar" button (value
+    // checked against the DUA); a provisional vehicle's plate warning only goes
+    // away once the plate is filled in.
     function refreshWarning(warning, vehicle, field) {
         if (!warning) return;
 
@@ -445,7 +418,7 @@
             confirmField(vehicle, field);
             refreshWarning(warning, vehicle, field);
 
-            // Marca/modelo escritos à mão: sugere a tipologia (se ainda não foi escolhida).
+            // Brand/model typed by hand: suggest a type if none was picked yet.
             if ((field === "marca" || field === "modelo") && suggestType(vehicle)) {
                 render();
                 onChange();
@@ -455,12 +428,12 @@
         return label;
     }
 
-    /** Tipologia (rádios) e serviço da viatura. */
+    // Vehicle type (radios) and service.
     function createOptions(vehicle) {
         const box = document.createElement("div");
         box.className = "vehicle-options";
 
-        // --- Tipologia: matriz Ligeiro/Pesado × Mercadorias/Passageiros + Outros
+        // Type: light/heavy x goods/passengers + other
         const fieldset = document.createElement("fieldset");
         fieldset.className = "vehicle-type";
         fieldset.dataset.field = "tipologia";
@@ -513,7 +486,7 @@
             return input;
         };
 
-        // Uma só linha de botões compactos (rádios), em vez da matriz 2 × 2.
+        // One row of compact radio buttons instead of a 2 x 2 grid.
         const SHORT_LABELS = {
             "ligeiro-merc": "Lig. Merc.",
             "ligeiro-pass": "Lig. Pass.",
@@ -545,7 +518,7 @@
 
         fieldset.append(chips, otherInput);
 
-        // --- Serviço
+        // Service
         const serviceLabel = document.createElement("label");
         serviceLabel.className = "vehicle-service";
         serviceLabel.textContent = "Serviço";
@@ -557,7 +530,7 @@
         select.appendChild(new Option(`Igual ao contrato (${defaultService.label})`, ""));
         Services.SERVICE_ORDER.forEach(id => {
             const option = new Option(Services.getService(id).label, id);
-            // Com DID/Tacógrafo/Outro ativos, só serviços com CAN (ou Vision, que não leva adicionais).
+            // With DID/tachograph/other on, only CAN services (or Vision, which takes no add-ons).
             const service = Services.getService(id);
             option.disabled = getCanRequired() && !service.can && !service.vision;
             select.appendChild(option);
@@ -567,7 +540,7 @@
         select.addEventListener("change", () => {
             vehicle.service = select.value;
             onChange({ serviceChanged: true });
-            // Mostra/esconde as opções do Dual Vision AI neste cartão.
+            // Shows/hides the Dual Vision AI options on this card.
             render();
         });
 
@@ -581,11 +554,9 @@
         return box;
     }
 
-    /**
-     * Dual Vision AI: câmaras extra (até 2) e sensor de porta da viatura,
-     * "Igual ao contrato" por defeito. Só aparece quando o serviço efetivo
-     * da viatura (o seu ou o do contrato) é o Dual Vision AI.
-     */
+    // Dual Vision AI: extra cameras (up to 2) and door sensor for this vehicle,
+    // "Igual ao contrato" by default. Only shown when the vehicle's effective
+    // service (its own or the contract's) is Dual Vision AI.
     function createVisionOptions(vehicle) {
         const serviceId = vehicle.service || getDefaultService();
         if (!Services.allowsVisionExtras(serviceId)) return null;
@@ -628,7 +599,7 @@
         return wrapper;
     }
 
-    /** Carwatch: plano e fidelização da viatura ("Igual ao contrato" por defeito). */
+    // Carwatch: plan and term per vehicle ("Igual ao contrato" by default).
     function createPlanOptions(vehicle) {
         const box = document.createElement("div");
         box.className = "vehicle-options";
@@ -674,14 +645,14 @@
         return box;
     }
 
-    /** Opções do cartão conforme o modelo de contrato (null = nenhuma). */
+    // Card options for the contract template (null = none).
     function createTemplateOptions(vehicle, template) {
         if (template.id === "fleet") return createOptions(vehicle);
         if (template.id === "carwatch") return createPlanOptions(vehicle);
         return null;
     }
 
-    /** Desativa "Adicionar" quando o modelo PDF já não tem mais linhas (particulares). */
+    // Disables "Adicionar" once the PDF has no more rows (private templates).
     function refreshAddButton(template) {
         const button = $("addContractVehicle");
         if (!button) return;
@@ -696,11 +667,9 @@
             : `＋ Adicionar ${noun}`;
     }
 
-    /* ------------------------------------------------------------
-       RESUMO, AÇÕES EM MASSA E NAVEGAÇÃO
-       ------------------------------------------------------------ */
+    // Summary, bulk actions, navigation
 
-    /** Linha de resumo do cartão recolhido: "AA-11-BB · RENAULT CLIO · CN5 · LIGEIRO MERC.". */
+    // Collapsed card summary: "AA-11-BB · RENAULT CLIO · CN5 · LIGEIRO MERC."
     function summaryOf(vehicle, template) {
         const parts = [
             vehicle.matricula || "sem matrícula",
@@ -722,7 +691,7 @@
         return parts.filter(Boolean).join(" · ");
     }
 
-    /** Aplica valores a todas as viaturas, com "Desfazer". */
+    // Applies values to every vehicle, with undo.
     function applyToAll(message, write) {
         const before = vehicles.map(vehicle => ({ ...vehicle }));
 
@@ -769,7 +738,7 @@
         return wrapper;
     }
 
-    /** Barra por cima da lista: recolher/expandir e aplicar a todas (2 ou mais viaturas). */
+    // Bar above the list: collapse/expand and apply to all (2+ vehicles).
     function renderBulk(template) {
         const host = $("contractVehicleBulk");
         if (!host) return;
@@ -845,10 +814,8 @@
         }
     }
 
-    /**
-     * Mostra uma viatura (expande o cartão, faz scroll e foca o campo).
-     * field: "matricula", "marca", …, "tipologia", "service" (opcional).
-     */
+    // Shows a vehicle: expands the card, scrolls to it and focuses the field.
+    // field (optional): "matricula", "marca", …, "tipologia", "service".
     function reveal(vehicleId, field = "") {
         if (!vehicles.some(vehicle => vehicle.id === vehicleId)) return false;
 
@@ -862,7 +829,7 @@
         const focusable = target.matches("input, select") ? target : target.querySelector("input, select");
 
         card.classList.remove("is-target");
-        void card.offsetWidth; // reinicia a animação de destaque
+        void card.offsetWidth; // restart the highlight animation
         card.classList.add("is-target");
 
         target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -900,7 +867,7 @@
             card.dataset.vehicleId = vehicle.id;
             card.dataset.collapsed = String(isCollapsed);
 
-            // Cabeçalho: título, resumo (quando recolhido) e botão de recolher/expandir.
+            // Header: title, summary (when collapsed) and collapse toggle.
             const header = document.createElement("div");
             header.className = "vehicle-header";
 
@@ -938,7 +905,7 @@
             header.append(toggle, titles);
             card.appendChild(header);
 
-            // Particulares: as viaturas a mais não cabem no PDF (não há folhas anexas).
+            // Private templates: extra vehicles don't fit on the PDF (no annex sheets).
             if (Number.isFinite(max) && index >= max) {
                 const warning = document.createElement("small");
                 warning.className = "vehicle-field-warning";
@@ -947,7 +914,7 @@
             }
 
             if (!isCollapsed) {
-                // Matrícula a toda a largura; Marca/Modelo e Ano/Cor lado a lado.
+                // Plate full width; brand/model and year/colour side by side.
                 const grid = document.createElement("div");
                 grid.className = "vehicle-fields";
                 fields.forEach(definition => grid.appendChild(createField(vehicle, definition)));
@@ -969,7 +936,7 @@
     }
 
     root.CTContractVehicles = {
-        /** onChange: chamado após alterações feitas pelo utilizador (grava). */
+        // onChange runs after user edits (saves).
         configure: options => {
             onChange = options.onChange || onChange;
             getDefaultService = options.getDefaultService || getDefaultService;
@@ -981,22 +948,20 @@
         },
         render,
         reveal,
-        /** Serviços escolhidos explicitamente nas viaturas. */
+        // Services picked explicitly on the cards.
         servicesInUse: () => [...new Set(vehicles.map(vehicle => vehicle.service).filter(Boolean))],
         load,
         serialize,
-        /** Viaturas com o número do cartão ("Viatura N"), sem as completamente vazias. */
+        // Vehicles with their card number ("Viatura N"), fully empty ones skipped.
         forContract: () => serialize()
             .map((vehicle, index) => ({ ...vehicle, number: index + 1 }))
             .filter(vehicle => !Validation.isEmptyVehicle(vehicle)),
         add,
         clearAll,
         applyDua,
-        /**
-         * Viaturas com um serviço sem CAN escolhido à mão voltam ao serviço
-         * do contrato (usado quando se ativa um adicional que exige CAN).
-         * Devolve o número de viaturas alteradas.
-         */
+        // Vehicles with a hand-picked non-CAN service go back to the contract
+        // service (used when an add-on that needs CAN is turned on).
+        // Returns how many changed.
         enforceCanService: () => {
             let changed = 0;
             vehicles.forEach(vehicle => {

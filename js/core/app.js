@@ -1,12 +1,5 @@
-/* ============================================================
-   CARTRACK — CORE / ARRANQUE DA EXTENSÃO
-
-   Último script carregado pelo sidepanel.html. Inicializa os
-   módulos por ordem e recupera os dados guardados.
-
-   Nenhum outro ficheiro executa lógica no carregamento: cada
-   módulo apenas se regista e espera pelo seu init().
-   ============================================================ */
+// Boot script, loaded last by sidepanel.html. Other files only register
+// themselves; everything is started from here.
 
 (function (root) {
     "use strict";
@@ -19,7 +12,6 @@
     }
 
     async function start() {
-        // 1. Ligar a interface de cada módulo.
         root.CTTheme?.init();
         root.CTNavigation.init();
         root.CTDashboard.init();
@@ -29,26 +21,25 @@
         root.CTContracts.init();
         root.CTSharing?.init();
 
-        // 2. Abrir no Início; os dados são recuperados em segundo plano.
+        // Start on Home while saved data loads in the background.
         root.CTNavigation.go("dashboard");
 
-        // 3. A assinatura é obrigatória antes de usar a extensão.
+        // A signature is required before the extension can be used.
         if (!(await root.CTSettings.ensureProfile())) {
             showError("É necessário configurar os seus dados para utilizar a extensão.");
             return;
         }
 
-        // 4. Recuperar os dados guardados.
         await root.CTSettings.loadForm();
         await root.CTProposals.restore();
         await root.CTContracts.restore();
 
-        // 5. Importar automaticamente se estiver aberto um novo lead no CRM.
+        // If a new CRM lead is open, import it straight away.
         root.CTProposals.checkCrmLead();
     }
 
     start().catch(error => {
-        console.error("Erro ao inicializar a extensão:", error);
+        console.error("[Cartrack] Startup failed:", error);
         showError("Erro ao carregar a extensão: " + error.message);
     });
 

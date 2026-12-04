@@ -1,32 +1,20 @@
-/* ============================================================
-   CARTRACK — ENVIO / CONTROLADOR DO MÓDULO
-
-   - Janela "Enviar" (#shareSheet): modelo sugerido, nome do
-     contacto, Sr./Sra., pré-visualização editável do assunto e
-     do texto, e os botões:
-       · "Preencher email no MiCRM" (share-crm.js)
-       · "Abrir WhatsApp"           (share-whatsapp.js)
-   - O documento (proposta / contrato) é anexado à mão pelo
-     utilizador: a janela só lembra quando o modelo leva anexo.
-   - Propostas fechadas (Carro / Moto particular): botões na vista
-     Propostas abrem a janela já com o modelo escolhido.
-   - Editor dos modelos e "Nome para assinatura WhatsApp" na
-     vista Config. (#shareTemplatesEditor).
-
-   A extensão NUNCA envia nada: o utilizador carrega em
-   "Save and Send" no MiCRM e em enviar no WhatsApp.
-
-   Os dados do cliente são lidos do chrome.storage.local (as
-   mesmas chaves das propostas e dos contratos) e, se faltar
-   alguma coisa, da ficha aberta no CRM (CTCrm). Este módulo
-   não chama os módulos de propostas nem de contratos.
-
-   Depende de: CTUtils, CTStorage, CTDialog, CTCrm,
-               CTNavigation, CTSettings, CT (guessTitle, opcional),
-               CTShareTemplates, CTShareStore, CTShareCrm,
-               CTShareWhatsApp
-   Global exposto: CTSharing
-   ============================================================ */
+/*
+ * Share sheet controller (#shareSheet): suggested template, contact name,
+ * Sr./Sra., editable subject/body preview, and the two actions:
+ *   "Preencher email no MiCRM" (share-crm.js) and "Abrir WhatsApp"
+ *   (share-whatsapp.js).
+ * The document is always attached by hand; the sheet only reminds the user
+ * when the template expects one. Fixed private proposals (car / motorbike)
+ * open the sheet with the template preselected. The template editor and the
+ * WhatsApp signature live under Settings (#shareTemplatesEditor).
+ *
+ * Nothing is ever sent by the extension: the user clicks "Save and Send" in
+ * MiCRM and send in WhatsApp.
+ *
+ * Client data comes from chrome.storage.local (same keys as proposals and
+ * contracts) and, for anything missing, from the open CRM lead. This module
+ * doesn't call the proposal or contract modules.
+ */
 
 (function (root) {
     "use strict";
@@ -37,31 +25,29 @@
 
     const SOURCES = { proposal: "proposal", contract: "contract", none: "none" };
 
-    // Ícone do WhatsApp (balão verde com auscultador), desenhado aqui: sem ficheiros externos.
+    // WhatsApp icon drawn inline, no external files.
     const WA_ICON = '<svg class="wa-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
         '<path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/>' +
         '<path fill="#fff" d="M8.7 6.9c.3 0 .6 0 .8.5l1 2.3c.1.3 0 .5-.1.7l-.6.8c-.1.2-.2.4 0 .6.8 1.4 1.9 2.5 3.4 3.2.2.1.4.1.6-.1l.8-1c.2-.2.4-.3.7-.2l2.2 1c.3.1.5.3.4.7-.1 1.2-1.2 2.2-2.4 2.3-1 .1-2.3-.2-4.3-1.5-2-1.4-3.5-3.4-4-4.9-.6-1.6-.2-3 .6-3.8.3-.4.6-.5.9-.6z"/>' +
         '</svg>';
 
-    /** Põe o ícone do WhatsApp antes do texto do elemento (texto opcional). */
+    // Puts the WhatsApp icon before the element's text.
     function setWaLabel(element, label) {
         if (!element) return;
         if (label !== undefined) element.textContent = label;
         if (!element.querySelector(".wa-icon")) element.insertAdjacentHTML("afterbegin", WA_ICON);
     }
 
-    // Estado da janela aberta.
+    // Open sheet state.
     let session = null;
 
-    /* ------------------------------------------------------------
-       UTILITÁRIOS
-       ------------------------------------------------------------ */
+    // Helpers
 
     const setStatus = (message, state = "info") => showStatus($("shareStatus"), message, state);
 
     const LOWER_WORDS = new Set(["de", "da", "do", "das", "dos", "e"]);
 
-    /** "SR. JOÃO PEDRO DA SILVA" -> "João Silva" (tratamento fica no Sr./Sra.). */
+    // "SR. JOÃO PEDRO DA SILVA" -> "João Silva" (the title goes into Sr./Sra.).
     function displayName(value) {
         let parts = String(value || "").trim().split(/\s+/).filter(Boolean);
 
@@ -76,7 +62,7 @@
             });
         }
 
-        // Primeiro e último nome (sem partículas).
+        // First and last name, no particles.
         const named = parts.filter(word => !LOWER_WORDS.has(word.toLocaleLowerCase("pt-PT")));
         if (named.length > 2) return `${named[0]} ${named[named.length - 1]}`;
 
@@ -100,9 +86,7 @@
         return !x || !y || x.includes(y) || y.includes(x);
     };
 
-    /* ------------------------------------------------------------
-       CONTEXTO: dados do cliente
-       ------------------------------------------------------------ */
+    // Context: client data
 
     async function buildContext(source) {
         const ctx = { source, name: "", company: "", email: "", phone: "", template: "", private: false, contractReady: false };
@@ -112,11 +96,11 @@
             ctx.company = saved.company || "";
             ctx.template = saved.template || "standard";
 
-            // Linhas de serviço e Trackfuel da proposta (os mesmos do Word gerado).
+            // Proposal service rows and Trackfuel (same as the generated Word file).
             try {
                 const state = root.CTStore ? root.CTStore.toState(saved) : null;
                 ctx.services = state ? state.services : null;
-                // Linhas Trackfuel na tabela (com CAN-BUS); a sirene conta se a linha não foi apagada.
+                // Trackfuel rows in the table (with CAN-BUS); the siren counts unless its row was deleted.
                 ctx.trackfuel = state && root.CT?.trackfuelActive?.(state)
                     ? { siren: root.CT.trackfuelSiren(state.services) }
                     : null;
@@ -125,7 +109,7 @@
                 ctx.trackfuel = null;
             }
 
-            // Vision particular / TVDE: o "Nome" da proposta é a própria pessoa.
+            // Vision particular / TVDE: the proposal "Nome" is the person.
             let mode = "fleet";
             try {
                 mode = root.CT?.coverMode ? root.CT.coverMode({
@@ -133,7 +117,7 @@
                     company: saved.company || "",
                     clientType: saved.clientType || "auto"
                 }) : "fleet";
-            } catch (_) { /* sem regras: usa o contacto */ }
+            } catch (_) { /* no rules: use the contact */ }
 
             ctx.name = mode === "person" ? (saved.company || saved.contact || "") : (saved.contact || "");
             ctx.private = mode === "person";
@@ -142,18 +126,18 @@
         if (source === SOURCES.contract) {
             const data = await root.CTStorage.getValue(root.CTStorage.KEYS.CONTRACT_DATA, {}) || {};
             ctx.template = data.template || "fleet";
-            // Empresa / Frota também pode ser de um particular (ex.: Vision): modo guardado pelo contrato.
+            // Empresa / Frota can also be a person (e.g. Vision); the contract stores the mode.
             ctx.private = ctx.template !== "fleet" || data.clientMode === "person";
             ctx.company = data.contractCompany || "";
             ctx.name = ctx.private ? (data.contractCompany || "") : (data.contractContact || "");
             ctx.email = (data.contractEmail || "").toLowerCase();
             ctx.phone = data.contractPhone || "";
-            // Com NIF e IBAN preenchidos o contrato já está pronto a enviar;
-            // sem eles, o mais provável é ainda faltarem os documentos do cliente.
+            // NIF and IBAN filled means the contract is ready to send; without them the
+            // client documents are most likely still missing.
             ctx.contractReady = Boolean(String(data.contractNif || "").trim() && String(data.contractIban || "").trim());
         }
 
-        // Completa com a ficha aberta no CRM (se for do mesmo cliente).
+        // Fill the gaps from the open CRM lead (if it's the same client).
         try {
             const { data } = await root.CTCrm.readActiveLead();
             if (data && sameCompany(ctx.company, data.company)) {
@@ -163,17 +147,15 @@
                 if (!ctx.phone) ctx.phone = data.phone || "";
             }
         } catch (error) {
-            console.warn("[Cartrack] Não foi possível ler o CRM para o envio:", error);
+            console.warn("[Cartrack] Could not read the CRM for sharing:", error);
         }
 
         return ctx;
     }
 
-    /**
-     * Serviços que adaptam o texto: os da proposta, se for do tipo deste
-     * modelo; senão, os serviços por defeito do tipo de proposta do modelo.
-     * Devolve { flags, vars, label }.
-     */
+    // Services that shape the text: the proposal's own when it matches this
+    // template's type, otherwise that type's defaults.
+    // Returns { flags, vars, label }.
     function serviceContext(template) {
         if (!template) return {};
 
@@ -191,7 +173,7 @@
             services = ctx.services;
             fromProposal = true;
         } else if (template.proposal && root.CT?.sampleServices) {
-            // Serviços de exemplo do tipo de proposta (ex.: Tacógrafos = localização + CAN-BUS + tacógrafo).
+            // Sample services for the proposal type (e.g. Tacógrafos = location + CAN-BUS + tachograph).
             services = root.CT.sampleServices(template.proposal);
         }
 
@@ -199,7 +181,7 @@
 
         const result = Templates.serviceFlags(services);
 
-        // Trackfuel: o ponto da sirene só aparece se a proposta a tiver (sem Trackfuel na proposta, aparece).
+        // Trackfuel: the siren bullet shows if the proposal has one (or has no Trackfuel at all).
         result.flags.sirene = ctx.trackfuel ? Boolean(ctx.trackfuel.siren) : true;
         const names = template.proposal === "vision" || template.proposal === "tvde"
             ? result.vars.vision_nomes
@@ -212,9 +194,7 @@
         return result;
     }
 
-    /* ------------------------------------------------------------
-       JANELA "ENVIAR"
-       ------------------------------------------------------------ */
+    // Share sheet
 
     function fillTemplateSelect(select, templates, suggestedId) {
         select.replaceChildren();
@@ -236,7 +216,7 @@
 
     const currentTemplate = () => session?.templates.find(template => template.id === $("shareTemplate").value) || null;
 
-    /** Lembrete do anexo manual (só nos modelos que levam documento). */
+    // Manual attachment reminder (only for templates that carry a document).
     function renderAttachReminder() {
         const reminder = $("shareAttachReminder");
         if (!reminder) return;
@@ -267,13 +247,13 @@
         };
     }
 
-    /** Nome e Sr./Sra. só aparecem nos modelos que os usam (a prospeção fria não usa). */
+    // Name and Sr./Sra. only for templates that use them (cold prospecting doesn't).
     function applyNameVisibility() {
         const template = currentTemplate();
         $("shareNameRow").hidden = Boolean(template) && !Templates.usesName(template);
     }
 
-    /** Volta a escrever os textos a partir do modelo (force: também os editados). */
+    // Rewrites the texts from the template (force: also the ones the user edited).
     async function renderTexts({ force = false } = {}) {
         const template = currentTemplate();
         if (!template) return;
@@ -322,10 +302,9 @@
     }
 
     /**
-     * Abre a janela de envio.
      * source: "proposal" | "contract" | "none"; channel: "crm" | "whatsapp".
-     * options.templateId escolhe logo o modelo (ex.: "carro", "moto");
-     * options.heading muda o título da janela.
+     * options.templateId preselects a template (e.g. "carro", "moto");
+     * options.heading changes the sheet title.
      */
     async function open(source, channel, options = {}) {
         const [templates, ctx, waMode] = await Promise.all([Store.list(), buildContext(source), Store.whatsappMode()]);
@@ -409,9 +388,7 @@
         setStatus("Modelo aplicado. Revê o texto antes de enviar.");
     }
 
-    /* ------------------------------------------------------------
-       ENVIO
-       ------------------------------------------------------------ */
+    // Sending
 
     function checkBeforeSend() {
         const template = currentTemplate();
@@ -508,7 +485,7 @@
         const mode = session.waMode;
         const attachLine = currentTemplate()?.attachment ? "\n📎 Arrasta o documento para a conversa." : "";
 
-        // O Chrome só abre a aplicação logo a seguir ao clique: nada de esperas antes.
+        // Chrome only opens the app right after the click, so no awaits before this.
         await root.CTShareWhatsApp.open(phone, $("shareWhatsappText").value, mode);
 
         setStatus(
@@ -521,7 +498,7 @@
         );
     }
 
-    /** Copia o texto do email como HTML (listas, negrito e links) para colar no MiCRM à mão. */
+    // Copies the email as HTML (lists, bold, links) to paste into MiCRM by hand.
     async function copyEmail() {
         const text = $("shareEmailText").value;
         const html = Templates.toEmailHtml(text);
@@ -537,7 +514,7 @@
             }
             setStatus("Texto copiado. No MiCRM, clica no início do email (antes da assinatura) e cola com Ctrl+V.", "success");
         } catch (error) {
-            console.warn("[Cartrack] Não foi possível copiar:", error);
+            console.warn("[Cartrack] Copy failed:", error);
             $("shareEmailText").select();
             setStatus("Não consegui copiar automaticamente: o texto ficou selecionado, carrega em Ctrl+C.", "warning");
         }
@@ -553,16 +530,14 @@
             if (session.channel === "crm") await sendCrm();
             else await sendWhatsApp();
         } catch (error) {
-            console.error("[Cartrack] Erro no envio:", error);
+            console.error("[Cartrack] Sharing failed:", error);
             setStatus("Erro: " + error.message, "error");
         } finally {
             button.disabled = false;
         }
     }
 
-    /* ------------------------------------------------------------
-       EDITOR DE MODELOS (Config.)
-       ------------------------------------------------------------ */
+    // Template editor (Settings)
 
     let editorTemplates = [];
 
@@ -687,29 +662,26 @@
         }, 400);
     }
 
-    /* ------------------------------------------------------------
-       INICIALIZAÇÃO
-       ------------------------------------------------------------ */
+    // Init
 
     function bind(id, event, handler) {
         $(id)?.addEventListener(event, handler);
     }
 
     function init() {
-        // Versões anteriores guardavam PDFs fixos: liberta esse espaço.
+        // Old versions stored fixed PDFs; free that space.
         Store.cleanupLegacy();
 
-        // Ícone do WhatsApp nos botões marcados no HTML.
+        // WhatsApp icon on the buttons flagged in the HTML.
         document.querySelectorAll("[data-wa-icon]").forEach(element => setWaLabel(element));
 
-        // Botões de abertura.
         bind("shareProposalCrm", "click", () => open(SOURCES.proposal, "crm"));
         bind("shareProposalWhatsapp", "click", () => open(SOURCES.proposal, "whatsapp"));
         bind("shareContractCrm", "click", () => open(SOURCES.contract, "crm"));
         bind("shareContractWhatsapp", "click", () => open(SOURCES.contract, "whatsapp"));
         bind("startMessage", "click", () => open(SOURCES.none, "crm"));
 
-        // Propostas fechadas (documento sempre igual): vista Propostas.
+        // Fixed proposals (always the same document), in the Proposals view.
         document.querySelectorAll("[data-fixed-proposal]").forEach(button => {
             button.addEventListener("click", () => open(SOURCES.none, button.dataset.channel || "crm", {
                 templateId: button.dataset.fixedProposal,
@@ -717,12 +689,11 @@
             }));
         });
 
-        // Janela.
         bind("shareClose", "click", close);
         bind("shareSheet", "click", event => { if (event.target === $("shareSheet")) close(); });
         document.addEventListener("keydown", event => {
             if (event.key !== "Escape" || $("shareSheet")?.hidden) return;
-            if (!$("ctConfirmModal")?.hidden) return; // a confirmação trata do seu Escape
+            if (!$("ctConfirmModal")?.hidden) return; // the confirm dialog handles its own Escape
             close();
         });
 
@@ -741,7 +712,7 @@
         ["shareSubject", "shareEmailText", "shareWhatsappText"].forEach(id =>
             bind(id, "input", () => { if (session) session.dirty[id] = true; }));
 
-        // Nome: atualiza também o Sr./Sra. sugerido, se o utilizador não o mudou.
+        // Name also updates the suggested Sr./Sra. unless the user changed it.
         bind("shareName", "change", () => {
             if (!session || session.titleTouched) return;
             $("shareSalutation").value = guessTitle($("shareName").value);
@@ -749,7 +720,6 @@
         });
         bind("shareSalutation", "change", () => { if (session) session.titleTouched = true; });
 
-        // Editor de modelos (Config.).
         bind("shareEditSelect", "change", showEditorTemplate);
         bind("shareEditSave", "click", saveEditor);
         bind("shareEditReset", "click", resetEditor);
@@ -762,7 +732,7 @@
         });
 
         root.CTNavigation.onEnter("settings", () => loadEditor().catch(error =>
-            console.error("[Cartrack] Erro ao carregar os modelos de mensagem:", error)));
+            console.error("[Cartrack] Could not load the message templates:", error)));
     }
 
     root.CTSharing = { init, open };

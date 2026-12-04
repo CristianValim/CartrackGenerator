@@ -1,15 +1,6 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / FORMULÁRIO E PERSISTÊNCIA
-
-   - Seletor de modelo e troca de modelo (cada modelo guarda a
-     sua própria lista de serviços em servicesByTpl).
-   - Adaptação do formulário ao modelo e ao tipo de cliente.
-   - Leitura do estado atual da proposta.
-   - Gravação automática, recuperação e limpeza no storage.
-
-   Depende de: CT, CTStore, CTProposalServices, CTUtils, CTFormat
-   Global exposto: CTProposalForm
-   ============================================================ */
+// Proposal form: template picker (each template keeps its own service list
+// in servicesByTpl), showing/hiding fields per template and client type,
+// current state, autosave, restore and reset.
 
 (function (root) {
     "use strict";
@@ -24,12 +15,10 @@
     let servicesByTpl = {};
     let saveTimer = null;
 
-    /** state: "info" | "success" | "warning" | "error". */
+    // state: "info" | "success" | "warning" | "error"
     const setStatus = (message, state = "info") => showStatus($("status"), message, state);
 
-    /* ------------------------------------------------------------
-       MODELO E ADAPTAÇÃO DO FORMULÁRIO
-       ------------------------------------------------------------ */
+    // Template and form layout
 
     function fillTemplateSelect() {
         const select = $("template");
@@ -72,7 +61,7 @@
         $("countLabel").firstChild.textContent = template.labels.count;
     }
 
-    /** Mostra/esconde campos conforme o modelo e o tipo de cliente. */
+    // Shows/hides fields for the template and client type.
     function applyFormMode() {
         const template = CT.TEMPLATES[currentTpl];
         if (!template) return;
@@ -107,11 +96,10 @@
         $("contactLabel").hidden = person;
         $("contactLabel").firstChild.textContent = mode === "company" ? "A/c (contacto)" : "Contacto";
 
-
         fillPresets();
     }
 
-    /** A saudação é sempre automática (Sr./Sra. pelo nome do contacto). */
+    // Greeting is always automatic (Sr./Sra. from the contact name).
     function resetGreeting() {
         $("greeting").value = "auto";
     }
@@ -133,9 +121,7 @@
         applyFormMode();
     }
 
-    /* ------------------------------------------------------------
-       ESTADO ATUAL
-       ------------------------------------------------------------ */
+    // Current state
 
     function currentState() {
         return {
@@ -156,9 +142,7 @@
         };
     }
 
-    /* ------------------------------------------------------------
-       GRAVAÇÃO E RECUPERAÇÃO
-       ------------------------------------------------------------ */
+    // Save and restore
 
     async function save() {
         servicesByTpl[currentTpl] = Services.get();
@@ -178,7 +162,7 @@
 
         await root.CTStorage.set(data);
 
-        // Não tapa um erro ou aviso que o utilizador ainda não leu.
+        // Don't cover an error or warning the user hasn't read yet.
         const state = $("status")?.dataset.state;
         if (state !== "error" && state !== "warning") setStatus("Dados guardados automaticamente.");
     }
@@ -188,7 +172,7 @@
         saveTimer = setTimeout(save, 250);
     }
 
-    /** Recupera a proposta guardada. Devolve o leadId guardado (ou null). */
+    // Returns the saved leadId, or null.
     async function restore() {
         const saved = await root.CTStorage.get(KEYS);
 
@@ -202,15 +186,14 @@
         $("term").value = saved.term || "36";
         $("greeting").value = saved.greeting || "auto";
 
-        // Compatibilidade com v1.2: lista única de serviços.
+        // v1.2 compatibility: single service list.
         servicesByTpl = saved.servicesByTpl || (
             Array.isArray(saved.services) ? { standard: saved.services } : {}
         );
 
-        // Modelos antigos de empresas (CN5, Tacógrafos, Máquinas, até à v2.10): a proposta
-        // aberta passa para o modelo único com a mesma lista de serviços. As listas
-        // antigas ficam guardadas (nada se perde); a anterior do Standard fica em
-        // "standard-antes-v2.11".
+        // Old company templates (CN5, Tacógrafos, Máquinas, up to v2.10) move to the
+        // single company template with the same services. The old lists stay saved;
+        // the previous Standard list is kept as "standard-antes-v2.11".
         const legacy = CT.LEGACY_TEMPLATES?.[saved.template] ? saved.template : null;
         if (legacy && Array.isArray(servicesByTpl[legacy])) {
             if (servicesByTpl.standard && !servicesByTpl["standard-antes-v2.11"]) {
@@ -219,7 +202,7 @@
             servicesByTpl.standard = servicesByTpl[legacy].map(svc => ({ ...svc, bullets: [...(svc.bullets || [])] }));
         }
 
-        // Trackfuel do antigo painel (v2.10/v2.11): passa a linhas da tabela de empresas.
+        // Trackfuel from the old panel (v2.10/v2.11) becomes company table rows.
         const trackfuelMigrated = Boolean(saved.trackfuel?.enabled) && CT.migrateTrackfuel(
             servicesByTpl.standard || (servicesByTpl.standard = CT.TEMPLATES.standard.defaults()),
             saved.trackfuel
@@ -274,7 +257,6 @@
         setStatus("Proposta limpa.");
     }
 
-    /** Aplica os dados lidos do CRM aos campos do cliente. */
     function applyCrmData(data) {
         ["company", "nif", "contact", "vehicleCount"].forEach(key => {
             $(key).value = key === "company" ? normalizeCompanyName(data[key]) : data[key];
@@ -284,10 +266,8 @@
         applyFormMode();
     }
 
-    /**
-     * Assinala os campos com erro (contorno vermelho, aria-invalid) e
-     * limpa os restantes. Devolve o primeiro campo assinalado visível.
-     */
+    // Marks invalid fields (red outline, aria-invalid) and clears the rest.
+    // Returns the first visible marked field.
     function markFields(ids) {
         FIELDS.forEach(id => $(id)?.setAttribute("aria-invalid", String(ids.includes(id))));
 
@@ -296,18 +276,16 @@
             .find(element => element && !element.closest("[hidden]")) || null;
     }
 
-    /* ------------------------------------------------------------
-       EVENTOS DOS CAMPOS
-       ------------------------------------------------------------ */
+    // Field events
 
     function bindEvents() {
         FIELDS.forEach(field => $(field)?.addEventListener("input", () => {
-            // O campo foi corrigido: deixa de estar assinalado.
+            // Fixed, so drop the error mark.
             $(field).removeAttribute("aria-invalid");
             scheduleSave();
         }));
 
-        // Data: "30112026" -> "30/11/2026" enquanto se escreve.
+        // "30112026" -> "30/11/2026" while typing.
         $("date").addEventListener("input", event => {
             if (event.inputType?.startsWith("delete")) return;
             const masked = CT.maskDate($("date").value);

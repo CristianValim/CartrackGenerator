@@ -1,22 +1,13 @@
-/* ============================================================
-   CARTRACK — MODO ESCURO
-
-   Ativo com <html data-theme="dark"> (js/core/theme.js): por
-   defeito segue o Chrome/sistema; o botão do cabeçalho troca.
-
-   Carregado depois de style.css e components.css: só substitui
-   cores. As variáveis --ct-* do tema Cartrack são redefinidas
-   (o laranja de texto fica mais claro para ter contraste sobre
-   fundo escuro); as cores fixas dos componentes são substituídas
-   abaixo, pela mesma ordem dos ficheiros originais.
-   ============================================================ */
+/* Dark mode, active with <html data-theme="dark"> (see js/core/theme.js).
+   Loaded after style.css and components.css and only overrides colours, in
+   the same order as those files. Orange text is lighter here for contrast. */
 
 [data-theme="dark"] {
-    color-scheme: dark;   /* campos, listas, relógio e barras do próprio Chrome em escuro */
+    color-scheme: dark;   /* native inputs, lists and scrollbars in dark too */
 
     --ct-orange: #f47735;
     --ct-orange-hover: #ff8a4c;
-    --ct-orange-dark: #ff9d66;     /* usado como cor de texto */
+    --ct-orange-dark: #ff9d66;     /* used for text */
     --ct-orange-soft: #3a2519;
     --ct-orange-border: #6e3f24;
     --ct-ink: #e7e9ee;
@@ -30,11 +21,11 @@
     --dk-text: #e7e9ee;
     --dk-muted: #b0b8c4;
     --dk-faint: #8d97a6;
-    --dk-warm: #1f1b19;            /* caixas com fundo "pêssego" no modo claro */
+    --dk-warm: #1f1b19;            /* peach boxes in light mode */
     --dk-warm-border: #3d332c;
 }
 
-/* ---------- Base (style.css) ---------- */
+/* Base (style.css) */
 
 [data-theme="dark"] body { background: var(--dk-bg); color: var(--dk-text); }
 
@@ -132,7 +123,7 @@
 [data-theme="dark"] .module-status-row b { color: var(--dk-muted); }
 [data-theme="dark"] .local-pill { background: #2c2018; color: #ffb38a; }
 
-/* ---------- Documentos (components.css) ---------- */
+/* Documents (components.css) */
 
 [data-theme="dark"] .document-picker {
     border-color: #8a5333;
@@ -179,7 +170,7 @@
 [data-theme="dark"] .document-item-progress-track { background: var(--dk-surface-3); }
 [data-theme="dark"] #aiExtractDocument:disabled { background: #5a4536; color: #cbb6a8; }
 
-/* ---------- Viaturas ---------- */
+/* Vehicles */
 
 [data-theme="dark"] .vehicle-card { border-bottom-color: var(--dk-border); }
 
@@ -232,7 +223,7 @@
 
 [data-theme="dark"] .contract-extra-note { color: var(--dk-faint); }
 
-/* "Remover viatura": contorno vermelho claro sobre fundo escuro */
+/* "Remover viatura": light red outline */
 [data-theme="dark"] #contractVehicles button.vehicle-remove {
     border-color: #a8443d;
     background: transparent;
@@ -245,7 +236,7 @@
     color: #fff;
 }
 
-/* ---------- Modal de confirmação ---------- */
+/* Confirmation modal */
 
 [data-theme="dark"] .ct-modal-backdrop { background: rgba(0, 0, 0, .6); }
 
@@ -257,7 +248,7 @@
 [data-theme="dark"] .ct-confirm-modal h2 { color: var(--dk-text); }
 [data-theme="dark"] .ct-confirm-modal p { color: var(--dk-muted); }
 
-/* ---------- Condições do contrato ---------- */
+/* Contract conditions */
 
 [data-theme="dark"] .contract-line-name,
 [data-theme="dark"] .private-price-plan { color: #d3d8e0; }
@@ -305,8 +296,7 @@
     color: #f0a0ab;
 }
 
-
-/* ---------- Estado, barra de ações e pendentes ---------- */
+/* Status, action bar and pending items */
 
 [data-theme="dark"] .status { color: var(--dk-muted); }
 [data-theme="dark"] .status[data-state="info"]    { border-color: #6d7f9e; background: #1e2530; color: #c3cfe2; }
@@ -336,7 +326,7 @@
 [data-theme="dark"] input[aria-invalid="true"],
 [data-theme="dark"] select[aria-invalid="true"] { border-color: #e0574b !important; background: #2c1b1a; }
 
-/* ---------- Secções e resumo ---------- */
+/* Sections and summary */
 
 [data-theme="dark"] .section-badge[data-state="ok"]      { background: #15281f; color: #8fe0b4; }
 [data-theme="dark"] .section-badge[data-state="warning"] { background: #2e2414; color: #f3c37a; }
@@ -346,7 +336,7 @@
 [data-theme="dark"] .summary-list dd { color: var(--dk-text); }
 [data-theme="dark"] .summary-list dd.is-empty { color: #6f7886; }
 
-/* ---------- Viaturas (resumo, massa) e contactos ---------- */
+/* Vehicles (summary, mass) and contacts */
 
 [data-theme="dark"] button.vehicle-toggle { border-color: var(--dk-warm-border); background: var(--dk-surface-2); color: #f6d8c5; }
 [data-theme="dark"] .vehicle-summary { color: var(--dk-faint); }
@@ -354,7 +344,7 @@
 [data-theme="dark"] .emergency-contact-auto { background: transparent; }
 [data-theme="dark"] .emergency-contact-auto strong { color: var(--dk-faint); }
 
-/* ---------- Propostas: linhas de serviço ---------- */
+/* Proposals: service rows */
 
 [data-theme="dark"] .service { border-color: var(--dk-border); background: var(--dk-surface-2); }
 [data-theme="dark"] .service label { color: var(--dk-faint); }
@@ -363,14 +353,14 @@
 [data-theme="dark"] .service-actions button.remove:hover { border-color: #d9534a; background: #d9534a; color: #fff; }
 [data-theme="dark"] button.subtoggle { color: var(--ct-orange-dark); }
 
-/* ---------- Aviso "Desfazer" ---------- */
+/* Undo toast */
 
 [data-theme="dark"] .ct-toast { background: #e7e9ee; color: #1b1f25; }
 [data-theme="dark"] button.ct-toast-action { border-color: #c9531d; color: #a8400f; }
 [data-theme="dark"] button.ct-toast-action:hover { background: rgba(201, 83, 29, .12); }
 [data-theme="dark"] button.ct-toast-close { color: #5f6b7a; }
 
-/* ---------- Pré-visualização do PDF ---------- */
+/* PDF preview */
 
 [data-theme="dark"] .ct-preview-modal {
     border-color: var(--dk-border);
@@ -382,13 +372,13 @@
 [data-theme="dark"] .ct-preview-note { background: var(--dk-warm); color: var(--dk-muted); }
 [data-theme="dark"] .ct-preview-pages { background: var(--dk-bg); }
 
-/* Linhas fixas da proposta */
+/* Fixed proposal rows */
 [data-theme="dark"] .service.service-fixed { background: var(--dk-surface); border-color: var(--dk-border); }
 [data-theme="dark"] .service-fixed-name,
 [data-theme="dark"] .service-fixed-prices { color: var(--dk-faint); }
 [data-theme="dark"] .service-fixed-tag { background: var(--dk-surface-3); color: var(--dk-faint); }
 
-/* Trackfuel nos contratos */
+/* Trackfuel in contracts */
 [data-theme="dark"] .trackfuel-field > span { color: var(--dk-faint); }
 [data-theme="dark"] .trackfuel-summary { background: var(--dk-surface-3); }
 [data-theme="dark"] .trackfuel-summary small { color: var(--dk-faint); }

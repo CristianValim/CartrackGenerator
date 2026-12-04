@@ -1,17 +1,6 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / LEITURA DE FICHEIROS
-
-   Extrai o texto de um ficheiro, localmente:
-   - TXT:     leitura direta
-   - DOCX:    word/document.xml através do JSZip
-   - PDF:     PDF.js (lib/pdf.mjs); páginas sem texto -> OCR
-   - Imagens: OCR (document-ocr.js)
-
-   O progresso é comunicado por onProgress({ percent, label }).
-
-   Depende de: JSZip, PDF.js (import dinâmico), CTOcr
-   Global exposto: CTDocumentReader
-   ============================================================ */
+// Pulls text out of a file, locally: TXT as is, DOCX via JSZip
+// (word/document.xml), PDF via PDF.js with OCR for pages without text,
+// images via OCR. Progress goes through onProgress({ percent, label }).
 
 (function (root) {
     "use strict";
@@ -24,9 +13,7 @@
 
     const noop = () => {};
 
-    /* ------------------------------------------------------------
-       TIPO DE FICHEIRO
-       ------------------------------------------------------------ */
+    // File type
 
     function getExtension(file) {
         const name = String(file?.name || "").toLowerCase();
@@ -43,7 +30,7 @@
     const isSupported = file =>
         isTxt(file) || isDocx(file) || isPdf(file) || Ocr.isImageFile(file);
 
-    /** Motivo de rejeição de um ficheiro, ou "" se for aceite. */
+    // Why a file is rejected, or "" if it's fine.
     function rejectionReason(file) {
         if (file.size === 0) return "O ficheiro está vazio.";
         if (file.size > MAX_FILE_SIZE) return "Excede o limite de 25 MB.";
@@ -51,9 +38,7 @@
         return "";
     }
 
-    /* ------------------------------------------------------------
-       PDF.JS (ES module carregado uma única vez)
-       ------------------------------------------------------------ */
+    // PDF.js (ES module, loaded once)
 
     let pdfjsPromise = null;
 
@@ -73,7 +58,7 @@
                     return pdfjs;
                 })
                 .catch(error => {
-                    pdfjsPromise = null; // permite tentar novamente
+                    pdfjsPromise = null; // so the next call can retry
                     throw error;
                 });
         }
@@ -81,16 +66,14 @@
         return pdfjsPromise;
     }
 
-    /**
-     * Parâmetros do getDocument: os dados do PDF e a pasta das fontes padrão
-     * (Helvetica, ZapfDingbats dos ✓ das caixas…), incluída em lib/standard_fonts.
-     */
+    // getDocument params: the data plus the standard fonts folder
+    // (lib/standard_fonts: Helvetica, ZapfDingbats for the checkbox ticks…).
     const pdfOptions = data => ({
         data,
         standardFontDataUrl: chrome.runtime.getURL("lib/standard_fonts/")
     });
 
-    /** Abre um PDF e garante a libertação dos recursos no fim. */
+    // Opens a PDF and always destroys the loading task afterwards.
     async function withPdf(file, callback) {
         const pdfjs = await loadPdfJs();
         const loadingTask = pdfjs.getDocument(pdfOptions(new Uint8Array(await file.arrayBuffer())));
@@ -102,7 +85,6 @@
         }
     }
 
-    /** Renderiza uma página PDF num canvas. */
     async function renderPage(page, canvas) {
         const scale = canvas.width / page.getViewport({ scale: 1 }).width;
 
@@ -114,9 +96,7 @@
         return canvas;
     }
 
-    /* ------------------------------------------------------------
-       LEITORES
-       ------------------------------------------------------------ */
+    // Readers
 
     async function readTxt(file, onProgress) {
         onProgress({ percent: 30, label: "A ler o ficheiro de texto…" });
@@ -175,7 +155,7 @@
                 const pagesToRead = Math.min(totalPages, MAX_PDF_PAGES);
                 const pages = [];
 
-                // Cada página ocupa uma fatia igual da barra de progresso.
+                // Each page gets an equal share of the progress bar.
                 const pagePercent = (pageNumber, fraction = 0) =>
                     5 + ((pageNumber - 1 + fraction) / pagesToRead) * 95;
 
@@ -195,7 +175,7 @@
                             .replace(/\n{2,}/g, "\n")
                             .trim();
 
-                        // Página sem texto selecionável: OCR local.
+                        // No selectable text on this page: OCR it.
                         if (pageText.length < 8) {
                             if (!ocrWorker) {
                                 onProgress({ percent: pagePercent(pageNumber), label: "PDF digitalizado detetado. A preparar OCR local…" });
@@ -279,16 +259,15 @@
     }
 
     /**
-     * Segunda leitura OCR de um PDF digitalizado ou de uma imagem, com
-     * outras definições (usada quando a primeira não deu um IBAN ou um
-     * NIF válido). As páginas com texto selecionável ficam como estão.
-     * variant = { maxSide, filter, threshold, psm } (ver CTOcr.filterCanvas).
-     * Devolve o texto lido.
+     * Second OCR pass over a scanned PDF or an image with different settings,
+     * used when the first pass didn't give a valid IBAN or NIF. Pages that
+     * have real text are kept as they are.
+     * variant = { maxSide, filter, threshold, psm } (see CTOcr.filterCanvas)
      */
     async function reread(file, variant) {
         const worker = await Ocr.createWorker();
 
-        // Desenha a origem num canvas com o maior lado = maxSide (amplia ou reduz).
+        // Canvas whose longest side is maxSide (scales up or down).
         const sized = (width, height) => {
             const scale = variant.maxSide / Math.max(width, height);
             const canvas = document.createElement("canvas");
@@ -346,14 +325,13 @@
             return await ocr(canvas);
 
         } finally {
-            await Ocr.terminateWorker(worker, " (segunda leitura)");
+            await Ocr.terminateWorker(worker, " (second pass)");
         }
     }
 
     /**
-     * Lê qualquer ficheiro suportado.
-     * Devolve { text, pages, totalPages, method, scanned?, confidence?, words? }.
-     * confidence e words só existem quando foi usado OCR (0–100).
+     * Returns { text, pages, totalPages, method, scanned?, confidence?, words? }.
+     * confidence (0–100) and words are only there when OCR was used.
      */
     async function read(file, onProgress = noop) {
         if (isTxt(file)) return readTxt(file, onProgress);

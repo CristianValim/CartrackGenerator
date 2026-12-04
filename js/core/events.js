@@ -1,17 +1,6 @@
-/* ============================================================
-   CARTRACK — CORE / EVENTOS ENTRE MÓDULOS
-
-   Os módulos não se chamam diretamente quando a comunicação
-   é "um módulo produz dados, outro consome". O módulo de
-   documentos emite eventos; o de contratos escuta-os.
-   Assim, documentos/ não depende de contracts/ (sem ciclos).
-   O mesmo para propostas -> contratos ("Criar contrato a
-   partir desta proposta").
-
-   Os nomes dos eventos foram mantidos da versão anterior.
-
-   Global exposto: CTEvents
-   ============================================================ */
+// Events between modules where one produces data and another consumes it
+// (documents -> contracts, proposals -> contracts), so there are no import
+// cycles. Event names are unchanged from older versions.
 
 (function (root) {
     "use strict";
@@ -32,19 +21,18 @@
         // detail: { fileName, ..., identity: { kind: "cc"|"passport", name, surname, givenNames, nif } }
         IDENTITY_EXTRACTED: "ct:identity-extracted",
 
-        // detail: { proposal: estado da proposta (CTProposalForm.currentState()) }
-        // O módulo de contratos responde { ok, message } ou { cancelled: true }.
+        // detail: { proposal: CTProposalForm.currentState() }
+        // Contracts replies { ok, message } or { cancelled: true }.
         PROPOSAL_TO_CONTRACT: "ct:proposal-to-contract"
     });
 
     /**
-     * Emite o evento e espera pelo trabalho dos ouvintes.
+     * Dispatches the event and waits for the listeners.
      *
-     * Um ouvinte assíncrono regista a sua promessa com
-     * event.detail.waitUntil(promise). emit() resolve com a lista
-     * dos valores dessas promessas (ou { ok: false, message } se
-     * alguma falhar). Assim, quem emite sabe quando os dados foram
-     * aplicados e pode mostrar um resumo final fiável.
+     * Async listeners register their promise with event.detail.waitUntil().
+     * Resolves with the values of those promises ({ ok: false, message } for a
+     * rejected one), so the caller knows when the data was applied and can show
+     * an accurate summary.
      */
     async function emit(name, detail = {}) {
         const pending = [];

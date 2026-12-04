@@ -1,29 +1,17 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / GERADOR DO CONTRATO PDF (pdf-lib)
-
-   Preenche os campos AcroForm do modelo de contrato (Fleet,
-   Carwatch ou Mota, ver contract-registry.js) com os valores
-   do contrato e devolve os bytes do novo PDF.
-
-   - O PDF continua a ser um formulário editável (não é
-     "achatado"): os campos que a extensão não conhece podem
-     ser completados à mão.
-   - Todo o texto é escrito em MAIÚSCULAS e com o maior tamanho
-     de letra (até 9 pt) que cabe no campo.
-   - Caixas (fidelização, tipologia, CAN) usam as aparências do
-     próprio modelo, sem alterar o seu aspeto.
-   - Mais viaturas do que linhas na tabela: as restantes vão
-     para folhas anexas desenhadas a seguir à página do anexo,
-     e é assinalada a caixa "listagem em folha anexa".
-
-   Depende de: PDFLib (lib/pdf-lib.min.js)
-   Global exposto: CTContractGen
-   ============================================================ */
+/*
+ * Fills the AcroForm fields of a contract template (fleet, Carwatch or Mota,
+ * see contract-registry.js) with pdf-lib and returns the new PDF bytes.
+ *  - Text is uppercased and set at the largest size (up to 9 pt) that fits.
+ *  - Checkboxes (term, vehicle type, CAN) use the template's own appearances.
+ *  - More vehicles than table rows: the rest go on annex sheets drawn after
+ *    the annex page, and the "listagem em folha anexa" box gets ticked.
+ *  - By default the form is flattened; options.editable keeps it fillable.
+ */
 
 (function (root) {
     "use strict";
 
-    // Colunas das folhas anexas: [título, largura, valor].
+    // Annex sheet columns: [title, width, value].
     const ANNEX_COLUMNS = [
         ["Nº", 30, (v, n) => String(n)],
         ["Matrícula", 66, v => v.matricula],
@@ -37,7 +25,7 @@
         ["DID", 30, v => (v.did ? "X" : "")]
     ];
 
-    /** Remove caracteres que a Helvetica (WinAnsi) não consegue escrever. */
+    // Strips characters Helvetica (WinAnsi) can't encode.
     function sanitize(font, text) {
         const allowed = font.getCharacterSet();
 
@@ -46,7 +34,7 @@
             .join("");
     }
 
-    /** Maior tamanho de letra (até max) que cabe na largura. */
+    // Largest font size (up to max) that fits the width.
     function fitSize(font, text, width, max, min = 5) {
         let size = max;
 
@@ -57,7 +45,7 @@
         return size;
     }
 
-    /** Parte o texto em linhas que cabem na largura (respeita as quebras "\n"). */
+    // Wraps text to the width, keeping explicit "\n" breaks.
     function wrapLines(font, text, size, width) {
         const lines = [];
 
@@ -81,10 +69,8 @@
         return lines;
     }
 
-    /**
-     * Texto de um campo com várias linhas: maior letra (até max) com que
-     * todas as linhas cabem na altura do campo. Devolve { size, lines }.
-     */
+    // Multi-line field: largest size (up to max) where every line fits the
+    // field height. Returns { size, lines }.
     function fitMultiline(font, text, width, height, max, min = 5) {
         let size = max;
         let lines = wrapLines(font, text, size, width);
@@ -97,7 +83,7 @@
         return { size, lines };
     }
 
-    /** Corta o texto para caber na largura (usado nas folhas anexas). */
+    // Truncates to the width (annex sheets).
     function truncate(font, text, width, size) {
         let value = text;
 
@@ -108,21 +94,14 @@
         return value.length < text.length ? value.slice(0, -1) + "…" : value;
     }
 
-    /**
-     * Normaliza todo o texto do contrato:
-     * - Remove espaços desnecessários nas pontas.
-     * - Converte para MAIÚSCULAS.
-     * - Remove todos os acentos.
-     */
+    // Contract text: trimmed, uppercase, no accents.
     const upper = value =>
         String(value ?? "")
             .trim()
             .toLocaleUpperCase("pt-PT")
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
-    /* ------------------------------------------------------------
-       FOLHAS ANEXAS (viaturas além das linhas da tabela)
-       ------------------------------------------------------------ */
+    // Annex sheets (vehicles beyond the table rows)
 
     async function addAnnexPages(pdf, vehicles, firstNumber, afterPageIndex, fonts) {
         const { rgb } = root.PDFLib;
@@ -152,7 +131,6 @@
                 x: margin + tableWidth - 120, y: height - 40, size: 9, font: fonts.regular, color: rgb(1, 1, 1)
             });
 
-            // Cabeçalho
             let y = top;
             let x = margin;
 
@@ -166,7 +144,6 @@
                 x += w;
             });
 
-            // Linhas
             slice.forEach((vehicle, index) => {
                 y -= rowHeight;
                 x = margin;
@@ -193,19 +170,15 @@
         return pages;
     }
 
-    /* ------------------------------------------------------------
-       PDF NÃO EDITÁVEL (flatten)
-       O pdf-lib só consegue "achatar" um campo que tenha aparência.
-       Os campos do modelo que ficaram vazios e sem aparência recebem
-       uma (vazia); campos de outros tipos sem aparência (ex.: assinatura
-       digital) são removidos — no papel assina-se à mão.
-       ------------------------------------------------------------ */
+    // Flattening. pdf-lib can only flatten fields that have an appearance, so
+    // empty fields without one get an empty appearance, and other field types
+    // without one (e.g. digital signature) are removed; paper gets signed by hand.
 
     function flattenForm(form, fonts) {
         const { PDFTextField, PDFCheckBox, PDFRadioGroup, PDFRef, PDFDict, PDFName } = root.PDFLib;
         const isToggle = field => field instanceof PDFCheckBox || field instanceof PDFRadioGroup;
 
-        /** A mesma verificação que o pdf-lib faz antes de achatar um widget. */
+        // Same check pdf-lib runs before flattening a widget.
         function canFlatten(field, widget) {
             try {
                 const normal = widget.getNormalAppearance();
@@ -216,7 +189,7 @@
                 }
                 return false;
             } catch (_) {
-                return false;   // sem aparência nenhuma
+                return false;   // no appearance at all
             }
         }
 
@@ -226,8 +199,8 @@
             catch (_) { return false; }
         };
 
-        // Aparência vazia (ex.: caixa por assinalar sem estado "Off"): no papel fica igual.
-        // Nota: o removeField do pdf-lib faz a mesma verificação e falharia nestes campos.
+        // Empty appearance (e.g. a checkbox with no "Off" state) looks the same on
+        // paper. pdf-lib's removeField runs the same check and would fail here.
         const context = form.doc.context;
         const blank = widget => {
             const rect = widget.getRectangle();
@@ -237,9 +210,9 @@
             widget.setNormalAppearance(context.register(stream));
         };
 
-        // Vários widgets do modelo têm o retângulo invertido (canto superior primeiro,
-        // altura negativa). Os leitores normalizam-no, mas o flatten do pdf-lib desenha
-        // a aparência a partir desse canto: o visto ficava uma caixa acima do sítio.
+        // Several template widgets have an inverted rect (top corner first,
+        // negative height). Viewers normalise it, but pdf-lib's flatten draws from
+        // that corner and the tick ended up one box too high.
         form.getFields().forEach(field => {
             field.acroField.getWidgets().forEach(widget => {
                 const rect = widget.getRectangle();
@@ -254,8 +227,8 @@
             });
         });
 
-        // Os leitores de PDF mostram um fundo claro atrás das caixas de seleção,
-        // que se perde ao achatar. Guarda-se onde estão para o desenhar depois.
+        // Viewers draw a light background behind checkboxes, which flattening
+        // loses. Remember where they are so we can paint it back.
         const pageOf = new Map();
         form.doc.getPages().forEach(page => {
             const annots = page.node.Annots();
@@ -278,14 +251,14 @@
         form.getFields().forEach(field => {
             if (ready(field)) return;
 
-            // Só se gera aparência para campos com conteúdo. Num campo vazio, a
-            // aparência gerada pinta o fundo/contorno do campo (faixas brancas
-            // por cima da tabela); fica antes uma aparência vazia, como no papel.
+            // Only generate appearances for fields with content. On an empty field the
+            // generated appearance paints its background/border (white strips over the
+            // table); an empty appearance matches the paper form instead.
             try {
                 if (field instanceof PDFTextField && hasText(field)) field.updateAppearances(fonts.regular);
                 else if (isToggle(field) && isChecked(field)) field.defaultUpdateAppearances();
             } catch (error) {
-                console.warn(`[Cartrack PDF] Não foi possível gerar a aparência de ${field.getName()}:`, error);
+                console.warn(`[Cartrack PDF] Could not build the appearance for ${field.getName()}:`, error);
             }
 
             field.acroField.getWidgets().forEach(widget => {
@@ -295,26 +268,22 @@
 
         form.flatten({ updateFieldAppearances: false });
 
-        // Fundo claro das caixas, por cima do que o flatten desenhou mas em modo
-        // "Multiply": tinge o branco da caixa e o visto continua preto e visível.
+        // Checkbox background on top of the flattened content, in Multiply mode, so
+        // it tints the white box and the tick stays black.
         const { rgb, BlendMode } = root.PDFLib;
         shades.forEach(({ page, rect: { x, y, width, height } }) => {
             page.drawRectangle({ x, y, width, height, color: rgb(0.91, 0.92, 0.97), blendMode: BlendMode.Multiply });
         });
     }
 
-    /* ------------------------------------------------------------
-       PREENCHIMENTO
-       ------------------------------------------------------------ */
+    // Filling
 
     /**
-     * def:    modelo do registo (CTContractRegistry.get("fleet" | "carwatch" | "mota"))
-     * values: { <chave>: texto, vehicles: [{ matricula, marca, modelo, ano, cor }] }
-     * bytes:  ArrayBuffer do PDF original
-     *
-     * options: { editable: true } mantém o formulário editável (sem flatten).
-     *
-     * Devolve { bytes: Uint8Array, annexPages, vehicleCount, editable }.
+     * def:     template from the registry (CTContractRegistry.get("fleet" | "carwatch" | "mota"))
+     * values:  { <key>: text, vehicles: [{ matricula, marca, modelo, ano, cor }] }
+     * bytes:   original PDF ArrayBuffer
+     * options: { editable: true } skips flattening.
+     * Returns { bytes: Uint8Array, annexPages, vehicleCount, editable }.
      */
     async function fill(def, values, bytes, { editable = false } = {}) {
         const { PDFDocument, StandardFonts } = root.PDFLib;
@@ -326,7 +295,7 @@
             bold: await pdf.embedFont(StandardFonts.HelveticaBold)
         };
 
-        // Falha logo se o modelo PDF não tiver os campos esperados.
+        // Fail early if the template is missing the fields we expect.
         const existing = new Set(form.getFields().map(field => field.getName()));
         const need = name => {
             if (!existing.has(name)) {
@@ -342,8 +311,8 @@
             const widget = field.acroField.getWidgets()[0];
             const rect = widget.getRectangle();
 
-            // Alguns modelos têm campos com o retângulo invertido (canto superior
-            // primeiro): a aparência gerada ficaria fora do campo. Normaliza-o.
+            // Some templates have inverted field rects (top corner first) and the
+            // generated appearance would land outside the field. Normalise them.
             if (rect.width < 0 || rect.height < 0) {
                 widget.setRectangle({
                     x: Math.min(rect.x, rect.x + rect.width),
@@ -353,7 +322,7 @@
                 });
             }
 
-            // Campo de várias linhas (ex.: Comentários): quebra o texto e reduz a letra até caber.
+            // Multi-line field (e.g. Comentários): wrap and shrink until it fits.
             const multilineSize = def.multilineFields?.[name];
 
             if (multilineSize) {
@@ -376,31 +345,31 @@
             field.updateAppearances(fonts.regular);
         }
 
-        /** Assinala ou desmarca uma caixa (usa as aparências do próprio modelo). */
+        // Ticks or clears a checkbox using the template's appearances.
         function check(name, on) {
             need(name);
             const checkbox = form.getCheckBox(name);
             if (on) checkbox.check(); else checkbox.uncheck();
         }
 
-        // Campos do cliente e datas
+        // Client fields and dates
         Object.entries(def.textFields).forEach(([fieldName, key]) => {
             setText(fieldName, values[key] ?? "", def.fontSize);
         });
 
-        // Campos calculados pelo modelo (ex.: quadro de preços, horas dos alertas).
+        // Template-computed fields (e.g. price table, alert hours).
         if (def.formTexts) {
             Object.entries(def.formTexts(values)).forEach(([fieldName, text]) => {
                 setText(fieldName, text, def.fontSize);
             });
         }
 
-        // Caixas do modelo (ex.: opção de fidelização, tipo de instalação).
+        // Template checkboxes (e.g. term option, installation type).
         if (def.formChecks) {
             Object.entries(def.formChecks(values)).forEach(([fieldName, on]) => check(fieldName, on));
         }
 
-        // Adicionais nas linhas livres "Outros" dos periféricos.
+        // Add-ons on the free "Outros" peripheral rows.
         const others = values.otherExtras || [];
 
         if (others.length > (def.otherExtraSlots || []).length) {
@@ -413,7 +382,7 @@
             setText(valueField, extra.value, def.fontSize);
         });
 
-        // Contactos de emergência (só as linhas que existem no PDF).
+        // Emergency contacts (only as many rows as the PDF has).
         if (def.emergencyContacts) {
             (values.emergencyContacts || [])
                 .slice(0, def.emergencyContacts.rows)
@@ -424,7 +393,7 @@
                 });
         }
 
-        // Fidelização: assinala só a caixa do período escolhido.
+        // Term: tick only the chosen period.
         if (def.termCheckboxes && values.term) {
             Object.entries(def.termCheckboxes).forEach(([term, name]) => {
                 need(name);
@@ -433,7 +402,7 @@
             });
         }
 
-        // Viaturas
+        // Vehicles
         const vehicles = values.vehicles || [];
         const table = def.vehicles;
         const inTable = vehicles.slice(0, table.rows);
@@ -450,7 +419,7 @@
                 setText(table.peripheralsField(n), vehicle.peripheralsText ?? "", def.vehicleFontSize);
             }
 
-            // Caixas da linha (tipologia/CAN/DID no Fleet; plano e tempo no Carwatch).
+            // Row checkboxes (type/CAN/DID on fleet; plan and term on Carwatch).
             if (table.checkboxes && table.vehicleChecks) {
                 const boxes = table.checkboxes(n);
 
@@ -472,10 +441,9 @@
             annexPages = await addAnnexPages(pdf, overflow, table.rows + 1, table.annexAfterPageIndex, fonts);
         }
 
-        // Só os campos preenchidos têm a aparência regenerada (o PDF abre igual
-        // em qualquer leitor); os restantes ficam exatamente como no modelo.
-        // Comprimido (por defeito): os campos passam a fazer parte da página e o
-        // PDF deixa de ser editável. Editável: o formulário fica como no modelo.
+        // Only filled fields get a regenerated appearance (so the PDF looks the same
+        // in every viewer); the rest stay exactly as in the template. Flattened
+        // (default) turns the fields into page content; editable keeps the form.
         let output;
 
         if (editable) {

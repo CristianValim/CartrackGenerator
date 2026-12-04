@@ -1,22 +1,12 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / CATÁLOGO DE MODELOS E SERVIÇOS
-
-   Aqui ficam os DADOS das propostas:
-   - Modelos disponíveis, ficheiro Word de cada um e rótulos.
-   - Serviços e preços predefinidos de cada modelo.
-   - Ordem dos modelos no seletor.
-   - Serviços prontos ("Adicionar serviço pronto").
-
-   Para alterar um preço ou um serviço por omissão, é aqui.
-   Os ficheiros Word estão em templates/proposals/.
-
-   Parte do namespace CT.
-   ============================================================ */
+// Proposal data: available templates with their Word file and labels,
+// default services and prices per template, picker order and ready-made
+// services. Change default prices/services here; the .docx files are in
+// templates/proposals/.
 
 (function (root) {
     "use strict";
 
-    // Preços Vision partilhados com os contratos (js/core/catalog.js).
+    // Vision prices shared with contracts (js/core/catalog.js).
     const { VISION, euro } = root.CTCatalog;
     const visionLine = key => S(
         VISION.services[key].name,
@@ -24,10 +14,8 @@
         euro(VISION.installation)
     );
 
-    // Pasta dos modelos Word dentro da extensão.
     const TEMPLATE_DIR = "templates/proposals/";
 
-    /** Cria uma linha de serviço. */
     const S = (description, monthly, unit, bullets = []) => ({
         description,
         monthly,
@@ -39,13 +27,13 @@
         install: () => S("Instalação", "N.A", "OFERTA"),
         base: () => S("Sistema Base – Localização", "9,00 €", "N.A"),
         can: () => S("Ligação CAN-BUS – Controlo de abastecimentos", "2,00 €", "N.A"),
-        // Base + CAN-BUS numa só linha (sempre que há um serviço que requer a CAN-BUS).
+        // Base + CAN-BUS as one row, whenever a service needs CAN-BUS.
         baseCan: () => S("Serviço Base + Ligação CAN-BUS – Localização + Controlo de Combustível", "11,00 €", "N.A"),
         reminders: () => S("Lembretes – Gestão de obrigações", "OFERTA", "N.A"),
         training: () => S("Formação da Plataforma", "OFERTA", "N.A")
     };
 
-    // Rótulos das colunas nos modelos Fleet.
+    // Column labels on fleet templates.
     const VEHICLE_LABELS = {
         count: "Quantidade de viaturas",
         monthly: "Mensal / viatura",
@@ -58,8 +46,7 @@
         unit: "Instalação"
     };
 
-    // Serviços adicionais das propostas de empresas (também usados pelos
-    // exemplos dos modelos de mensagem, em SAMPLE_SERVICES).
+    // Company add-ons (also used for the message template samples, SAMPLE_SERVICES).
     const ADDON_LINES = {
         can: () => B.can(),
         tacografo: () => S("Ligação ao tacógrafo", "3,00 €", "N.A", [
@@ -70,9 +57,9 @@
         bateria: () => S("Alerta de roubo de bateria ou baixa voltagem 24/h", "0,00 €", "100,00 €*", [
             "**Para não haver acréscimo de custo de instalação, o cliente deve garantir a passagem de um cabo ligado diretamente ao borne positivo e outro ao negativo da bateria, permitindo-nos efetuar um contorno ao corta-corrente da máquina e ter alertas de roubo de baterias corretos."
         ]),
-        // Trackfuel (monitorização da abertura da tampa do depósito): uma linha por peça;
-        // as que não interessam apagam-se na tabela. A mensalidade (2,00 €) é do Trackfuel
-        // inteiro: no Word, a célula "Mensal" destas linhas aparece unida, com um só valor.
+        // Trackfuel (tank cap opening monitor): one row per part, delete the ones you
+        // don't need. The 2,00 € monthly fee covers all of Trackfuel, so in Word the
+        // "Mensal" cell of these rows is merged into one value.
         trackfuel: () => {
             const { items, monthly } = root.CTCatalog.TRACKFUEL;
             const part = item => S(`Trackfuel – ${item.name}`, euro(monthly), euro(item.unit));
@@ -86,19 +73,18 @@
         }
     };
 
-    /* ------------------------------------------------------------
-       MODELOS
-       base:              ficheiro Word (em TEMPLATE_DIR)
-       kind: "vision"     capa Vision (empresa/particular)
-       tvde               capa sempre de particular
-
-       Empresas: um único modelo. A proposta começa só com a
-       localização (Sistema Base) e tudo o resto é serviço adicional
-       ("Adicionar serviço"): Ligação CAN-BUS, tacógrafo, contador de
-       horas, roubo de bateria, Driver ID, imobilização, inibição,
-       Trackfuel. Sem a linha CAN-BUS, o Word perde a secção da
-       ligação à centralina (o antigo "CN5").
-       ------------------------------------------------------------ */
+    /*
+     * Templates
+     *   base:          Word file (in TEMPLATE_DIR)
+     *   kind "vision": Vision cover (company/private)
+     *   tvde:          always a private client cover
+     *
+     * Companies have a single template. A proposal starts with location only
+     * (Sistema Base) and everything else is an add-on: CAN-BUS, tachograph,
+     * hour meter, battery theft, Driver ID, immobilisation, inhibition,
+     * Trackfuel. Without the CAN-BUS row the Word output drops the ECU section
+     * (what used to be the "CN5" template).
+     */
 
     const TEMPLATES = {
         standard: {
@@ -135,16 +121,16 @@
         }
     };
 
-    // Modelos antigos de empresas (até à v2.10): passam a ser o modelo único.
-    // As listas de serviços guardadas com estes nomes continuam a ser usadas.
+    // Old company templates (up to v2.10) map to the single one; service lists
+    // saved under those names are still used.
     const LEGACY_TEMPLATES = Object.freeze({ cn5: "standard", tacografos: "standard", maquinas: "standard" });
 
-    /** Chave do modelo atual para uma chave guardada (antiga ou atual). */
+    // Current template key for a saved (old or current) key.
     const resolveTemplate = key =>
         TEMPLATES[key] ? key : (LEGACY_TEMPLATES[key] || "standard");
 
-    // Serviços de exemplo para os modelos de mensagem quando ainda não há
-    // proposta desse tipo preenchida (sharing.js).
+    // Sample services for the message templates when no proposal of that type
+    // has been filled in yet (sharing.js).
     const SAMPLE_SERVICES = {
         standard: () => [B.install(), B.base(), B.can(), B.reminders(), B.training()],
         tacografos: () => [B.install(), B.baseCan(), ADDON_LINES.tacografo(), B.reminders(), B.training()],
@@ -154,12 +140,10 @@
 
     const sampleServices = key => (SAMPLE_SERVICES[key] || SAMPLE_SERVICES.standard)();
 
-    // Ordem no seletor ("---" = separador).
+    // Picker order ("---" = separator).
     const TEMPLATE_ORDER = ["standard", "---", "vision", "tvde"];
 
-    /* ------------------------------------------------------------
-       SERVIÇOS PRONTOS
-       ------------------------------------------------------------ */
+    // Ready-made services
 
     const SERVICE_PRESETS = {
         can: ADDON_LINES.can(),
@@ -204,14 +188,13 @@
         }
     };
 
-    /* ------------------------------------------------------------
-       SERVIÇOS ADICIONAIS DAS PROPOSTAS DE EMPRESAS
-       match:   reconhece a linha na tabela (evita duplicados e valida)
-       needsCan: exige a Ligação CAN-BUS (todos, exceto a imobilização
-                 remota e a inibição de arranque). Ao adicionar um destes
-                 sem CAN-BUS, a linha CAN-BUS entra automaticamente.
-       O Trackfuel acrescenta várias linhas (presetLines).
-       ------------------------------------------------------------ */
+    /*
+     * Company add-ons
+     *   match:    finds the row in the table (no duplicates, validation)
+     *   needsCan: requires CAN-BUS (all except remote immobilisation and start
+     *             inhibition); adding one without it pulls the CAN-BUS row in.
+     * Trackfuel adds several rows (presetLines).
+     */
 
     const FLEET_ADDONS = Object.freeze({
         can: { name: "Ligação CAN-BUS", match: /can[\s-]?bus/i, needsCan: false },
@@ -224,7 +207,7 @@
         trackfuel: { name: "Trackfuel", match: /trackfuel/i, needsCan: true }
     });
 
-    // Menu de serviços adicionais por família de modelos (TVDE não tem): só o nome.
+    // Add-on menu per template family (TVDE has none), names only.
     const PRESET_MENU = {
         fleet: ["can", "tacografo", "horas", "bateria", "driverid", "immobilizer", "starter", "trackfuel"]
             .map(key => [key, FLEET_ADDONS[key].name]),
@@ -234,23 +217,21 @@
         ]
     };
 
-    /** Cópia independente de um serviço pronto. */
     const presetService = key => ({
         ...SERVICE_PRESETS[key],
         bullets: [...SERVICE_PRESETS[key].bullets]
     });
 
-    /** Linhas que um serviço adicional acrescenta (o Trackfuel acrescenta várias). */
+    // Rows an add-on brings (Trackfuel brings several).
     const presetLines = key =>
         key === "trackfuel" ? ADDON_LINES.trackfuel() : (SERVICE_PRESETS[key] ? [presetService(key)] : []);
 
-    /* ------------------------------------------------------------
-       BASE + CAN-BUS NUMA SÓ LINHA
-       "Sistema Base – Localização" e "Ligação CAN-BUS – Controlo de
-       abastecimentos" passam a "Serviço Base + Ligação CAN-BUS –
-       Localização + Controlo de Combustível". Se as duas linhas
-       tiverem preço, a mensalidade é a soma (9 + 2 = 11 €).
-       ------------------------------------------------------------ */
+    /*
+     * Base + CAN-BUS as one row: "Sistema Base – Localização" and "Ligação
+     * CAN-BUS – Controlo de abastecimentos" become "Serviço Base + Ligação
+     * CAN-BUS – Localização + Controlo de Combustível". If both rows have a
+     * price, the monthly fee is the sum (9 + 2 = 11 €).
+     */
 
     const BASE_RE = /^\s*(sistema|servi[çc]o)\s*base/i;
     const CAN_RE = /can[\s-]?bus/i;
@@ -260,7 +241,7 @@
         return Number.isFinite(n) ? n : null;
     };
 
-    /** Junta as linhas Base e CAN-BUS (altera a lista). Devolve true se juntou. */
+    // Merges the Base and CAN-BUS rows in place. true if it merged.
     function mergeBaseCan(services) {
         const isBase = s => BASE_RE.test(s.description || "");
         const isCan = s => CAN_RE.test(s.description || "");
@@ -275,7 +256,7 @@
         const can = priceValue(canLine?.monthly);
         if (base !== null && can !== null) line.monthly = euro((base + can).toFixed(2).replace(".", ","));
 
-        // Mantém os sub-pontos que já existissem nas duas linhas.
+        // Keep sub-points from both rows.
         line.bullets = [...(baseLine?.bullets || []), ...(canLine?.bullets || [])];
 
         if (canLine) services.splice(services.indexOf(canLine), 1);
@@ -286,10 +267,8 @@
         return true;
     }
 
-    /**
-     * Trackfuel guardado no antigo painel (v2.10 / v2.11): passa a linhas da tabela.
-     * Devolve true se acrescentou as linhas (altera a lista).
-     */
+    // Trackfuel saved by the old panel (v2.10 / v2.11) becomes table rows.
+    // Mutates the list; true if rows were added.
     function migrateTrackfuel(services, trackfuel) {
         if (!trackfuel?.enabled || services.some(s => /trackfuel/i.test(s.description || ""))) return false;
 
@@ -310,12 +289,9 @@
         return true;
     }
 
-    /* ------------------------------------------------------------
-       LINHAS FIXAS (propostas de empresas)
-       Instalação, Lembretes e Formação da Plataforma aparecem sempre,
-       com os mesmos valores: são informativas (não se editam nem
-       removem no painel).
-       ------------------------------------------------------------ */
+    // Fixed rows on company proposals: Instalação, Lembretes and Formação da
+    // Plataforma are always there with the same values and can't be edited or
+    // removed in the panel.
 
     const FIXED_LINES = Object.freeze([
         { re: /^\s*instala[çc][ãa]o\s*$/i, make: B.install },
@@ -325,15 +301,13 @@
 
     const isFixedLine = svc => FIXED_LINES.some(f => f.re.test(svc?.description || ""));
 
-    // Linha de mensalidade do Trackfuel da v2.12.0 (a mensalidade passou para as linhas das peças).
+    // v2.12.0 Trackfuel monthly row (the fee moved to the part rows).
     const OLD_TRACKFUEL_MONTHLY = /trackfuel.*controlo\s*de\s*combust[ií]vel\s*no\s*dep[oó]sito/i;
 
-    /**
-     * Lista de uma proposta de empresas com as linhas fixas nos valores de
-     * sempre (Instalação no início; Lembretes e Formação no fim). Altera a lista.
-     */
+    // Company list with the fixed rows at their usual values (Instalação first,
+    // Lembretes and Formação last). Mutates the list.
     function normalizeFleet(services) {
-        // Trackfuel da v2.12.0: tira a linha da mensalidade e passa o valor às peças.
+        // v2.12.0 Trackfuel: drop the monthly row and move its value to the parts.
         const old = services.find(s => OLD_TRACKFUEL_MONTHLY.test(s.description || ""));
         if (old) {
             services.splice(services.indexOf(old), 1);

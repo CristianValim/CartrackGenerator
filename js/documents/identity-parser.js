@@ -1,22 +1,14 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / CARTÃO DE CIDADÃO E PASSAPORTE
-
-   Extrai o nome do titular (e o NIF, se estiver no verso do CC)
-   a partir do texto lido (PDF, fotografia com OCR, etc.).
-
-   Duas fontes, por esta ordem:
-   1. Zona visual: as linhas a seguir a "APELIDO(S) / SURNAME" e
-      "NOME(S) / GIVEN NAME(S)" (mantém os acentos).
-   2. Zona de leitura ótica (MRZ), as linhas com "<<":
-      - CC (TD1, 3 linhas): a 3.ª linha é APELIDOS<<NOMES;
-      - Passaporte (TD3, 2 linhas): P<PRTAPELIDOS<<NOMES na 1.ª.
-      Sem acentos; serve para completar o que faltar na zona visual.
-
-   Função pura (sem DOM). PRIVACIDADE: nada é guardado nem
-   registado na consola.
-
-   Global exposto: CTIdentityParser
-   ============================================================ */
+/*
+ * Reads the holder's name (plus NIF and address when printed) from ID
+ * documents: Cartão de Cidadão, passport, residence permit.
+ * Two sources, in this order:
+ *  1. the printed fields after "APELIDO(S) / SURNAME" and
+ *     "NOME(S) / GIVEN NAME(S)" (keeps accents);
+ *  2. the MRZ lines with "<<": CC (TD1) has SURNAMES<<NAMES on line 3,
+ *     passport (TD3) has P<PRTSURNAMES<<NAMES on line 1. No accents; only
+ *     used to fill in what the printed fields didn't give.
+ * Nothing is stored or logged.
+ */
 
 (function (root) {
     "use strict";
@@ -27,11 +19,11 @@
         .toLowerCase();
 
     const SURNAME_LABEL = /apelido|surname/;
-    // "NOME(S) / GIVEN NAME(S)" (CC) ou "NOME / NAME" (Título de Residência).
+    // "NOME(S) / GIVEN NAME(S)" (CC) or "NOME / NAME" (residence permit).
     const GIVEN_LABEL = /given\s*name|\bnome\s*\(?s\)?|\bnomes?\s+propri|^\s*nomes?\s*(\/|$)|\/\s*names?\s*$/;
 
-    // Palavras inteiras de outros campos: uma linha com elas não é um nome
-    // (palavras inteiras: "RICARDO" contém "card").
+    // Words from other fields; a line containing one isn't a name.
+    // Whole words only: "RICARDO" contains "card".
     const OTHER_LABELS = new RegExp("\\b(" + [
         "apelidos?", "surnames?", "given", "names?", "forenames?", "nomes?", "proprios?", "sexo", "sex", "altura", "height",
         "nacionalidade", "nationality", "nascimento", "birth", "data", "date", "validade", "expiry",
@@ -41,36 +33,27 @@
         "authority", "local", "place", "identificacao", "fiscal", "tax", "utente", "seguranca", "social"
     ].join("|") + ")\\b");
 
-    // Partículas válidas no meio de um nome ("DA", "DE", "E"…).
+    // Particles allowed inside a name ("DA", "DE", "E"…).
     const PARTICLES = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]);
 
-    /**
-     * Palavra de nome: 2+ letras maiúsculas (o CC e o passaporte escrevem
-     * tudo em maiúsculas) ou com só a inicial maiúscula (o Título de
-     * Residência escreve os nomes próprios assim: "Anatiara Pinheiro").
-     */
+    // Name words: 2+ capitals (CC and passport are all caps) or capitalised
+    // (the residence permit prints given names like "Anatiara Pinheiro").
     const isUpperWord = word => /^[A-ZÀ-ÖØ-Þ'’-]{2,}$/.test(word);
     const isTitleWord = word => /^[A-ZÀ-ÖØ-Þ][a-zß-öø-ÿ'’-]{2,}$/.test(word);
 
-    /**
-     * Uma linha em maiúsculas só aceita palavras em maiúsculas (o lixo do
-     * OCR "Há" em "Há VIEIRA MOREIRA" não conta); uma linha sem nenhuma
-     * palavra em maiúsculas aceita "Anatiara", "de", "da"…
-     */
+    // An all-caps line only accepts all-caps words, so OCR junk like "Há" in
+    // "Há VIEIRA MOREIRA" is dropped. A line without any all-caps word accepts
+    // "Anatiara", "de", "da"…
     const nameWordTest = words => words.some(word => isUpperWord(word) && !PARTICLES.has(word))
         ? word => isUpperWord(word) || PARTICLES.has(word)
         : word => isTitleWord(word) || PARTICLES.has(word.toUpperCase());
 
-    /** Inicial no meio do nome ("QUINTINO D SILVA"). */
+    // Initial in the middle of a name ("QUINTINO D SILVA").
     const isInitial = word => /^[A-ZÀ-ÖØ-Þ]$/.test(word);
 
-    /**
-     * Linha que parece um nome. Tira o lixo do OCR nas pontas
-     * ("Há VIEIRA MOREIRA" -> "VIEIRA MOREIRA", "É A PEDRO MIGUEL" ->
-     * "PEDRO MIGUEL", "| Anatiara Pinheiro" -> "ANATIARA PINHEIRO"); se
-     * sobrar alguma palavra que não seja de nome (ou inicial no meio),
-     * a linha é rejeitada. Devolve "" se não for um nome.
-     */
+    // Returns the line as a name, or "". OCR junk at either end is trimmed
+    // ("Há VIEIRA MOREIRA" -> "VIEIRA MOREIRA", "| Anatiara Pinheiro" ->
+    // "ANATIARA PINHEIRO"); anything else that isn't a name word rejects the line.
     function asName(line) {
         const raw = String(line || "")
             .replace(/^[|¦!\s]+|[|¦!\s]+$/g, "")
@@ -92,20 +75,18 @@
         return words.join(" ").toLocaleUpperCase("pt-PT");
     }
 
-    // Linhas que já são dos campos seguintes (sexo, altura…): param a procura.
+    // Lines that already belong to the next fields (sex, height…) stop the search.
     const NEXT_FIELDS = /\b(sexo|sex|altura|height|nacionalidade|nationality|nascimento|birth)\b/;
 
-    /**
-     * Valor a seguir a um rótulo: no resto da linha ou numa das 2 linhas
-     * seguintes. Devolve { value, index } (index = linha do valor) ou null.
-     */
+    // Value after a label: rest of the line or one of the next 2 lines.
+    // Returns { value, index } or null.
     function valueAfter(lines, labelRegex, exclude) {
         for (let i = 0; i < lines.length; i++) {
             const folded = fold(lines[i]);
             if (!labelRegex.test(folded)) continue;
             if (exclude && exclude.test(folded)) continue;
 
-            // "APELIDO(S) / SURNAME  SILVA SANTOS": o valor na mesma linha.
+            // "APELIDO(S) / SURNAME  SILVA SANTOS": value on the same line.
             const sameLine = lines[i].replace(/^.*?(surname\s*(\(s\))?|given\s*names?\s*(\(s\))?|name\s*\(s\)|\/\s*names?\b)\s*/i, "");
             if (sameLine !== lines[i]) {
                 const inline = asName(sameLine);
@@ -121,11 +102,8 @@
         return null;
     }
 
-    /**
-     * Nomes próprios quando o rótulo "NOME(S) / GIVEN NAME(S)" saiu
-     * ilegível no OCR: a primeira linha com nome depois do apelido
-     * (até 3 linhas, antes de "SEXO / NACIONALIDADE…").
-     */
+    // Given names when OCR mangled the "NOME(S) / GIVEN NAME(S)" label: the
+    // first name-like line after the surname (up to 3 lines, before "SEXO…").
     function namesAfter(lines, index) {
         for (let j = index + 1; j < Math.min(lines.length, index + 4); j++) {
             if (NEXT_FIELDS.test(fold(lines[j]))) break;
@@ -135,9 +113,7 @@
         return "";
     }
 
-    /* ------------------------------------------------------------
-       MRZ
-       ------------------------------------------------------------ */
+    // MRZ
 
     function mrzLines(text) {
         return String(text || "")
@@ -150,7 +126,7 @@
             .filter(line => line.length >= 15 && /^[A-Z0-9<]+$/.test(line) && line.includes("<"));
     }
 
-    /** "SILVA<SANTOS<<JOAO<PEDRO<<<<" -> { surname, given } */
+    // "SILVA<SANTOS<<JOAO<PEDRO<<<<" -> { surname, given }
     function splitMrzName(field) {
         const trimmed = field.replace(/<+[<K]*$/, "");
         const index = trimmed.indexOf("<<");
@@ -166,7 +142,7 @@
     function parseMrz(text) {
         const lines = mrzLines(text);
 
-        // Passaporte (TD3, 44 caracteres): "P<" + país + nome na 1.ª linha.
+        // Passport (TD3, 44 chars): "P<" + country + name on line 1.
         for (const line of lines) {
             const match = line.length >= 36 && line.match(/^P<[A-Z]{3}([A-Z<]{10,})$/);
             if (match) {
@@ -175,7 +151,7 @@
             }
         }
 
-        // CC (TD1): a linha do nome só tem letras e "<" (as outras têm números).
+        // CC (TD1): the name line is only letters and "<" (the others have digits).
         for (const line of lines) {
             if (!/^[A-Z<]+$/.test(line) || !line.includes("<<")) continue;
 
@@ -186,9 +162,7 @@
         return null;
     }
 
-    /* ------------------------------------------------------------
-       NIF (verso do CC)
-       ------------------------------------------------------------ */
+    // NIF
 
     function isValidNif(value) {
         const digits = String(value || "");
@@ -200,10 +174,10 @@
         return (check >= 10 ? 0 : check) === Number(digits[8]);
     }
 
-    // "Nº IDENTIFICAÇÃO FISCAL", "Nº IDENT. FISCAL" (Título de Residência), "NIF"…
+    // "Nº IDENTIFICAÇÃO FISCAL", "Nº IDENT. FISCAL" (residence permit), "NIF"…
     const NIF_LABEL = /identificacao fiscal|ident\.?\s*fiscal|\bnif\b|tax\s*(n|id)|contribuinte|\btin\b/;
 
-    /** O texto tem o rótulo do NIF (para reler o documento se o número não validar). */
+    // Used to decide whether to re-read the document when the number didn't validate.
     const hasNifLabel = text => NIF_LABEL.test(fold(text));
 
     function parseNif(text) {
@@ -212,32 +186,25 @@
         const label = folded.search(NIF_LABEL);
         if (label < 0) return "";
 
-        // Primeiro número de 9 algarismos válido logo a seguir ao rótulo:
-        // primeiro os números isolados (o n.º da Segurança Social, com 11
-        // algarismos, pode conter 9 seguidos que passem no controlo).
+        // First valid 9-digit number after the label. Standalone numbers first: the
+        // 11-digit social security number can contain 9 digits that pass the check.
         const after = source.slice(label, label + 160);
         const standalone = after.match(/(?<!\d)\d{9}(?!\d)/g) || [];
         const spaced = after.match(/\d(?:[\s.]?\d){8}/g) || [];
         return [...standalone, ...spaced].map(value => value.replace(/\D/g, "")).find(isValidNif) || "";
     }
 
-    /* ------------------------------------------------------------
-       MORADA (Título de Residência, comprovativo de morada do CC,
-       Certidão de NIF — "Domicílio fiscal"…)
-       Rótulo "Morada / Endereço / Address / Domicílio" e as linhas
-       seguintes até ao código postal; sem rótulo, a linha com o
-       código postal e a anterior, se parecer uma rua.
-       ------------------------------------------------------------ */
+    // Address (residence permit, CC address proof, NIF certificate "Domicílio
+    // fiscal"…). With a label: the lines after it up to the postal code. Without
+    // one: the postal code line plus the line before it if it looks like a street.
 
     const POSTAL_RE = /\b(\d{4})\s*[-–]\s*(\d{3})\b\s*(.*)$/;
     const ADDRESS_LABEL = /\b(morada|endereco|address|domicilio(\s+fiscal)?|adresse)\b/;
     const STREET_HINT = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|largo|praca|estrada|lugar|bairro|urbanizacao|urb\.?|quinta|beco|calcada|alameda|rotunda|edificio|lote|n\.?\s*[º°o]|\d+)\b/;
 
-    /**
-     * Texto da morada sem rótulos nem pontuação nas pontas. Tira também
-     * o lixo do OCR à esquerda (margem do cartão): "o AV. RAINHA…" ->
-     * "AV. RAINHA…" (uma letra solta, exceto "R" de "R. …", ou símbolos).
-     */
+    // Strips labels and edge punctuation, plus OCR junk from the card margin on
+    // the left: "o AV. RAINHA…" -> "AV. RAINHA…" (a lone letter other than the
+    // "R" of "R. …", or symbols).
     const cleanAddress = value => String(value || "")
         .replace(/^.*?\b(morada|endere[cç]o|address|domic[ií]lio(\s+fiscal)?|adresse)\b\s*(\/\s*\w+)?\s*[:\-–]?\s*/i, "")
         .replace(/\s+/g, " ")
@@ -245,11 +212,9 @@
         .replace(/^(?:[^\sA-Za-zÀ-ÿ0-9]+|[A-QS-Za-qs-z])\s+(?=\S)/, "")
         .trim();
 
-    /**
-     * Linha do código postal sem localidade (Título de Residência:
-     * "AV. RAINHA SANTA ISABEL, Nº55 1A PATAIAS" / "2445-204"): a
-     * localidade são as palavras depois do último número da rua.
-     */
+    // Postal code line without a locality (residence permit:
+    // "AV. RAINHA SANTA ISABEL, Nº55 1A PATAIAS" / "2445-204"): the locality is
+    // whatever comes after the last number on the street line.
     function splitLocality(street) {
         const match = street.match(/^(.*\d[\w°º.\/-]*)[\s,]+([A-Za-zÀ-ÿ'.-]{2,}(?:\s+[A-Za-zÀ-ÿ'.-]{2,}){0,2})$/);
         return match ? { street: match[1].replace(/[\s,]+$/, ""), locality: match[2] } : { street, locality: "" };
@@ -259,7 +224,7 @@
         const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         const result = (streetParts, postalLine) => {
             const match = postalLine.match(POSTAL_RE);
-            // Antes do código postal só conta texto a sério (não "S " do OCR).
+            // Only real text counts before the postal code (not an OCR "S ").
             const beforeRaw = cleanAddress(postalLine.slice(0, match.index));
             const before = beforeRaw.length > 2 ? beforeRaw : "";
             let street = cleanAddress([...streetParts, before].filter(Boolean).join(", "));
@@ -274,7 +239,7 @@
             };
         };
 
-        // 1. Com rótulo: até 4 linhas a seguir, até à do código postal.
+        // 1. Labelled: up to 4 lines after it, until the postal code.
         for (let i = 0; i < lines.length; i++) {
             if (!ADDRESS_LABEL.test(fold(lines[i]))) continue;
 
@@ -287,7 +252,7 @@
             }
         }
 
-        // 2. Sem rótulo: a linha com o código postal e a anterior, se for uma rua.
+        // 2. No label: postal code line plus the previous one if it's a street.
         for (let i = 0; i < lines.length; i++) {
             const match = lines[i].match(POSTAL_RE);
             if (!match || !match[3].trim()) continue;
@@ -303,15 +268,12 @@
         return { street: "", postalCode: "", locality: "" };
     }
 
-    /* ------------------------------------------------------------
-       PRINCIPAL
-       ------------------------------------------------------------ */
-
     /**
-     * Devolve { kind: "cc"|"passport", name, partial, surname, givenNames, nif, source }.
-     * name = "NOMES APELIDOS" em maiúsculas, só quando há nomes próprios E
-     * apelidos; com só uma das partes, name = "" e partial = a parte lida
-     * (ex.: frente do CC mal lida — o verso completa-o pela MRZ).
+     * Returns { kind: "cc"|"passport"|"residence", name, partial, surname,
+     * givenNames, nif, street, postalCode, locality, source }.
+     * name ("GIVEN SURNAMES", uppercase) is only set when both parts were read;
+     * otherwise name is "" and partial holds what was read (e.g. a poor read of
+     * the CC front, which the back's MRZ completes later).
      */
     function parse(text) {
         if (isTaxCertificate(text)) return parseTaxCertificate(text);
@@ -324,7 +286,7 @@
         const mrz = parseMrz(text);
 
         const visualSurname = surnameHit?.value || "";
-        // Rótulo dos nomes próprios ilegível: a linha com nome a seguir ao apelido.
+        // Given names label unreadable: take the name line after the surname.
         const visualGiven = givenHit?.value || (surnameHit ? namesAfter(lines, surnameHit.index) : "");
 
         const surname = visualSurname || mrz?.surname || "";
@@ -333,7 +295,7 @@
         const joined = [givenNames, surname].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 
         const passport = /passaporte|passport/.test(folded) || Boolean(mrz?.passport);
-        // Título / Autorização de Residência (cidadãos estrangeiros): tem NIF no verso.
+        // Residence permit (foreign nationals); has the NIF on the back.
         const residence = !passport && RESIDENCE_RE.test(folded);
 
         return {
@@ -348,16 +310,11 @@
         };
     }
 
-    /* ------------------------------------------------------------
-       CERTIDÃO DE NIF (Autoridade Tributária)
-       Cliente sem documento português: "certifica que <NOME>",
-       "NIF <n.º>". Pode ter um representante (outro nome e outro
-       NIF): o NIF do cliente é o que se repete (também aparece em
-       "Nº Contribuinte" dos elementos para validação).
-       ------------------------------------------------------------ */
-
     const RESIDENCE_RE = /autorizacao de residencia|titulo de residencia|cartao de residencia|residence permit|residence card|permis de sejour|titre de sejour/;
 
+    // NIF certificate from the tax office, for clients without Portuguese ID:
+    // "certifica que <NAME>", "NIF <number>". It may name a representative with
+    // another NIF; the client's is the one that repeats.
     const isTaxCertificate = text =>
         /autoridade tributaria|servico de financas|finance service|portaldasfinancas/.test(fold(text)) &&
         /\bnif\b|contribuinte|tax identification/.test(fold(text));
@@ -371,13 +328,13 @@
             for (let j = i + 1; j < Math.min(lines.length, i + 4) && !name; j++) name = asName(lines[j]);
         }
 
-        // NIF mais repetido (o do representante aparece uma só vez).
+        // Most repeated NIF (a representative's appears only once).
         const counts = new Map();
         (String(text).match(/\b\d{9}\b/g) || []).filter(isValidNif)
             .forEach(nif => counts.set(nif, (counts.get(nif) || 0) + 1));
         const nif = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
 
-        // Ordem do texto diferente: o nome costuma estar logo antes de "NIF <n.º do cliente>".
+        // Different text order: the name usually sits right before "NIF <client's number>".
         if (!name && nif) {
             const index = lines.findIndex(line => /\bnif\b/i.test(line) && line.includes(nif));
             for (let j = index - 1; j >= Math.max(0, index - 3) && !name; j--) name = asName(lines[j]);
@@ -389,11 +346,9 @@
         };
     }
 
-    /* ------------------------------------------------------------
-       TITULAR NUMA DECLARAÇÃO (ex.: declaração de compra do stand,
-       "em nome de: Nome: … Morada: … Contribuinte: …").
-       Devolve { name, nif, street, postalCode, locality } ou null.
-       ------------------------------------------------------------ */
+    // Buyer on a declaration (e.g. a dealer purchase declaration,
+    // "em nome de: Nome: … Morada: … Contribuinte: …").
+    // Returns { name, nif, street, postalCode, locality } or null.
 
     function parseHolder(text) {
         const source = String(text || "");
@@ -416,7 +371,7 @@
         let postalCode = "";
         let locality = "";
 
-        // Código postal na própria linha da morada ou na seguinte.
+        // Postal code on the address line or the next one.
         const postalLines = [addressHit.value, lines[addressHit.index + 1] || ""];
         for (const line of postalLines) {
             const match = line.match(/\b(\d{4})\s*-\s*(\d{3})\s+(.+)$/);

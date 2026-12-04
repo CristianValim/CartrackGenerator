@@ -1,20 +1,12 @@
-/* ============================================================
-   CARTRACK — CORE / UTILITÁRIOS
-
-   Funções genéricas, sem regras de negócio, partilhadas por
-   todos os módulos: acesso ao DOM, datas, identificadores,
-   recursos da extensão e descarga de ficheiros.
-
-   Global exposto: CTUtils
-   ============================================================ */
+// Generic helpers with no business rules: DOM, dates, ids, extension
+// resources, downloads.
 
 (function (root) {
     "use strict";
 
-    /** Obtém um elemento pelo ID. */
     const $ = id => document.getElementById(id);
 
-    /** Data de hoje no formato dd/mm/aaaa. */
+    // dd/mm/yyyy
     function today() {
         const date = new Date();
 
@@ -25,27 +17,24 @@
         ].join("/");
     }
 
-    /** Pausa assíncrona. */
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-    /** Remove acentos (NFD + marcas diacríticas). */
+    // Strip accents (NFD + combining marks).
     const stripAccents = value =>
         String(value ?? "")
             .normalize("NFD")
             .replace(/[̀-ͯ]/g, "");
 
-    /** Identificador único local, por exemplo vehicle_1717..._k3j2h1a. */
+    // e.g. vehicle_1717..._k3j2h1a
     const createId = prefix =>
         `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
-    /** Lê um ficheiro empacotado na extensão como ArrayBuffer. */
+    // Reads a file bundled with the extension as an ArrayBuffer.
     const fetchAsset = path =>
         fetch(chrome.runtime.getURL(path)).then(response => response.arrayBuffer());
 
-    /**
-     * Aplica uma transformação ao valor de um input sem mover o cursor
-     * (usado nos campos que são convertidos para maiúsculas enquanto se escreve).
-     */
+    // Transforms an input's value without moving the caret (used by the
+    // uppercase-as-you-type fields).
     function transformInputValue(input, transform) {
         const start = input.selectionStart;
         const end = input.selectionEnd;
@@ -53,11 +42,10 @@
 
         if (input.value !== next) {
             input.value = next;
-            try { input.setSelectionRange(start, end); } catch (_) { /* inputs sem seleção */ }
+            try { input.setSelectionRange(start, end); } catch (_) { /* no selection support */ }
         }
     }
 
-    /** Descarrega um Blob com o nome indicado. */
     function downloadBlob(blob, fileName) {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -69,23 +57,18 @@
         setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
 
-    /**
-     * Mensagem numa linha de estado (.status), com o tipo:
-     * "info" | "success" | "warning" | "error" (cor e ícone no CSS).
-     */
+    // Status line message. type: "info" | "success" | "warning" | "error".
     function showStatus(element, message, state = "info") {
         if (!element) return;
         element.textContent = message;
         element.dataset.state = state;
     }
 
-    /** Remove caracteres inválidos em nomes de ficheiros. */
+    // Strip characters that aren't allowed in file names.
     const safeFileName = value => String(value || "").replace(/[\\/:*?"<>|]/g, "_");
 
-    /**
-     * Nome de particular para nomes de ficheiros: só o primeiro e o último nome.
-     * "KAÍKE EDGARD AZEVEDO PRADO" -> "KAÍKE PRADO". Um ou dois nomes ficam iguais.
-     */
+    // First and last name only, for file names:
+    // "KAÍKE EDGARD AZEVEDO PRADO" -> "KAÍKE PRADO".
     const firstLastName = value => {
         const words = String(value || "").trim().split(/\s+/).filter(Boolean);
         return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.join(" ");

@@ -1,15 +1,5 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / LISTA DE DOCUMENTOS (interface)
-
-   Desenha os cartões dos documentos da sessão: ícone do tipo,
-   nome, tamanho, estado, ações (ver original, substituir,
-   remover) e barra de progresso individual.
-
-   Só trata do DOM. O estado e as ações vêm de document-ai.js.
-
-   Depende de: CTUtils, CTDocumentReader (ACCEPT)
-   Global exposto: CTDocumentList
-   ============================================================ */
+// Renders the document cards (type icon, name, size, status, actions,
+// progress bar). DOM only; state and actions come from document-ai.js.
 
 (function (root) {
     "use strict";
@@ -27,7 +17,7 @@
     const iconSvg = kind =>
         `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICON_PATHS[kind] || ICON_PATHS.unknown}</svg>`;
 
-    // Elementos da barra de progresso de cada ficheiro (atualização sem redesenhar).
+    // Progress bar nodes per file, so progress updates don't re-render the list.
     let progressElements = new Map();
 
     function button(text, className, disabled, onClick, title = "") {
@@ -85,10 +75,9 @@
     }
 
     /**
-     * Desenha a lista.
      * files:    File[]
      * getState: file -> { status, label, kind, progress, progressLabel }
-     * busy:     true durante a análise (bloqueia as ações)
+     * busy:     true while analysing (actions disabled)
      * actions:  { onReplace(file, replacement), onRemove(file) }
      */
     function render(files, getState, busy, actions) {
@@ -150,7 +139,7 @@
 
             card.append(icon, details, actionsBox);
 
-            // Barra de progresso só depois de o documento entrar em análise.
+            // No progress bar until the file starts being analysed.
             if (state.status !== "pending") {
                 const progress = createProgress(state);
                 card.append(progress.wrapper);
@@ -161,7 +150,6 @@
         });
     }
 
-    /** Atualiza só a barra de progresso de um documento. */
     function updateProgress(file, state) {
         const elements = progressElements.get(file);
         if (elements) applyProgress(elements, state);

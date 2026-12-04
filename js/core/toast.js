@@ -1,17 +1,6 @@
-/* ============================================================
-   CARTRACK — CORE / AVISO TEMPORÁRIO COM "DESFAZER"
-
-   Mensagem curta no fundo do painel, com uma ação opcional
-   (ex.: "Viatura removida · Desfazer"). Usada em vez de pedir
-   confirmação para remoções simples: a ação é imediata e pode
-   ser anulada durante alguns segundos.
-
-   Só existe um aviso de cada vez: um novo substitui o anterior
-   (e o anterior deixa de poder ser desfeito).
-
-   Depende de: nada (cria o seu próprio elemento)
-   Global exposto: CTToast
-   ============================================================ */
+// Short message at the bottom of the panel with an optional action, e.g.
+// "Viatura removida · Desfazer". Used instead of asking for confirmation on
+// simple removals. Only one toast at a time; a new one replaces the old one.
 
 (function (root) {
     "use strict";
@@ -38,10 +27,7 @@
         if (element) element.hidden = true;
     }
 
-    /**
-     * show({ message, actionLabel, onAction, duration })
-     * actionLabel/onAction: botão opcional (ex.: "Desfazer").
-     */
+    // show({ message, actionLabel, onAction, duration })
     function show({ message, actionLabel = "", onAction = null, duration = 7000 }) {
         const toast = host();
         clearTimeout(timer);
@@ -76,7 +62,7 @@
         timer = setTimeout(hide, duration);
     }
 
-    /** Remoção com "Desfazer": message + função que repõe o que foi removido. */
+    // Removal with undo: message + a function that puts things back.
     const undoable = (message, undo) => show({ message, actionLabel: "Desfazer", onAction: undo });
 
     root.CTToast = { show, hide, undoable };

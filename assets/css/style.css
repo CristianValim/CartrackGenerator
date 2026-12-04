@@ -1,12 +1,5 @@
-/* ============================================================
-   CARTRACK — ESTILOS BASE
-
-   Layout, cabeçalho, painéis, campos, botões, tabela de
-   serviços das propostas, navegação, dashboard e tema Cartrack.
-
-   Componentes específicos (documentos, viaturas, modal,
-   progresso) estão em components.css, carregado depois deste.
-   ============================================================ */
+/* Base styles: layout, header, panels, fields, buttons, proposal service
+   table, navigation and dashboard. Component styles are in components.css. */
 
 * {
     box-sizing: border-box;
@@ -28,7 +21,7 @@ body {
     --ct-ink: #26313b;
 }
 
-/* ---------- Cabeçalho ---------- */
+/* Header */
 
 header {
     background: #fff;
@@ -57,7 +50,7 @@ header {
     margin-top: 4px;
 }
 
-/* ---------- Conteúdo ---------- */
+/* Content */
 
 main {
     padding: 14px;
@@ -84,7 +77,7 @@ main {
     color: #e96725;
 }
 
-/* ---------- Assinatura ---------- */
+/* Signature */
 
 .profile-panel {
     margin-top: 12px;
@@ -94,7 +87,7 @@ main {
     display: none;
 }
 
-/* ---------- Campos ---------- */
+/* Fields */
 
 label {
     display: block;
@@ -122,7 +115,7 @@ select:focus {
     border-color: #f47735;
 }
 
-/* ---------- Botões ---------- */
+/* Buttons */
 
 button {
     width: 100%;
@@ -142,7 +135,7 @@ button.secondary {
     color: #333;
 }
 
-/* ---------- Tabela de serviços ---------- */
+/* Service table */
 
 .table-head,
 .service-row {
@@ -235,7 +228,7 @@ button.secondary {
     text-align: left;
 }
 
-/* ---------- Outros elementos ---------- */
+/* Misc */
 
 .status {
     font-size: 12px;
@@ -279,9 +272,7 @@ label.check input {
 [hidden] {
     display: none !important;
 }
-/* ======================================================
-   NAVEGAÇÃO PRINCIPAL — PROPOSTAS / CONTRATOS
-   ====================================================== */
+/* Main navigation */
 
 .main-tabs {
     display: flex;
@@ -315,7 +306,7 @@ label.check input {
     box-shadow: 0 1px 4px rgba(0, 0, 0, .10);
 }
 
-/* Mensagens de informação nas secções de contratos */
+/* Info messages in contract sections */
 
 .empty-message {
     margin: 8px 0;
@@ -324,16 +315,14 @@ label.check input {
     line-height: 1.5;
 }
 
-/* Campos e botões desativados */
+/* Disabled fields and buttons */
 
 #contractsPanel button:disabled {
     opacity: .5;
     cursor: not-allowed;
 }
 
-/* ============================================================
-   WORKSPACE — DASHBOARD E NAVEGAÇÃO
-   ============================================================ */
+/* Dashboard and workspace */
 
 body {
     background: #f4f6fa;
@@ -477,7 +466,7 @@ main { padding: 13px; }
 .status-dot.ready { background: #36a36b; }
 .status-dot.review { background: #d99a37; }
 
-/* Superfícies e campos */
+/* Surfaces and fields */
 .panel {
     border-color: #e4e8ef;
     border-radius: 10px;
@@ -493,7 +482,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     outline-offset: 2px;
 }
 
-/* Ocultação de secções controlada pela navegação */
+/* Sections hidden by the navigation */
 #dashboardPanel[hidden], #proposalsPanel[hidden], #contractsPanel[hidden], #profileEditor[hidden], #shareTemplatesEditor[hidden] {
     display: none !important;
 }
@@ -507,9 +496,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 header { border-top-color: var(--ct-orange); border-bottom-color: var(--ct-orange); }
 .brand { color: var(--ct-ink); }
 .sub, .eyebrow, .panel h2 { color: var(--ct-orange-dark); }
-/* Botão principal (laranja). Os botões com estilo próprio ficam de fora:
-   sem esta exclusão eram pintados de laranja (ex.: "×" e "Remover" com
-   texto vermelho sobre laranja, quase ilegíveis). */
+/* Primary (orange) button. Buttons with their own style are excluded,
+   otherwise e.g. "×" and "Remover" ended up red on orange. */
 button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close) { background: var(--ct-orange); }
 button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):hover { background: var(--ct-orange-hover); }
 button.secondary { background: #f3e8e1; color: #633b27; }
@@ -538,8 +526,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .quick-arrow { color: var(--ct-orange); }
 .local-pill { background: #fff5ef; color: #9c4a20; }
 
-/* ---------- Botão de modo claro/escuro (cabeçalho, à direita) ----------
-   Com ID para não herdar o fundo laranja da regra genérica dos botões. */
+/* Light/dark toggle (header, right). Uses the id so it doesn't pick up the
+   generic orange button background. */
 #themeToggle.theme-toggle {
     display: inline-grid;
     flex: 0 0 auto;

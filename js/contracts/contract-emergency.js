@@ -1,19 +1,7 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / CONTACTOS DE EMERGÊNCIA
-
-   Lista editável (nome, relação/posição, contacto) nos Dados
-   do Cliente, logo a seguir ao e-mail.
-
-   No contrato PDF, a 1.ª linha é sempre o gerente (primeiro e
-   último nome, telefone da empresa, "GERENTE"); estes contactos
-   seguem-se nas linhas seguintes (o PDF tem 3 linhas).
-
-   Guardado em contractData.emergencyContacts:
-   [{ id, name, relation, phone }]
-
-   Depende de: CTUtils, CTFormat
-   Global exposto: CTContractEmergency
-   ============================================================ */
+// Emergency contacts (name, relation, phone) in the client section.
+// The PDF has 3 rows: the first is filled automatically (manager, or the
+// holder for private clients), these contacts take the rest.
+// Saved in contractData.emergencyContacts: [{ id, name, relation, phone }]
 
 (function (root) {
     "use strict";
@@ -21,7 +9,7 @@
     const { $, createId, transformInputValue } = root.CTUtils;
     const { toUpperText, toUpperLive, formatPhone } = root.CTFormat;
 
-    // Linhas do PDF (uma é do gerente quando existe).
+    // PDF rows, one of them taken by the manager when there is one.
     const PDF_ROWS = 3;
 
     const FIELDS = [
@@ -32,7 +20,7 @@
 
     let contacts = [];
     let onChange = () => {};
-    // 1.ª linha automática do PDF (gerente ou titular): { name, relation, phone } ou null.
+    // Automatic first PDF row (manager or holder): { name, relation, phone } or null.
     let getPrimary = () => null;
 
     const createEmpty = () => ({ id: createId("contact"), name: "", relation: "", phone: "" });
@@ -52,7 +40,6 @@
 
     const serialize = () => contacts.map(contact => ({ ...contact }));
 
-    /** Contactos com pelo menos um campo preenchido. */
     const filled = () => serialize().filter(contact => contact.name || contact.relation || contact.phone);
 
     function clearAll() {
@@ -67,12 +54,11 @@
         render();
         onChange();
 
-        // Foca o nome do novo contacto.
         const inputs = $("contractEmergencyContacts")?.querySelectorAll(".emergency-contact:last-child input");
         inputs?.[0]?.focus();
     }
 
-    /** Remove o contacto, com "Desfazer" durante alguns segundos. */
+    // Removes the contact; can be undone for a few seconds.
     function remove(id) {
         const index = contacts.findIndex(contact => contact.id === id);
         if (index < 0) return;
@@ -88,7 +74,7 @@
         });
     }
 
-    /** Linha automática (1.ª do PDF), só de leitura. */
+    // Automatic first row, read-only.
     function renderPrimary(host) {
         const primary = getPrimary();
 
@@ -115,7 +101,7 @@
         host.replaceChildren();
         renderPrimary(host);
 
-        // Desativa o botão quando já existem 2 contactos adicionais.
+        // Only 2 extra contacts fit.
         const addButton = $("addEmergencyContact");
 
         if (addButton) {
@@ -162,7 +148,7 @@
                     onChange();
                 });
 
-                // Ao sair do campo: "913000111" -> "913 000 111".
+                // On blur: "913000111" -> "913 000 111".
                 if (key === "phone") {
                     input.addEventListener("change", () => {
                         input.value = contact.phone = formatPhone(input.value);

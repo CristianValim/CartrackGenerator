@@ -1,21 +1,12 @@
-/* ============================================================
-   CARTRACK — CORE / CATÁLOGO PARTILHADO DE PREÇOS
-
-   Preços usados ao mesmo tempo pelas propostas e pelos
-   contratos. Mudar um preço aqui muda-o nos dois módulos
-   (modelo de proposta Vision e serviços Vision do contrato),
-   para a proposta e o contrato nunca deixarem de bater certo.
-
-   Valores sem IVA, no formato "18,00".
-
-   Global exposto: CTCatalog
-   ============================================================ */
+// Prices used by both proposals and contracts (Vision proposal template and
+// Vision contract services), so the two can't drift apart.
+// Values without VAT, formatted like "18,00".
 
 (function (root) {
     "use strict";
 
     const VISION = Object.freeze({
-        // Instalação de cada viatura com um serviço Vision.
+        // Installation per vehicle with a Vision service.
         installation: "90,00",
 
         services: Object.freeze({
@@ -24,16 +15,16 @@
             dualai: Object.freeze({ name: "Cartrack Dual Vision AI", short: "Dual Vision AI", monthly: "42,00" })
         }),
 
-        // Só com Dual Vision AI.
+        // Dual Vision AI only.
         extraCamera: Object.freeze({ monthly: "2,00", installation: "50,00", max: 2 }),
         doorSensor: Object.freeze({ monthly: "1,50" })
     });
 
-    // Trackfuel (controlo de combustível no depósito) — propostas de empresas.
-    // Preço por unidade de cada peça; mensalidade fixa por viatura.
+    // Trackfuel (fuel tank monitoring), company proposals. Unit price per part,
+    // fixed monthly fee per vehicle.
     const TRACKFUEL = Object.freeze({
         monthly: "2,00",
-        // Máximo de tampas do depósito e de adaptadores Scania por camião.
+        // Max tank caps and Scania adapters per truck.
         maxPerVehicle: 4,
         items: Object.freeze({
             cap: Object.freeze({ name: "Tampa do depósito", unit: "113,00" }),
@@ -44,7 +35,7 @@
         })
     });
 
-    /** "18,00" -> "18,00 €" (formato das propostas Word). */
+    // "18,00" -> "18,00 €" (Word proposals)
     const euro = value => `${value} €`;
 
     root.CTCatalog = Object.freeze({ VISION, TRACKFUEL, euro });

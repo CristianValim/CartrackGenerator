@@ -1,19 +1,9 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / OCR LOCAL (Tesseract.js)
-
-   - Criação do worker Tesseract com recursos da própria
-     extensão (lib/tesseract/), sem CDN nem serviços externos.
-   - Pré-processamento de imagem (escala de cinzentos e
-     contraste) e recortes ampliados.
-   - Reconhecimento de imagens com confiança (0–100).
-
-   Estrutura esperada em lib/tesseract/:
-     tesseract.min.js, worker.min.js,
-     core/tesseract-core*.wasm.js, lang/por|eng.traineddata
-
-   Depende de: Tesseract (lib/tesseract/tesseract.min.js)
-   Global exposto: CTOcr
-   ============================================================ */
+/*
+ * Local OCR with Tesseract.js, using the files bundled in lib/tesseract/
+ * (tesseract.min.js, worker.min.js, core/tesseract-core*.wasm.js,
+ * lang/por|eng.traineddata). No CDN, nothing leaves the machine.
+ * Also does the image pre-processing (greyscale, contrast) and crops.
+ */
 
 (function (root) {
     "use strict";
@@ -22,11 +12,9 @@
     const MAX_FILE_SIZE = 25 * 1024 * 1024;
     const MAX_CANVAS_SIDE = 3200;
 
-    /* ------------------------------------------------------------
-       PRÉ-PROCESSAMENTO DE IMAGEM (Canvas nativo)
-       ------------------------------------------------------------ */
+    // Image pre-processing
 
-    /** Converte para escala de cinzentos e aumenta o contraste. */
+    // Greyscale + a bit more contrast.
     function preprocessCanvas(canvas) {
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) return canvas;
@@ -50,11 +38,10 @@
     }
 
     /**
-     * Filtros da segunda leitura (documentos difíceis: letra fina e
-     * cinzenta, fundos de segurança):
-     *   "contrast"  — o mesmo da primeira leitura;
-     *   "threshold" — preto e branco com limiar fixo (0–255);
-     *   "bold"      — engrossa a letra (mínimo 3×3) e depois limiar.
+     * Filters for the second OCR pass (thin grey print, security backgrounds):
+     *   "contrast"  same as the first pass
+     *   "threshold" black and white at a fixed threshold (0–255)
+     *   "bold"      thickens strokes (3x3 min) before thresholding
      */
     function filterCanvas(canvas, { filter = "contrast", threshold = 200 } = {}) {
         if (filter === "contrast") return preprocessCanvas(canvas);
@@ -97,7 +84,7 @@
         return canvas;
     }
 
-    /** Canvas com o maior lado limitado a maxSide. */
+    // Canvas with the longest side capped at maxSide.
     function createCanvas(width, height, maxSide = MAX_CANVAS_SIDE) {
         const scale = Math.min(1, maxSide / Math.max(width, height));
         const canvas = document.createElement("canvas");
@@ -108,10 +95,8 @@
         return canvas;
     }
 
-    /**
-     * Recorte ampliado (até 2,2×) de uma zona proporcional da página.
-     * region = { x, y, width, height } em frações (0–1).
-     */
+    // Enlarged crop (up to 2.2x) of a page region.
+    // region = { x, y, width, height } as fractions (0–1).
     function createCropCanvas(sourceCanvas, region, maxSide = 5000) {
         const sx = Math.max(0, Math.floor(sourceCanvas.width * region.x));
         const sy = Math.max(0, Math.floor(sourceCanvas.height * region.y));
@@ -133,22 +118,16 @@
         return crop;
     }
 
-    /** Liberta a memória de um canvas. */
     function releaseCanvas(canvas) {
         if (!canvas) return;
         canvas.width = 0;
         canvas.height = 0;
     }
 
-    /* ------------------------------------------------------------
-       WORKER TESSERACT
-       ------------------------------------------------------------ */
+    // Tesseract worker
 
-    /**
-     * onProgress recebe as mensagens do Tesseract:
-     * { status: "loading tesseract core" | "loading language model" |
-     *           "recognizing text" | ..., progress: 0–1 }
-     */
+    // onProgress gets Tesseract's messages:
+    // { status: "loading tesseract core" | "loading language model" | "recognizing text" | …, progress: 0–1 }
     async function createWorker(onProgress = null) {
         if (!root.Tesseract?.createWorker) {
             throw new Error(
@@ -164,14 +143,14 @@
                 workerPath: basePath + "worker.min.js",
                 corePath: basePath + "core",
                 langPath: basePath + "lang",
-                gzip: false,          // os ficheiros de idioma não estão comprimidos
-                workerBlobURL: false, // sem Blob URLs (CSP da extensão)
+                gzip: false,          // language files aren't gzipped
+                workerBlobURL: false, // no blob: URLs under the extension CSP
                 logger: message => {
                     if (typeof onProgress === "function") onProgress(message);
                 }
             });
         } catch (error) {
-            console.error("[Cartrack OCR] Erro ao criar o worker:", error);
+            console.error("[Cartrack OCR] Could not create the worker:", error);
 
             throw new Error(
                 "Não foi possível iniciar o OCR local. " +
@@ -187,11 +166,11 @@
         try {
             await worker.terminate();
         } catch (error) {
-            console.warn(`[Cartrack OCR] Não foi possível encerrar o worker${context}:`, error);
+            console.warn(`[Cartrack OCR] Could not terminate the worker${context}:`, error);
         }
     }
 
-    /** Lista plana de palavras { text, confidence } do resultado do Tesseract. */
+    // Flat { text, confidence } word list from a Tesseract result.
     function wordsOf(data) {
         const words = [];
 
@@ -208,10 +187,7 @@
         return words;
     }
 
-    /**
-     * Reconhece uma imagem/canvas.
-     * Devolve { text, confidence, words: [{ text, confidence }] }.
-     */
+    // Returns { text, confidence, words: [{ text, confidence }] }.
     async function recognize(worker, source) {
         const result = await worker.recognize(source, {}, { text: true, blocks: true });
 
@@ -222,12 +198,9 @@
         };
     }
 
-    /**
-     * Confiança OCR (0–100) de um valor já interpretado (ex.: "89-RM-47"),
-     * medida só nas palavras que o formam. Aceita o valor partido em até
-     * 4 palavras seguidas e ignora separadores. Devolve null se o valor
-     * não aparecer tal e qual nas palavras (ex.: foi corrigido O/0).
-     */
+    // OCR confidence (0–100) of a parsed value such as "89-RM-47", measured on
+    // the words that make it up (up to 4 in a row, separators ignored). null when
+    // the value isn't in the words verbatim (e.g. an O/0 fix was applied).
     function confidenceOf(words, value) {
         const compact = text => String(text || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         const target = compact(value);
@@ -241,7 +214,7 @@
             let min = 100;
 
             for (let end = start; end < Math.min(words.length, start + 4); end++) {
-                // O código do campo pode vir colado ao valor (ex.: "D3T").
+                // The field code can be glued to the value (e.g. "D3T").
                 const piece = end === start
                     ? compact(words[end].text).replace(/^(?:D[13]|[AR])(?=.)/, match =>
                         target.startsWith(match) ? match : "")
@@ -262,9 +235,7 @@
         return best;
     }
 
-    /* ------------------------------------------------------------
-       RECONHECIMENTO DE UM FICHEIRO DE IMAGEM
-       ------------------------------------------------------------ */
+    // Image files
 
     const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "tif", "tiff", "bmp"];
 
@@ -278,10 +249,7 @@
             IMAGE_EXTENSIONS.includes(extension);
     }
 
-    /**
-     * Reconhece o texto de uma fotografia/imagem.
-     * Devolve { text, confidence, words }.
-     */
+    // Returns { text, confidence, words }.
     async function recognizeImageFile(file, onProgress = null) {
         if (!file || !isImageFile(file)) throw new Error("Seleciona uma imagem válida.");
         if (file.size === 0) throw new Error("A imagem selecionada está vazia.");
@@ -311,7 +279,7 @@
                 }
             } catch (imageError) {
                 console.warn(
-                    "[Cartrack OCR] Não foi possível pré-processar a imagem; será usada a imagem original.",
+                    "[Cartrack OCR] Image pre-processing failed, using the original image.",
                     imageError
                 );
                 source = file;
@@ -332,7 +300,7 @@
             return result;
 
         } catch (error) {
-            console.error("[Cartrack OCR] Erro no reconhecimento:", error);
+            console.error("[Cartrack OCR] Recognition failed:", error);
             throw error;
 
         } finally {

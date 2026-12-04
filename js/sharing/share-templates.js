@@ -1,41 +1,35 @@
-/* ============================================================
-   CARTRACK — ENVIO / MODELOS DE TEXTO PREDEFINIDOS
-
-   Modelos de email (MiCRM) e de WhatsApp, a sugestão do modelo
-   conforme o documento gerado e a conversão do texto:
-   - serviceFlags(): o que a proposta gerada inclui (Vision,
-                     CAN-BUS, Driver ID…), para o texto falar só
-                     do que foi proposto;
-   - render():       substitui os marcadores e as linhas condicionais;
-   - toEmailHtml():  texto -> HTML simples para o TinyMCE do CRM
-                     (parágrafos, listas, links, *negrito*, _itálico_).
-
-   Marcadores dos modelos:
-     {cursor}      nome do contacto
-     {Sr}          "Sr." ou "Sra." (opção Sr./Sra.)
-     {lo|la}       qualquer par {masculino|feminino} segue a mesma
-                   opção (ex.: "Exm{o|a}.", "tê-{lo|la}", "{o|a} encontre")
-     {saudacao}    "Bom dia" / "Boa tarde" / "Boa noite" (pela hora)
-     {nome}        primeiro nome do utilizador (Config.)
-     {assinatura}  "Nome para assinatura WhatsApp" (Config.)
-     {vision_nomes}  serviços Vision da proposta ("Dual Vision", "Road Vision e Dual Vision")
-     {vision_qtd}    "duas" / "três"
-     {vision_extras} "a opção de câmara extra e o sensor de porta"…
-     {frota_extras}  "a identificação dos condutores (Driver ID) e a imobilização remota"…
-
-   Linhas condicionais (no início da linha; podem juntar-se várias):
-     {?dualai}texto   só se a proposta tiver Dual Vision AI
-     {?!can}texto     só se a proposta NÃO tiver CAN-BUS
-   Condições: can, tacografo, driverid, imobilizacao, inibicao,
-   horas, bateria, road, dual, dualai, habitaculo, extracam, sensor,
-   uma_vision, varias_vision, extras_vision, extras_frota,
-   sirene (Trackfuel: sirene na proposta; sem proposta com Trackfuel, sim).
-
-   Os modelos não têm assinatura com nome no email: o MiCRM
-   acrescenta a assinatura automática do utilizador.
-
-   Global exposto: CTShareTemplates
-   ============================================================ */
+/*
+ * Built-in email (MiCRM) and WhatsApp templates, picking a template for the
+ * generated document, and text processing:
+ *   serviceFlags()  what the generated proposal includes (Vision, CAN-BUS,
+ *                   Driver ID…) so the text only mentions what was offered
+ *   render()        fills placeholders and conditional lines
+ *   toEmailHtml()   plain text -> simple HTML for the CRM's TinyMCE
+ *                   (paragraphs, lists, links, *bold*, _italic_)
+ *
+ * Placeholders:
+ *   {cursor}         contact name
+ *   {Sr}             "Sr." or "Sra."
+ *   {lo|la}          any {male|female} pair follows the same choice
+ *                    (e.g. "Exm{o|a}.", "tê-{lo|la}", "{o|a} encontre")
+ *   {saudacao}       "Bom dia" / "Boa tarde" / "Boa noite" by time of day
+ *   {nome}           user's first name (Settings)
+ *   {assinatura}     WhatsApp signature name (Settings)
+ *   {vision_nomes}   the proposal's Vision services ("Dual Vision", "Road Vision e Dual Vision")
+ *   {vision_qtd}     "duas" / "três"
+ *   {vision_extras}  "a opção de câmara extra e o sensor de porta"…
+ *   {frota_extras}   "a identificação dos condutores (Driver ID) e a imobilização remota"…
+ *
+ * Conditional lines (at line start, can be chained):
+ *   {?dualai}text    only if the proposal has Dual Vision AI
+ *   {?!can}text      only if it does NOT have CAN-BUS
+ * Conditions: can, tacografo, driverid, imobilizacao, inibicao, horas,
+ * bateria, road, dual, dualai, habitaculo, extracam, sensor, uma_vision,
+ * varias_vision, extras_vision, extras_frota, sirene (Trackfuel siren in the
+ * proposal; true when there's no Trackfuel proposal).
+ *
+ * Emails carry no named signature; MiCRM appends the user's own.
+ */
 
 (function (root) {
     "use strict";
@@ -48,22 +42,18 @@
 
     const VIDEO_HOW = "https://www.youtube.com/watch?v=9cBMEpVAxuQ";
 
-    // Linhas extra das propostas de frota (só aparecem se o serviço estiver na proposta).
+    // Extra fleet lines, only shown when the service is in the proposal.
     const FLEET_EXTRA_BULLETS = `{?driverid}* Identificação dos condutores através de Driver ID;
 {?imobilizacao}* Imobilização remota da viatura em situações de furto;
 {?inibicao}* Inibição de arranque sem identificação do condutor;
 {?horas}* Controlo das horas de trabalho através da ligação ao contador de horas;
 {?bateria}* Alertas de roubo de bateria ou baixa voltagem, 24 horas por dia;`;
 
-    /* ------------------------------------------------------------
-       MODELOS PREDEFINIDOS
-       Alterações do utilizador ficam em shareTemplates.overrides
-       (share-store.js); estes textos nunca são gravados no storage,
-       por isso uma atualização da extensão não apaga edições.
-
-       proposal: modelo de proposta cujos serviços por defeito são
-                 usados quando não há proposta desse tipo preenchida.
-       ------------------------------------------------------------ */
+    // Built-in templates. User edits go to shareTemplates.overrides
+    // (share-store.js); these texts are never stored, so an update doesn't
+    // wipe anyone's edits.
+    // proposal: proposal template whose default services are used when no
+    // proposal of that type has been filled in.
 
     const DEFAULTS = [
         {
@@ -494,7 +484,7 @@ Faria sentido agendarmos uma breve conversa de 15 minutos para perceber se conse
 Terei todo o gosto em apresentar-lhe a solução e perceber as necessidades da vossa operação.
 
 Com os melhores cumprimentos,`,
-            // Sem nome do contacto: na prospeção fria ainda não se sabe com quem se fala.
+            // No contact name: on cold prospecting we don't know who we're talking to yet.
             whatsapp: `{saudacao}!
 O meu nome é {nome} e represento a Cartrack, especialista em gestão e segurança de frotas.
 Ajudamos empresas a controlar combustível, quilómetros e utilização das viaturas, com localização em tempo real e recuperação em caso de furto (apoio 24h).
@@ -504,21 +494,18 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         }
     ];
 
-    /* ------------------------------------------------------------
-       SUGESTÃO DO MODELO
-       Tipos de proposta (js/proposals/proposal-templates.js):
-         empresas (modelo único) -> Empresas; TrackFuel se tiver o
-                                    Trackfuel; Tacógrafos se tiver a
-                                    ligação ao tacógrafo
-         vision                  -> Vision
-         tvde                    -> Vision TVDE
-       Carro / Moto particular: propostas fechadas (PDF fixo do
-       modelo, em Config.), escolhidas à mão.
-       Contratos (fleet / carwatch / mota):
-         contrato gerado         -> Envio de contrato
-         sem contrato gerado     -> Documentos contrato empresa / particular
-       Sem contexto              -> Prospeção fria
-       ------------------------------------------------------------ */
+    /*
+     * Template suggestion. Proposal types (js/proposals/proposal-templates.js):
+     *   companies (single template) -> Empresas; TrackFuel if it has Trackfuel;
+     *                                  Tacógrafos if it has the tachograph link
+     *   vision                      -> Vision
+     *   tvde                        -> Vision TVDE
+     * Car / motorbike private proposals are fixed PDFs, picked by hand.
+     * Contracts (fleet / carwatch / mota):
+     *   contract generated          -> Envio de contrato
+     *   no contract yet             -> Documentos contrato empresa / particular
+     * No context                    -> Prospeção fria
+     */
 
     const PROPOSAL_MAP = {
         standard: "empresas",
@@ -529,9 +516,9 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         tvde: "vision-tvde"
     };
 
-    /** context: { source: "proposal"|"contract"|"none", template, hasDocument, private, trackfuel , services } */
+    // context: { source: "proposal"|"contract"|"none", template, hasDocument, private, trackfuel, services }
     function suggest(context = {}) {
-        // Proposta de empresa com Trackfuel incluído: modelo TrackFuel.
+        // Company proposal with Trackfuel: TrackFuel template.
         if (context.source === "proposal" && context.trackfuel && !/^(vision|tvde)$/.test(context.template || "")) {
             return "trackfuel";
         }
@@ -539,7 +526,7 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         if (context.source === "proposal") {
             const key = root.CT?.resolveTemplate ? root.CT.resolveTemplate(context.template) : context.template;
 
-            // Empresas: tudo é serviço adicional; o texto segue o que a proposta tem.
+            // Companies: everything is an add-on; the text follows what the proposal has.
             if (key === "standard" && (context.services || []).some(s => /tac[oó]grafo/i.test(s?.description || ""))) {
                 return "tacografos";
             }
@@ -555,8 +542,8 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         return "prospecao";
     }
 
-    /** O modelo de texto corresponde a este tipo de proposta? */
-    // Modelos de texto das propostas de empresas (todos usam o modelo único "standard").
+    // Does the text template match this proposal type?
+    // Company text templates (all use the single "standard" proposal template).
     const FLEET_SHARE = ["empresas", "tacografos", "trackfuel"];
 
     const matchesProposal = (shareId, proposalTemplate) => {
@@ -564,10 +551,8 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         return key === "standard" ? FLEET_SHARE.includes(shareId) : PROPOSAL_MAP[key] === shareId;
     };
 
-    /* ------------------------------------------------------------
-       SERVIÇOS DA PROPOSTA -> CONDIÇÕES E MARCADORES
-       Lê as descrições das linhas de serviço (as do Word gerado).
-       ------------------------------------------------------------ */
+    // Proposal services -> conditions and placeholders, read from the service
+    // row descriptions (the same ones as in the Word file).
 
     function joinPt(items) {
         if (items.length <= 1) return items[0] || "";
@@ -622,11 +607,9 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         };
     }
 
-    /* ------------------------------------------------------------
-       TEXTO
-       ------------------------------------------------------------ */
+    // Text
 
-    /** Limpa caracteres invisíveis e gralhas conhecidas (textos colados de fora). */
+    // Strips invisible characters and known typos (text pasted from elsewhere).
     function sanitize(text) {
         return String(text ?? "")
             .replace(/[﻿​‌‍⁠]/g, "")
@@ -647,7 +630,7 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
 
     const CONDITION_LINE = /^((?:\{\?!?[\w-]+\})+)(.*)$/;
 
-    /** Mantém ou remove as linhas "{?condição}…" conforme os serviços da proposta. */
+    // Keeps or drops "{?condition}…" lines based on the proposal services.
     function applyConditions(text, flags = {}) {
         const lines = [];
 
@@ -667,10 +650,7 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         return lines.join("\n").replace(/\n{3,}/g, "\n\n");
     }
 
-    /**
-     * Substitui os marcadores.
-     * ctx: { name, title: "Sr."|"Sra.", firstName, signature, now, flags, vars }
-     */
+    // ctx: { name, title: "Sr."|"Sra.", firstName, signature, now, flags, vars }
     function render(text, ctx = {}) {
         const female = ctx.title === "Sra.";
         const values = {
@@ -688,24 +668,24 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
 
         return applyConditions(sanitize(text), ctx.flags || {})
             .replace(/\{(\w+)\}/g, (match, key) => (key in values ? values[key] : match))
-            // {masculino|feminino}
+            // {male|female}
             .replace(/\{([^{}|\n]*)\|([^{}|\n]*)\}/g, (_, male, fem) => (female ? fem : male))
-            // Assinatura vazia: não deixa uma linha em branco no fim.
+            // Empty signature: don't leave a blank line at the end.
             .replace(/\n+$/, "");
     }
 
-    /** O modelo usa o nome do contacto? */
+    // Does the template use the contact name?
     const usesName = template =>
         /\{cursor\}/.test(`${template?.subject || ""}\n${template?.email || ""}\n${template?.whatsapp || ""}`);
 
-    /* ------------------------------------------------------------
-       TEXTO -> HTML (corpo do email no TinyMCE do MiCRM)
-       - linhas "* ", "• " ou "- "  -> lista <ul><li>
-       - linha em branco            -> novo parágrafo
-       - quebra simples             -> <br>
-       - URLs                       -> links clicáveis
-       - *negrito*  _itálico_
-       ------------------------------------------------------------ */
+    /*
+     * Text -> HTML for the MiCRM TinyMCE body:
+     *   "* ", "• " or "- " lines -> <ul><li>
+     *   blank line              -> new paragraph
+     *   single break            -> <br>
+     *   URLs                    -> links
+     *   *bold*  _italic_
+     */
 
     const escapeHtml = value => String(value)
         .replace(/&/g, "&amp;")
@@ -716,7 +696,7 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
     function inline(text) {
         const links = [];
 
-        // Os links ficam de fora da formatação (podem ter "_" ou "*").
+        // Links are kept out of the formatting (they can contain "_" or "*").
         let html = escapeHtml(text).replace(/https?:\/\/[^\s<]+/g, match => {
             const trail = match.match(/[.,;:!?)]+$/)?.[0] || "";
             const url = trail ? match.slice(0, -trail.length) : match;
@@ -769,9 +749,9 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
         flushParagraph();
         flushList();
 
-        // O editor do MiCRM (e muitos clientes de email) mostra os <p> sem margem:
-        // a linha em branco entre parágrafos tem de ser um parágrafo vazio, como
-        // fica quando se escreve à mão no CRM (Enter duas vezes).
+        // MiCRM's editor (and many mail clients) render <p> without margins, so the
+        // blank line between paragraphs has to be an empty paragraph, same as
+        // pressing Enter twice in the CRM.
         return blocks.join(EMPTY_PARAGRAPH);
     }
 

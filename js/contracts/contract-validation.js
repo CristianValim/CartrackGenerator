@@ -1,32 +1,21 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / VALIDAÇÃO DAS VIATURAS
-
-   Decide quando mostrar avisos nos campos Matrícula e Modelo
-   e qual o texto do aviso.
-
-   Regra (v2.0.4): os avisos não aparecem por defeito. Só surgem
-   quando:
-   - a confiança OCR do campo é inferior a 75%; ou
-   - a viatura é provisória (DUA sem matrícula reconhecida),
-     no campo Matrícula.
-
-   Funções puras (sem DOM).
-
-   checkContract() depende do modelo (values.template): nos
-   particulares (Carwatch, Mota) não há gerente nem tipologia, a
-   Mota não tem cor, e o número de viaturas fica limitado às
-   linhas do PDF (values.maxVehicles).
-
-   Depende de: CTValidators, CTContractServices
-   Global exposto: CTContractValidation
-   ============================================================ */
+/*
+ * Contract checks.
+ *
+ * Plate/model warnings are hidden by default (since v2.0.4) and only show
+ * when the OCR confidence for the field is under 75%, or on the plate of a
+ * provisional vehicle (DUA without a readable plate).
+ *
+ * checkContract() depends on values.template: private templates (Carwatch,
+ * Mota) have no manager or vehicle type, Mota has no colour, and the number
+ * of vehicles is capped by the PDF rows (values.maxVehicles).
+ */
 
 (function (root) {
     "use strict";
 
     const OCR_CONFIDENCE_THRESHOLD = 75;
 
-    // Campos com aviso de confirmação.
+    // Fields that can carry a confirmation warning.
     const WARNING_FIELDS = ["matricula", "modelo"];
 
     function isLowConfidence(vehicle, field) {
@@ -34,14 +23,13 @@
         return Number.isFinite(value) && value < OCR_CONFIDENCE_THRESHOLD;
     }
 
-    /** O campo deve mostrar aviso? */
     function needsWarning(vehicle, field) {
         if (!WARNING_FIELDS.includes(field)) return false;
         if (field === "matricula" && vehicle?.duaReview) return true;
         return isLowConfidence(vehicle, field);
     }
 
-    /** Texto do aviso para o valor atual do campo. */
+    // Warning text for the field's current value.
     function warningText(field, value, isProvisional = false) {
         const current = String(value || "").trim();
 
@@ -74,16 +62,14 @@
         return "";
     }
 
-    /** Aviso a mostrar ("" = sem aviso). */
+    // "" means no warning.
     function warningFor(vehicle, field) {
         return needsWarning(vehicle, field)
             ? warningText(field, vehicle[field], Boolean(vehicle.duaReview))
             : "";
     }
 
-    /* ------------------------------------------------------------
-       VERIFICAÇÃO ANTES DE GERAR O CONTRATO PDF
-       ------------------------------------------------------------ */
+    // Checks before generating the PDF
 
     const VEHICLE_DATA_FIELDS = ["matricula", "marca", "modelo", "ano", "cor"];
     const VEHICLE_LABELS = { marca: "marca", modelo: "modelo", ano: "ano", cor: "cor" };
@@ -92,15 +78,14 @@
         VEHICLE_DATA_FIELDS.every(field => !String(vehicle[field] || "").trim());
 
     /**
-     * values: valores do contrato (ver buildContractValues em contracts.js);
-     *         values.vehicles inclui o número do cartão (vehicle.number) e o id.
-     *
-     * Devolve { errors, warnings, issues }:
-     *   errors   — textos que impedem a geração;
-     *   warnings — textos que pedem confirmação antes de gerar;
-     *   issues   — [{ level: "error" | "warning", message, target }], onde
-     *              target é o id do elemento a mostrar (campo ou secção) ou
-     *              "vehicle:<id da viatura>[:<campo>]".
+     * values: contract values (see buildContractValues in contracts.js);
+     *         values.vehicles carries the card number and id.
+     * Returns { errors, warnings, issues }:
+     *   errors   block generation
+     *   warnings need confirmation before generating
+     *   issues   [{ level: "error" | "warning", message, target }], where target
+     *            is the element id to show (field or section) or
+     *            "vehicle:<vehicle id>[:<field>]"
      */
     function checkContract(values) {
         const issues = [];
@@ -114,10 +99,10 @@
         const has = key => String(values[key] || "").trim() !== "";
         const Services = root.CTContractServices;
         const template = Services.getTemplate(values.template);
-        // Cliente pessoa: particulares e Empresa / Frota em modo particular (sem gerente).
+        // Person client: private templates, or Empresa / Frota in private mode (no manager).
         const person = values.person ?? template.private;
 
-        // Cliente
+        // Client
         if (!has("company")) {
             errors.push(person ? "Falta o nome do cliente." : "Falta o nome da empresa.", "contractCompany");
         }
@@ -152,7 +137,7 @@
             checkFleetConditions(values, errors);
         }
 
-        // Contactos de emergência (o PDF tem 3 linhas; a 1.ª é do gerente ou do titular)
+        // Emergency contacts (3 PDF rows, the first is the manager or the holder)
         const contacts = values.emergencyContacts || [];
         const primaryLabel = person ? "titular" : "gerente";
 
@@ -190,7 +175,7 @@
             );
         }
 
-        // Viaturas
+        // Vehicles
         const vehicles = values.vehicles || [];
         const noun = template.vehicleNoun;
         const labels = template.hasColor ? VEHICLE_LABELS : { marca: "marca", modelo: "modelo", ano: "ano" };
@@ -244,13 +229,13 @@
         return { errors: messages("error"), warnings: messages("warning"), issues };
     }
 
-    /** Condições dos particulares (Carwatch: preços; Mota: horário dos alertas). */
+    // Private conditions (Carwatch prices, Mota alert hours).
     function checkPrivateConditions(values, template, errors, warnings) {
         const Services = root.CTContractServices;
         const conditions = values.conditions || {};
 
         if (template.id === "carwatch") {
-            // Os 9 preços são escritos no quadro do PDF.
+            // The 9 prices are printed in the PDF table.
             Services.CARWATCH_PLAN_ORDER.forEach(plan => {
                 Services.CARWATCH_PRICE_KEYS.forEach(({ id, label }) => {
                     if (Number.isNaN(Services.parsePrice(conditions.prices?.[plan]?.[id]))) {
@@ -271,14 +256,14 @@
         }
     }
 
-    /** Condições do contrato de frota (serviços, Vision e adicionais). */
+    // Fleet conditions (services, Vision, add-ons).
     function checkFleetConditions(values, errors) {
         const Services = root.CTContractServices;
         const vehicles = values.vehicles || [];
         const vision = values.vision || {};
         const invalid = value => Number.isNaN(Services.parsePrice(value));
 
-        // Vision: só os valores usados pelas viaturas.
+        // Vision: only the values the vehicles actually use.
         if (vehicles.some(vehicle => Services.isVisionService(vehicle.serviceId)) && invalid(vision.installation)) {
             errors.push("Indica um valor válido para a instalação Vision.", "contractVisionOptions");
         }
@@ -294,7 +279,7 @@
             errors.push("Indica uma mensalidade válida para o sensor de porta.", "contractVisionOptions");
         }
 
-        // Dual Vision AI · Outros: o valor é opcional, mas tem de ser um número.
+        // Dual Vision AI "Outros": price is optional but must be a number.
         const other = vision.other;
         if (other?.enabled && vehicles.some(vehicle => Services.allowsVisionExtras(vehicle.serviceId))) {
             if (!String(other.description || "").trim()) {
@@ -312,10 +297,10 @@
             if (Number.isNaN(price)) errors.push(`Indica um valor mensal válido para o serviço ${label}.`, "contractDefaultService");
         });
 
-        // Serviços adicionais
+        // Add-ons
         const extras = values.extras || {};
 
-        // O PDF só tem 4 linhas "Outros" (Tacógrafo, Inibição, Trackfuel, Outro, câmara extra).
+        // The PDF only has 4 "Outros" rows (tachograph, inhibition, Trackfuel, other, extra camera).
         const otherSlots = root.CTContractRegistry?.get?.("fleet")?.otherExtraSlots?.length || 4;
         if ((values.otherExtras || []).length > otherSlots) {
             errors.push(
@@ -331,7 +316,7 @@
             }
         });
 
-        // Adicionais que dependem de outro (Inibição de arranque -> DID).
+        // Add-ons that depend on another one (inhibition -> DID).
         Services.EXTRA_ORDER.forEach(id => {
             const requires = Services.EXTRAS[id].requires;
             if (requires && extras[id]?.enabled && !extras[requires]?.enabled) {
@@ -346,9 +331,9 @@
             }
         }
 
-        // DID, Tacógrafo e Outro só com serviço com CAN (CTG3 + CAN)
+        // DID, tachograph and "Outro" need a CAN service (CTG3 + CAN)
         const requiredBy = Services.canRequiredBy(extras);
-        // As viaturas Vision não levam adicionais (não admitem periféricos).
+        // Vision vehicles take no add-ons (no peripherals).
         const withoutCan = (values.vehicles || [])
             .filter(vehicle => !vehicle.can && !Services.isVisionService(vehicle.serviceId));
 

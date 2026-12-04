@@ -1,24 +1,13 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / PACOTE DO CLIENTE
-
-   Junta num único PDF o contrato e os documentos do cliente
-   que estão na sessão (painel "Importar documentos"), por ordem:
-   contrato, certidão permanente, identificação (CC, passaporte,
-   NIF), comprovativo de IBAN, DUA, listagens de viaturas e
-   restantes ficheiros.
-
-   - PDFs: as páginas são copiadas tal como estão. PDFs protegidos
-     (encriptados) são desenhados como imagem com o PDF.js.
-   - Fotografias (JPG, PNG, WEBP, BMP): uma página A4 por imagem,
-     reduzida a 2000 px no lado maior (ficheiro mais leve).
-   - Word, texto e TIFF não entram (ficam na lista de ignorados).
-
-   Tudo é feito localmente; nada é enviado para fora.
-
-   Depende de: PDFLib, CTDocumentAI, CTDocumentReader,
-               CTDocumentClassifier
-   Global exposto: CTContractPackage
-   ============================================================ */
+/*
+ * Builds one PDF with the contract plus the client documents loaded in the
+ * session, in this order: contract, company certificate, ID (CC, passport,
+ * NIF), IBAN proof, DUA, vehicle lists, everything else.
+ *  - PDFs: pages copied as they are; encrypted ones are rendered to images
+ *    with PDF.js.
+ *  - Photos (JPG, PNG, WEBP, BMP): one A4 page each, scaled to 2000 px max.
+ *  - Word, text and TIFF are skipped and listed as such.
+ * Everything runs locally.
+ */
 
 (function (root) {
     "use strict";
@@ -28,7 +17,7 @@
     const MAX_IMAGE_SIDE = 2000;
     const JPEG_QUALITY = 0.85;
 
-    /** Ordem dos documentos no pacote (tipos de CTDocumentClassifier.KINDS). */
+    // Document order in the package (CTDocumentClassifier.KINDS).
     const ORDER = ["certificate", "identity", "iban", "dua", "vehicle-list", "unknown"];
     const rank = kind => {
         const index = ORDER.indexOf(kind);
@@ -39,9 +28,7 @@
     const isImage = file => /^image\/(jpeg|png|webp|bmp)$/i.test(file.type) ||
         /\.(jpe?g|png|webp|bmp)$/i.test(file.name);
 
-    /* ------------------------------------------------------------
-       IMAGENS
-       ------------------------------------------------------------ */
+    // Images
 
     async function canvasToJpeg(canvas) {
         const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
@@ -49,7 +36,7 @@
         return new Uint8Array(await blob.arrayBuffer());
     }
 
-    /** Imagem (respeita a orientação da fotografia) -> JPEG reduzido. */
+    // Image -> smaller JPEG, keeping the photo orientation.
     async function imageToJpeg(file) {
         const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
 
@@ -60,7 +47,7 @@
             canvas.height = Math.max(1, Math.round(bitmap.height * scale));
 
             const context = canvas.getContext("2d");
-            context.fillStyle = "#fff";   // PNG com transparência: fundo branco
+            context.fillStyle = "#fff";   // transparent PNG: white background
             context.fillRect(0, 0, canvas.width, canvas.height);
             context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
@@ -70,7 +57,7 @@
         }
     }
 
-    /** Página A4 (ao alto ou deitada, conforme a imagem) com a imagem centrada. */
+    // A4 page, portrait or landscape to match the image, image centred.
     async function addImagePage(pdf, jpegBytes) {
         const image = await pdf.embedJpg(jpegBytes);
         const landscape = image.width > image.height;
@@ -89,9 +76,7 @@
         });
     }
 
-    /* ------------------------------------------------------------
-       PDFs
-       ------------------------------------------------------------ */
+    // PDFs
 
     async function addPdfPages(pdf, file) {
         const { PDFDocument } = root.PDFLib;
@@ -104,14 +89,14 @@
             source = null;
         }
 
-        // PDF normal: cópia direta das páginas (texto nítido, ficheiro leve).
+        // Normal PDF: copy the pages (sharp text, small file).
         if (source && !source.isEncrypted) {
             const pages = await pdf.copyPages(source, source.getPageIndices());
             pages.forEach(page => pdf.addPage(page));
             return;
         }
 
-        // PDF protegido ou que o pdf-lib não abre: desenha cada página como imagem.
+        // Protected PDF, or one pdf-lib can't open: render each page as an image.
         await root.CTDocumentReader.withPdf(file, async document => {
             for (let number = 1; number <= document.numPages; number++) {
                 const page = await document.getPage(number);
@@ -131,13 +116,11 @@
         });
     }
 
-    /* ------------------------------------------------------------
-       PACOTE
-       ------------------------------------------------------------ */
+    // Package
 
     /**
-     * contractBytes: PDF do contrato (Uint8Array).
-     * Devolve { bytes, included: [nomes], skipped: [{ name, reason }] }.
+     * contractBytes: contract PDF (Uint8Array).
+     * Returns { bytes, included: [names], skipped: [{ name, reason }] }.
      */
     async function build(contractBytes) {
         const { PDFDocument } = root.PDFLib;
@@ -167,7 +150,7 @@
                 included.push(file.name);
 
             } catch (error) {
-                console.warn(`[Cartrack Pacote] ${file.name}:`, error);
+                console.warn(`[Cartrack Package] ${file.name}:`, error);
                 skipped.push({ name: file.name, reason: "não foi possível ler o ficheiro" });
             }
         }

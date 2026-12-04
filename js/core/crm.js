@@ -1,19 +1,12 @@
-/* ============================================================
-   CARTRACK — CORE / LEITURA DO CRM (crm-pt.karooooo.com)
-
-   Lê os dados da ficha de lead aberta no separador ativo.
-   Partilhado pelas propostas e pelos contratos; cada módulo
-   decide que campos aproveita.
-
-   Global exposto: CTCrm
-   ============================================================ */
+// Reads the lead page open in the active tab (crm-pt.karooooo.com).
+// Used by proposals and contracts; each picks the fields it needs.
 
 (function (root) {
     "use strict";
 
     const { sleep } = root.CTUtils;
 
-    /** Extrai o ID do lead de um URL do CRM (ou null). */
+    // Lead id from a CRM URL, or null.
     function leadIdOf(url) {
         const match = (url || "").match(
             /^https:\/\/crm-pt\.karooooo\.com\/lead\/([0-9a-f-]{36})/i
@@ -31,37 +24,33 @@
         return tab;
     }
 
-    /* ------------------------------------------------------------
-       pageReader() é injetada e executada DENTRO da página do CRM
-       através de chrome.scripting.executeScript. Tem de ser
-       autossuficiente: não pode usar nada definido fora dela.
-       ------------------------------------------------------------ */
+    // pageReader() is injected into the CRM page with
+    // chrome.scripting.executeScript, so it must be self-contained.
     function pageReader() {
         const clean = value => {
             value = (value || "").trim();
             return value === "-" ? "" : value;
         };
 
-        // Obtém o conteúdo de um campo identificado pelo data-testid.
+        // Field content by data-testid.
         const field = id => clean(
             document.querySelector(
                 `[data-testid="${id}"] [data-testid="field-info"]`
             )?.innerText
         );
 
-        // Procura o nome da empresa.
         const companyInput =
             document.querySelector('input[readonly][font-weight="bold"][font-size="25"]') ||
             document.querySelector('input[readonly][font-weight="bold"]');
 
-        // Procura um valor associado a um ícone específico.
+        // Value next to a given icon.
         function getValueFromIcon(iconSelector, regex) {
             const icons = document.querySelectorAll(iconSelector);
 
             for (const icon of icons) {
                 let parent = icon;
 
-                // Sobe na estrutura até encontrar o texto correspondente.
+                // Walk up the tree until the matching text shows up.
                 for (let i = 0; i < 12 && parent; i++) {
                     const text = clean(parent.innerText || parent.textContent);
                     const match = text.match(regex);
@@ -77,11 +66,10 @@
             return "";
         }
 
-        // Normaliza o telefone para o formato português 999 999 999.
+        // Normalise to 999 999 999.
         function normalizePhone(value) {
             let digits = (value || "").replace(/\D/g, "");
 
-            // Remove o indicativo internacional português.
             if (digits.startsWith("351") && digits.length === 12) {
                 digits = digits.slice(3);
             }
@@ -90,7 +78,7 @@
                 return digits.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3");
             }
 
-            // Outros formatos: mantém o original para não perder informação.
+            // Anything else is kept as is.
             return value.trim();
         }
 
@@ -119,14 +107,11 @@
     }
 
     /**
-     * Lê o lead do separador ativo.
-     *
-     * Devolve { id, data }:
-     *   id   = null quando o separador ativo não é uma ficha de lead;
-     *   data = null quando a página ainda não tem o nome da empresa.
-     *
-     * retries: novas tentativas (a página do CRM carrega de forma assíncrona).
-     * rethrow: propaga erros de injeção em vez de os tratar como "sem dados".
+     * Reads the lead in the active tab. Returns { id, data }:
+     *   id   null when the tab isn't a lead page
+     *   data null when the page doesn't show the company name yet
+     * retries: the CRM page loads asynchronously, so try again a few times.
+     * rethrow: throw injection errors instead of treating them as "no data".
      */
     async function readActiveLead({ retries = 0, retryDelay = 700, rethrow = false } = {}) {
         const tab = await activeTab();
@@ -144,7 +129,7 @@
                 });
             } catch (error) {
                 if (rethrow) throw error;
-                console.error("Erro ao ler o CRM:", error);
+                console.error("[Cartrack CRM] Failed to read the lead:", error);
                 data = null;
             }
 
@@ -156,13 +141,13 @@
         return { id, data: data?.company ? data : null };
     }
 
-    /** Leitura rápida do ID do lead ativo (sem injetar scripts). */
+    // Active lead id without injecting anything.
     async function activeLeadId() {
         const tab = await activeTab();
         return leadIdOf(tab?.url);
     }
 
-    /** Executa o callback quando o utilizador muda de separador ou de página. */
+    // Runs the callback when the user switches tab or page.
     function onTabChange(callback) {
         chrome.tabs.onActivated.addListener(callback);
 

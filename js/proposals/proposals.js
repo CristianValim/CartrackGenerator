@@ -1,18 +1,6 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / CONTROLADOR DO MÓDULO
-
-   Liga as ações da vista "Propostas":
-   - importação do CRM (manual e automática ao mudar de lead);
-   - serviços prontos e linhas personalizadas;
-   - pré-visualização, geração do Word e limpeza (com confirmação);
-   - "Criar contrato a partir desta proposta" (evento para o
-     módulo de contratos).
-
-   Depende de: CTProposalForm, CTProposalServices, CTDoc, CT,
-               CTCrm, CTSettings, CTUtils, CTDialog, CTEvents,
-               CTNavigation
-   Global exposto: CTProposals
-   ============================================================ */
+// Proposals view controller: CRM import (manual, and automatic when the
+// lead changes), services, preview, Word generation, reset, and
+// "Criar contrato a partir desta proposta".
 
 (function (root) {
     "use strict";
@@ -22,13 +10,11 @@
     const Form = root.CTProposalForm;
     const Services = root.CTProposalServices;
 
-    // Último lead importado (evita reimportar o mesmo lead).
+    // Last imported lead, so we don't import it twice.
     let lastLeadId = null;
     let autoImportTimer = null;
 
-    /* ------------------------------------------------------------
-       IMPORTAÇÃO DO CRM
-       ------------------------------------------------------------ */
+    // CRM import
 
     async function importFromCrm({ silent = false, retries = 0 } = {}) {
         const { id, data } = await root.CTCrm.readActiveLead({ retries });
@@ -66,7 +52,7 @@
         return true;
     }
 
-    /** Importa automaticamente quando é aberta uma ficha de lead diferente. */
+    // Auto-import when a different lead page is opened.
     function autoImport() {
         clearTimeout(autoImportTimer);
 
@@ -78,14 +64,12 @@
                     await importFromCrm({ silent: true, retries: 10 });
                 }
             } catch (error) {
-                console.error("Erro na importação automática:", error);
+                console.error("[Cartrack Proposals] Auto import failed:", error);
             }
         }, 400);
     }
 
-    /* ------------------------------------------------------------
-       SERVIÇOS
-       ------------------------------------------------------------ */
+    // Services
 
     async function onPresetSelected() {
         const select = $("servicePreset");
@@ -104,9 +88,7 @@
         if (result.message) Form.setStatus(result.message, "info");
     }
 
-    /* ------------------------------------------------------------
-       PRÉ-VISUALIZAÇÃO E GERAÇÃO
-       ------------------------------------------------------------ */
+    // Preview and generation
 
     async function openPreview() {
         await Form.save();
@@ -114,8 +96,8 @@
         const url = chrome.runtime.getURL("preview.html");
 
         try {
-            // getContexts encontra páginas da própria extensão sem a permissão "tabs"
-            // (chrome.tabs.query({ url }) devolvia sempre vazio e abria um separador novo).
+            // getContexts finds our own pages without the "tabs" permission
+            // (chrome.tabs.query({ url }) always came back empty and opened a new tab).
             const [open] = await chrome.runtime.getContexts({
                 contextTypes: ["TAB"],
                 documentUrls: [url]
@@ -127,7 +109,7 @@
                 return;
             }
         } catch (error) {
-            console.warn("Não foi possível verificar a pré-visualização:", error);
+            console.warn("[Cartrack Proposals] Could not look up the preview tab:", error);
         }
 
         chrome.tabs.create({ url });
@@ -140,7 +122,7 @@
             const state = Form.currentState();
             state.userProfile = await root.CTSettings.getProfile();
 
-            // Todos os problemas de uma vez: campos em falta e erros dos serviços.
+            // Report everything at once: missing fields and service errors.
             const missing = CT.requiredMissingFields(state);
             const errors = [
                 ...(missing.length ? [`Preenche: ${missing.map(([, label]) => label).join(", ")}.`] : []),
@@ -164,7 +146,7 @@
                     "error"
                 );
 
-                // Leva o utilizador ao primeiro campo com erro.
+                // Focus the first invalid field.
                 const target = firstField || firstLine;
                 if (target) {
                     target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -178,7 +160,8 @@
 
             const blob = await root.CTDoc.renderBlob(state);
 
-            // Particular (Vision particular / TVDE sem nome de empresa): só o primeiro e o último nome.
+            // Private client (Vision particular / TVDE without a company name):
+            // first and last name only.
             const isPerson = root.CT.coverMode(state) === "person" && !root.CT.isCompanyName(state.company);
             const client = isPerson ? root.CTUtils.firstLastName(state.company) : state.company;
 
@@ -190,7 +173,7 @@
 
         } catch (error) {
             Form.setStatus("Erro ao gerar: " + error.message, "error");
-            console.error("Erro na geração do documento:", error);
+            console.error("[Cartrack Proposals] Document generation failed:", error);
 
         } finally {
             button.disabled = false;
@@ -213,11 +196,8 @@
         Form.setStatus("Proposta limpa.", "info");
     }
 
-    /* ------------------------------------------------------------
-       PROPOSTA -> CONTRATO
-       Envia os dados da proposta ao módulo de contratos (evento;
-       propostas não depende de contratos) e abre a vista Contratos.
-       ------------------------------------------------------------ */
+    // Proposal -> contract. Sent as an event (proposals doesn't depend on
+    // contracts), then the Contracts view is opened.
 
     async function createContract() {
         const button = $("proposalToContract");
@@ -245,7 +225,7 @@
             root.CTNavigation.go("contracts");
 
         } catch (error) {
-            console.error("[Cartrack] Erro ao passar a proposta para o contrato:", error);
+            console.error("[Cartrack] Proposal -> contract failed:", error);
             Form.setStatus("Erro ao criar o contrato: " + error.message, "error");
 
         } finally {
@@ -253,9 +233,7 @@
         }
     }
 
-    /* ------------------------------------------------------------
-       INICIALIZAÇÃO
-       ------------------------------------------------------------ */
+    // Init
 
     function init() {
         Form.init();
@@ -271,7 +249,6 @@
         root.CTCrm.onTabChange(autoImport);
     }
 
-    /** Recupera a proposta guardada. */
     async function restore() {
         lastLeadId = await Form.restore();
     }
@@ -279,7 +256,7 @@
     root.CTProposals = {
         init,
         restore,
-        /** Importa do CRM se estiver aberto um lead diferente do último. */
+        // Import from the CRM if the open lead isn't the last one imported.
         checkCrmLead: autoImport
     };
 

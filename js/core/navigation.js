@@ -1,21 +1,13 @@
-/* ============================================================
-   CARTRACK — CORE / NAVEGAÇÃO PRINCIPAL
-
-   Alterna entre as vistas do painel lateral:
-   Início (dashboard), Propostas, Contratos e Configurações.
-
-   Os módulos podem reagir à entrada numa vista com onEnter(),
-   sem que a navegação precise de os conhecer.
-
-   Global exposto: CTNavigation
-   ============================================================ */
+// Switches between the side panel views (home, proposals, contracts,
+// settings). Modules hook into a view with onEnter() so this file doesn't
+// need to know about them.
 
 (function (root) {
     "use strict";
 
     const { $ } = root.CTUtils;
 
-    // Vista -> painel e botão da barra de navegação.
+    // view -> panels + nav button
     const VIEWS = {
         dashboard: { panel: "dashboardPanel", tab: "tabDashboard" },
         proposals: { panel: "proposalsPanel", tab: "tabProposals" },
@@ -32,7 +24,7 @@
             const active = key === view;
             const button = $(tab);
 
-            // Uma vista pode ter vários painéis (Config.: assinatura + modelos de mensagem).
+            // Settings has two panels (signature + message templates).
             [].concat(panel).forEach(id => {
                 const panelElement = $(id);
                 if (panelElement) panelElement.hidden = !active;
@@ -47,12 +39,10 @@
         (enterHooks[view] || []).forEach(callback => callback());
     }
 
-    /** Regista uma função a executar sempre que a vista é aberta. */
     function onEnter(view, callback) {
         (enterHooks[view] = enterHooks[view] || []).push(callback);
     }
 
-    /** Liga os botões da barra de navegação. */
     function init() {
         Object.entries(VIEWS).forEach(([view, { tab }]) => {
             $(tab)?.addEventListener("click", () => go(view));

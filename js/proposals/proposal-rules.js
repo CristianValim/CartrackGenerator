@@ -1,14 +1,5 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / REGRAS DE NEGÓCIO
-
-   Funções puras (sem DOM) que decidem:
-   - tipo de cliente e campos da capa (empresa / particular / fleet);
-   - campos obrigatórios e validação dos serviços;
-   - ordenação automática das linhas de serviço.
-
-   Depende de: proposal-templates.js (CT.TEMPLATES)
-   Parte do namespace CT.
-   ============================================================ */
+// Proposal business rules, no DOM: client type and cover fields, required
+// fields, service validation and automatic row ordering.
 
 (function (root) {
     "use strict";
@@ -16,20 +7,15 @@
     const templateOf = state =>
         root.CT.TEMPLATES[state.template] || root.CT.TEMPLATES.standard;
 
-    /* ------------------------------------------------------------
-       TIPO DE CLIENTE E CAPA
-       ------------------------------------------------------------ */
+    // Client type and cover
 
-    // Lda, Limitada, Unipessoal, SA, S.A., SGPS ou CRL no fim do nome.
+    // Lda, Limitada, Unipessoal, SA, S.A., SGPS or CRL at the end of the name.
     const COMPANY_RE = /(?:^|[\s,])(?:lda|limitada|unipessoal|s\.?\s?a|sgps|crl)\.?\s*$/i;
 
     const isCompanyName = name => COMPANY_RE.test(String(name || "").trim());
 
-    /**
-     * fleet   = modelos que não são Vision
-     * company = Vision para empresas
-     * person  = Vision para particulares e TVDE
-     */
+    // fleet = non-Vision templates, company = Vision for companies,
+    // person = Vision for private clients and TVDE.
     function coverMode(state) {
         const t = templateOf(state);
 
@@ -68,10 +54,9 @@
         ];
     }
 
-    /** Nomes dos campos obrigatórios ainda vazios. */
     const requiredMissing = state => requiredMissingFields(state).map(([, label]) => label);
 
-    /** Campos obrigatórios ainda vazios: [[id do campo, nome], …]. */
+    // Required fields still empty: [[fieldId, label], …]
     function requiredMissingFields(state) {
         const t = templateOf(state);
         const m = coverMode(state);
@@ -95,11 +80,8 @@
         return need.filter(([k]) => !String(state[k] || "").trim());
     }
 
-    /* ------------------------------------------------------------
-       DATA DA PROPOSTA (dd/mm/aaaa)
-       ------------------------------------------------------------ */
+    // Proposal date (dd/mm/yyyy)
 
-    /** "30/11/2026" é uma data real? */
     function isValidDate(value) {
         const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value || "").trim());
         if (!match) return false;
@@ -110,7 +92,7 @@
         return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
     }
 
-    /** Enquanto se escreve: "3011" -> "30/11", "30112026" -> "30/11/2026". */
+    // While typing: "3011" -> "30/11", "30112026" -> "30/11/2026".
     function maskDate(value) {
         const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
 
@@ -119,11 +101,8 @@
             .join("/");
     }
 
-    /* ------------------------------------------------------------
-       DETEÇÃO DAS LINHAS DE SERVIÇO
-       Tolerante a acentos, maiúsculas e espaços, para continuar a
-       funcionar se a descrição da linha for ligeiramente alterada.
-       ------------------------------------------------------------ */
+    // Service row detection. Ignores accents, case and spacing so it keeps
+    // working if a row description is tweaked a little.
 
     const LINE_RE = Object.freeze({
         dualVisionAi: /dual\s*vision\s*a\.?i\b/i,
@@ -131,21 +110,16 @@
         doorSensor: /sensor\s*(de\s*)?porta/i
     });
 
-    /* ------------------------------------------------------------
-       SERVIÇOS
-       ------------------------------------------------------------ */
+    // Services
 
     const hasCan = svcs => svcs.some(s => /can[\s-]?bus/i.test(s.description || ""));
 
-    // Linhas do Trackfuel na tabela de serviços.
     const TRACKFUEL_RE = /trackfuel/i;
     const hasTrackfuel = svcs => (svcs || []).some(s => TRACKFUEL_RE.test(s.description || ""));
 
-    /**
-     * Trackfuel: quantidade de tampas e de adaptadores por camião, a partir das
-     * linhas "Trackfuel – …" ("(2 unidades)" na descrição; sem indicação = 1).
-     * Devolve os erros (máximo de CTCatalog.TRACKFUEL.maxPerVehicle de cada).
-     */
+    // Trackfuel caps and adapters per truck, from the "Trackfuel – …" rows
+    // ("(2 unidades)" in the description, 1 if missing). Returns errors when
+    // either goes over CTCatalog.TRACKFUEL.maxPerVehicle.
     function trackfuelQuantityErrors(svcs) {
         const max = root.CTCatalog?.TRACKFUEL?.maxPerVehicle || 4;
         const lines = (svcs || []).filter(s => TRACKFUEL_RE.test(s.description || ""));
@@ -162,14 +136,11 @@
             .map(([n, name]) => `O Trackfuel admite no máximo ${max} ${name} por camião (a tabela tem ${n}).`);
     }
 
-    /** A tabela tem a linha da sirene do Trackfuel? */
     const trackfuelSiren = svcs => (svcs || []).some(s => TRACKFUEL_RE.test(s.description || "") && /sirene/i.test(s.description || ""));
 
-    /**
-     * Serviços adicionais (empresas) que estão na tabela sem a Ligação CAN-BUS.
-     * Exceções: imobilização remota e inibição de arranque. O Driver ID que
-     * acompanha a inibição de arranque também não a exige.
-     */
+    // Company add-ons present without the CAN-BUS row. Immobilisation and start
+    // inhibition don't need it, and neither does the Driver ID that comes with
+    // inhibition.
     function addonsMissingCan(services) {
         const addons = root.CT.FLEET_ADDONS || {};
         if (hasCan(services)) return [];
@@ -183,11 +154,11 @@
             .map(([, addon]) => addon.name);
     }
 
-    /** O Trackfuel está na tabela (com a CAN-BUS) de uma proposta de empresas? */
+    // Trackfuel (with CAN-BUS) on a company proposal?
     const trackfuelActive = state =>
         templateOf(state).kind !== "vision" && hasTrackfuel(state.services) && hasCan(state.services || []);
 
-    /** Garante todas as propriedades e sub-pontos limpos. */
+    // Fills in missing properties and cleans sub-points.
     const cleanSvcs = svcs =>
         (svcs || []).map(s => ({
             description: s.description || "",
@@ -196,7 +167,7 @@
             bullets: (s.bullets || []).map(x => String(x).trim()).filter(Boolean)
         }));
 
-    /** Erros de compatibilidade entre serviços e modelo. */
+    // Service vs template compatibility errors.
     function validate(state) {
         const t = templateOf(state);
         const errs = [];
@@ -204,7 +175,7 @@
         if (!state.services || !state.services.length) {
             errs.push("Adiciona pelo menos uma linha de serviço.");
         } else if (t.kind !== "vision") {
-            // Serviços adicionais que exigem a Ligação CAN-BUS.
+            // Add-ons that need CAN-BUS.
             const missing = addonsMissingCan(state.services);
             if (missing.length) {
                 errs.push(`${missing.join(", ")} ${missing.length > 1 ? "requerem" : "requer"} a linha «Ligação CAN-BUS» na tabela.`);
@@ -234,13 +205,9 @@
         return errs;
     }
 
-    /* ------------------------------------------------------------
-       ORDENAÇÃO AUTOMÁTICA (modelos Fleet)
-       0 = Instalação / Sistema Base / Ligação CAN-BUS
-       1 = restantes serviços
-       2 = Lembretes
-       3 = Formação da Plataforma
-       ------------------------------------------------------------ */
+    // Automatic ordering (fleet templates):
+    // 0 Instalação / Sistema Base / Ligação CAN-BUS, 1 everything else,
+    // 2 Lembretes, 3 Formação da Plataforma.
 
     function serviceGroup(svc) {
         const description = (svc.description || "")
@@ -270,7 +237,7 @@
         return 1;
     }
 
-    /** Ordena por grupo, preservando a ordem relativa. Vision não é ordenado. */
+    // Stable sort by group. Vision proposals keep their order.
     function sortServices(services, templateKey) {
         if (root.CT.TEMPLATES[templateKey]?.kind === "vision") {
             return services;

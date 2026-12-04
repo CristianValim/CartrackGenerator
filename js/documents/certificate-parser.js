@@ -1,24 +1,12 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / INTERPRETAÇÃO DA CERTIDÃO PERMANENTE
-
-   Identifica no texto da Certidão Permanente:
-   empresa (Firma), NIF/NIPC (validado), gerente (secção
-   GERÊNCIA), morada da sede, código postal, localidade,
-   freguesia, concelho, distrito e país.
-
-   Função pura (sem DOM). Cada campo devolve { value, evidence }.
-   O preenchimento do contrato é feito por contracts/contract-form.js.
-
-   Depende de: CTValidators
-   Global exposto: CTCertificateParser
-   ============================================================ */
+// Reads the Certidão Permanente (company registry certificate): company
+// name, NIPC (validated), manager (GERÊNCIA section), registered address,
+// postal code, locality, parish, municipality, district and country.
+// Each field comes back as { value, evidence }. contract-form.js fills the form.
 
 (function (root) {
     "use strict";
 
-    /* ------------------------------------------------------------
-       NORMALIZAÇÃO DO TEXTO
-       ------------------------------------------------------------ */
+    // Text clean-up
 
     function normalizeText(text) {
         return String(text || "")
@@ -52,15 +40,9 @@
             .replace(/[^a-z0-9]/g, "");
     }
 
-    /* ------------------------------------------------------------
-       PROCURAR VALORES ASSOCIADOS A ETIQUETAS
-
-       Exemplo:
-       Firma: EMPRESA LDA
-       NIPC: 519049004
-
-       Também suporta valores na linha seguinte.
-       ------------------------------------------------------------ */
+    // Values next to labels, on the same line or the next one:
+    //   Firma: EMPRESA LDA
+    //   NIPC: 519049004
 
     function findLabelValue(lines, labels, options = {}) {
         const normalizedLabels = labels.map(normalizeLabel);
@@ -101,9 +83,7 @@
         return null;
     }
 
-    /* ------------------------------------------------------------
-       EXTRAÇÃO DA FIRMA / NOME DA EMPRESA
-       ------------------------------------------------------------ */
+    // Company name (Firma)
 
     function extractCompany(lines) {
         const found = findLabelValue(
@@ -139,16 +119,8 @@
         };
     }
 
-    /* ------------------------------------------------------------
-       EXTRAÇÃO DO GERENTE
-
-       Prioridade:
-       1. Secção GERÊNCIA.
-       2. Nome indicado nessa secção.
-       3. Estruturas de órgãos sociais / órgãos designados.
-
-       Não utiliza nomes encontrados aleatoriamente no documento.
-       ------------------------------------------------------------ */
+    // Manager. Only taken from the GERÊNCIA section (or the governing bodies
+    // block), never from names found elsewhere in the document.
 
     function extractManager(lines) {
         const normalized = lines.map(line => cleanText(line));
@@ -176,7 +148,7 @@
             }
         }
 
-        // Fallback limitado ao bloco GERÊNCIA; não recolhe nomes aleatórios.
+        // Fallback stays inside the GERÊNCIA block.
         const fullText = normalized.join("\n");
         const block = fullText.match(/GER[ÊE]NCIA\s*[:：]?\s*([\s\S]{0,500})/i);
         if (block) {
@@ -205,12 +177,7 @@
         return name.split(/\s+/).length >= 2;
     }
 
-    /* ------------------------------------------------------------
-       EXTRAÇÃO DA MORADA DA SEDE
-
-       Procura a etiqueta Sede: e recolhe a morada até encontrar
-       os campos administrativos seguintes.
-       ------------------------------------------------------------ */
+    // Registered address: from "Sede:" up to the next administrative field.
 
     function extractStreet(lines) {
         const found = findLabelValue(
@@ -222,13 +189,11 @@
 
         let value = found.value;
 
-        // A extração OCR pode incluir a etiqueta "Morada:" dentro do
-        // próprio valor (por exemplo: "Sede: Morada: Morada: Herdade...").
-        // Remove apenas etiquetas repetidas no início, preservando o texto
-        // real da morada e eventuais palavras "Morada" no seu interior.
+        // OCR sometimes repeats the label inside the value
+        // ("Sede: Morada: Morada: Herdade..."). Only leading repeats are removed.
         value = value.replace(/^(?:(?:Morada(?:\s+da\s+sede)?|Sede)\s*[:：]\s*)+/i, "");
 
-        // Remover dados administrativos caso apareçam na mesma linha.
+        // Drop administrative fields that ended up on the same line.
         value = value
             .replace(/\s+(Distrito|Concelho|Freguesia|Código Postal)\s*[:：].*$/i, "")
             .trim();
@@ -243,14 +208,7 @@
         };
     }
 
-    /* ------------------------------------------------------------
-       EXTRAÇÃO DO CÓDIGO POSTAL
-
-       Aceita:
-       4730-581
-       4730 - 581 Soutelo
-       4730 581 Soutelo
-       ------------------------------------------------------------ */
+    // Postal code: "4730-581", "4730 - 581 Soutelo", "4730 581 Soutelo".
 
     function extractPostalCode(lines) {
         const found = findLabelValue(
@@ -275,7 +233,7 @@
             }
         }
 
-        // Algumas certidões apresentam o código postal sem etiqueta.
+        // Some certificates have the postal code without a label.
         for (const line of lines) {
             const match = line.match(
                 /\b(\d{4})\s*[- ]\s*(\d{3})\b/
@@ -292,9 +250,7 @@
         return null;
     }
 
-    /* ------------------------------------------------------------
-       EXTRAÇÃO DOS CAMPOS ADMINISTRATIVOS
-       ------------------------------------------------------------ */
+    // Administrative fields
 
     function extractAdministrativeField(lines, labels) {
         const found = findLabelValue(lines, labels);
@@ -307,19 +263,11 @@
         };
     }
 
-    /* ------------------------------------------------------------
-       LOCALIDADE
-
-       Prioridade:
-       1. Texto após o código postal.
-       2. Etiqueta Localidade.
-       3. Etiqueta Local.
-       ------------------------------------------------------------ */
+    // Locality: text after the postal code, then the Localidade label, then Local.
 
     function cleanLocality(value) {
         return cleanText(value)
-            // Algumas Certidões colocam contactos telefónicos na mesma linha
-            // da localidade. Esses dados não fazem parte da localidade.
+            // Some certificates put phone numbers on the locality line; strip them.
             .replace(/\s*[,;|]?\s*\b(?:Tel(?:efone)?\.?|Fax\.?|Telem[oó]vel|Telemóvel|E-?mail)\b[\s\S]*$/i, "")
             .replace(/[\s,;|.:-]+$/g, "")
             .trim();
@@ -357,9 +305,7 @@
         return locality ? { ...labelled, value: locality } : null;
     }
 
-    /* ------------------------------------------------------------
-       EXTRAÇÃO COMPLETA DA CERTIDÃO
-       ------------------------------------------------------------ */
+    // Full parse
 
     function parse(text) {
         const lines = normalizeLines(text);
@@ -399,7 +345,7 @@
             }
         };
 
-        // Remover campos não identificados.
+        // Drop fields that weren't found.
         Object.keys(candidates).forEach(key => {
             if (!candidates[key]?.value) {
                 delete candidates[key];

@@ -1,33 +1,20 @@
-/* ============================================================
-   CARTRACK — DOCUMENTOS / LEITURA DO DUA POR ZONAS (PDF)
-
-   O DUA tem os campos em posições estáveis. Em vez de um OCR
-   da página inteira, as duas páginas são renderizadas em alta
-   resolução e são ampliadas as zonas dos campos A/B, D.1–D.3
-   e R. As coordenadas são frações da página (independentes da
-   resolução do PDF).
-
-   Para afinar uma zona, alterar DUA_REGIONS.
-
-   O texto devolvido mantém os recortes de cada página seguidos
-   do OCR integral dessa página, para que dua-parser.js continue
-   a encontrar A/B na página 1 e D.1/D.3/R na página 2.
-
-   Depende de: CTDocumentReader (PDF.js), CTOcr
-   Global exposto: CTDuaOcr
-   ============================================================ */
+/*
+ * DUA PDFs: the fields sit in fixed places, so instead of only OCR-ing the
+ * whole page we render both pages at high resolution and crop the A/B,
+ * D.1–D.3 and R areas. Coordinates are page fractions; tweak DUA_REGIONS.
+ *
+ * The returned text has each page's crops followed by that page's full OCR,
+ * so dua-parser.js still finds A/B on page 1 and D.1/D.3/R on page 2.
+ */
 
 (function (root) {
     "use strict";
 
     const Ocr = root.CTOcr;
 
-    /*
-     * Zonas por página.
-     * confidenceFor: campo cuja confiança OCR geral é medida nesta zona.
-     * wordsFor:      campo cujas palavras lidas nesta zona servem para medir
-     *                a confiança só no valor (preferida à da zona inteira).
-     */
+    // confidenceFor: field whose overall OCR confidence is taken from this crop.
+    // wordsFor: field whose words are read from this crop to score just the
+    // value (preferred over the crop-wide confidence).
     const DUA_REGIONS = {
         1: [
             { key: "A-B", title: "Recorte A-B", label: "A-B / identificação", confidenceFor: "matricula", wordsFor: "matricula",
@@ -47,9 +34,8 @@
 
     const TOTAL_CROPS = DUA_REGIONS[1].length + DUA_REGIONS[2].length;
 
-    // Parâmetros do Tesseract para os recortes do DUA.
     const CROP_PARAMETERS = {
-        tessedit_pageseg_mode: "6", // bloco de texto
+        tessedit_pageseg_mode: "6", // single block of text
         tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./ ",
         preserve_interword_spaces: "1"
     };
@@ -63,7 +49,7 @@
                     await worker.setParameters(CROP_PARAMETERS);
                 } catch (parameterError) {
                     console.warn(
-                        `[Cartrack DUA OCR] Não foi possível aplicar parâmetros ao recorte ${zone.label}:`,
+                        `[Cartrack DUA OCR] Could not set parameters for crop ${zone.label}:`,
                         parameterError
                     );
                 }
@@ -76,7 +62,7 @@
         }
     }
 
-    /** Separa o texto integral por página ("[Página N]"). */
+    // Splits the full text by "[Página N]".
     function splitPages(text) {
         const source = String(text || "");
 
@@ -87,20 +73,18 @@
     }
 
     /**
-     * Relê um PDF de DUA por zonas.
-     *
-     * Devolve { text, confidence: { matricula, modelo }, words: { matricula, modelo } }.
-     * confidence = confiança da zona inteira; words = palavras das zonas do
-     * campo, para medir a confiança só no valor lido (CTOcr.confidenceOf).
-     * Se o PDF tiver menos de duas páginas, devolve o texto original.
+     * Re-reads a DUA PDF crop by crop.
+     * Returns { text, confidence: { matricula, modelo }, words: { matricula, modelo } }.
+     * confidence is per crop; words are used to score only the value read
+     * (CTOcr.confidenceOf). PDFs with fewer than 2 pages return the original text.
      */
     async function readRegions(file, fallbackText = "", onProgress = () => {}) {
         let worker = null;
 
         try {
             return await root.CTDocumentReader.withPdf(file, async pdf => {
-                // PDF de uma página (ex.: declaração de compra): fica a leitura geral.
-                // É um caso normal, por isso não se regista aviso na consola.
+                // One-page PDF (e.g. a purchase declaration): keep the normal reading.
+                // That's expected, so no console warning.
                 if (Math.min(pdf.numPages, 2) < 2) {
                     return { text: fallbackText, confidence: {}, words: {} };
                 }
@@ -118,7 +102,7 @@
                     let pageCanvas = null;
 
                     try {
-                        // Alta resolução, respeitando a rotação da página.
+                        // High resolution, keeping the page rotation.
                         const base = page.getViewport({ scale: 1 });
                         const scale = Math.min(4.2, 4200 / Math.max(base.width, base.height));
                         const viewport = page.getViewport({ scale });

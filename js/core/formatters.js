@@ -1,32 +1,17 @@
-/* ============================================================
-   CARTRACK — CORE / NORMALIZAÇÃO DE DADOS
-
-   Normalizações de texto partilhadas pelos módulos de
-   propostas, contratos e documentos. Funções puras (sem DOM).
-
-   Global exposto: CTFormat
-   ============================================================ */
+// Text normalisation shared by proposals, contracts and documents.
 
 (function (root) {
     "use strict";
 
-    /**
-     * Texto do contrato: sem espaços nas pontas e em MAIÚSCULAS (pt-PT).
-     * Aplicado a empresa, gerente, morada, viaturas, IBAN, etc.
-     */
+    // Contract text: trimmed and uppercased (pt-PT).
     const toUpperText = value =>
         String(value ?? "").trim().toLocaleUpperCase("pt-PT");
 
-    /**
-     * Maiúsculas enquanto se escreve: NÃO remove espaços, para que
-     * seja possível escrever nomes com várias palavras.
-     */
+    // Uppercase while typing. Doesn't trim, or you couldn't type a space.
     const toUpperLive = value => String(value ?? "").toLocaleUpperCase("pt-PT");
 
-    /**
-     * Nome da empresa vindo do CRM: quando chega todo em maiúsculas,
-     * converte para "Título" (TRANSPORTES SILVA LDA -> Transportes Silva Lda).
-     */
+    // CRM sends some company names in all caps:
+    // TRANSPORTES SILVA LDA -> Transportes Silva Lda
     function normalizeCompanyName(name) {
         name = (name || "").trim();
 
@@ -43,16 +28,13 @@
         return name;
     }
 
-    /** Matrícula sem separadores: "12-ab-34" -> "12AB34". */
+    // "12-ab-34" -> "12AB34"
     const compactPlate = value =>
         String(value || "")
             .toUpperCase()
             .replace(/[^A-Z0-9]/g, "");
 
-    /**
-     * Matrícula com hífens nos formatos 00-AA-00 e AA-00-AA.
-     * Outros formatos são devolvidos compactos.
-     */
+    // Hyphenated plate for 00-AA-00 and AA-00-AA; other formats come back compact.
     function formatPlate(value) {
         const compact = compactPlate(value);
 
@@ -67,7 +49,7 @@
         return compact;
     }
 
-    /** Cor da viatura: só a primeira cor, sem acentos nem "E OUTRAS". */
+    // Vehicle colour: first colour only, no accents, no "E OUTRAS".
     function normalizeVehicleColor(color) {
         let value = String(color || "")
             .toUpperCase()
@@ -76,21 +58,16 @@
             .replace(/\s+/g, " ")
             .trim();
 
-        // Remove o texto adicional do documento.
         value = value.replace(/\s+E\s+OUTRAS.*$/i, "");
 
-        // Retira o identificador do campo R, se estiver presente.
+        // Drop the "R" field code if OCR kept it.
         value = value.replace(/^R\s*[:.-]?\s*/i, "");
 
-        // Mantém apenas a primeira cor identificada.
         return value.split(/[;,/]/)[0].trim();
     }
 
-    /**
-     * Telefone português no formato "123 456 789".
-     * Remove o indicativo +351/00351. Números que não têm 9 algarismos
-     * ficam como foram escritos (para não perder informação).
-     */
+    // "123 456 789". Strips +351/00351. Anything that isn't 9 digits is left
+    // as typed so nothing gets lost.
     function formatPhone(value) {
         const original = String(value ?? "").trim();
         let digits = original.replace(/\D/g, "");

@@ -1,20 +1,13 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / DADOS GUARDADOS
-
-   Chaves da proposta no chrome.storage.local e conversão dos
-   dados guardados para o "estado" usado pelo gerador Word.
-   Partilhado pelo painel lateral e pela pré-visualização.
-
-   Global exposto: CTStore
-   ============================================================ */
+// Proposal storage keys and conversion of saved data into the state the
+// Word generator uses. Shared by the side panel and the preview page.
 
 (function (root) {
     "use strict";
 
-    // Campos do cliente (IDs dos inputs = chaves no storage).
+    // Client fields (input ids are the storage keys).
     const FIELDS = ["company", "nif", "contact", "date", "vehicleCount"];
 
-    // Todas as chaves guardadas por uma proposta.
+    // Every key a proposal saves.
     const KEYS = [
         ...FIELDS,
         "template",
@@ -23,16 +16,16 @@
         "term",
         "servicesByTpl",
         "trackfuel",
-        "services", // legado v1.2 (lista única de serviços)
+        "services", // v1.2: single service list
         "leadId"
     ];
 
     /**
-     * Converte os dados guardados num estado completo.
-     * placeholders: true preenche campos vazios com "[Nome da empresa]", etc.
+     * Builds a full state from the saved data.
+     * placeholders: fill empty fields with "[Nome da empresa]" etc.
      */
-    /** Trackfuel do antigo painel (até à v2.11): acrescenta as linhas a uma cópia da lista. */
-    // Também repõe as linhas fixas (Instalação, Lembretes, Formação) das propostas de empresas.
+    // Trackfuel from the old panel (up to v2.11): appended to a copy of the list.
+    // Also puts back the fixed rows (Instalação, Lembretes, Formação) on company proposals.
     function withTrackfuel(svcs, trackfuel, template) {
         if (template !== "standard") return svcs;
         const copy = svcs.map(svc => ({ ...svc, bullets: [...(svc.bullets || [])] }));
@@ -44,18 +37,18 @@
     function toState(saved, { placeholders = false } = {}) {
         const CT = root.CT;
 
-        // Modelos antigos de empresas (CN5, Tacógrafos, Máquinas) -> modelo único.
+        // Old company templates (CN5, Tacógrafos, Máquinas) were merged into one.
         const template = CT.resolveTemplate ? CT.resolveTemplate(saved.template) : (CT.TEMPLATES[saved.template] ? saved.template : "standard");
         const legacyKey = CT.LEGACY_TEMPLATES?.[saved.template] ? saved.template : null;
 
         let byTpl = saved.servicesByTpl;
 
-        // Compatibilidade com v1.2: lista única de serviços.
+        // v1.2 compatibility: single service list.
         if (!byTpl && Array.isArray(saved.services)) {
             byTpl = { standard: saved.services };
         }
 
-        // Proposta guardada num modelo antigo: usa a lista de serviços desse modelo.
+        // Saved with an old template: use that template's service list.
         const svcs = (byTpl && legacyKey && byTpl[legacyKey]) || (byTpl && byTpl[template]) || CT.TEMPLATES[template].defaults();
 
         const ph = (v, p) => (v && String(v).trim()) || (placeholders ? p : "");

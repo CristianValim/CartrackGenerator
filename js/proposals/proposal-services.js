@@ -1,17 +1,7 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / EDITOR DA TABELA DE SERVIÇOS
-
-   Desenha e edita as linhas de serviço da proposta ativa, em
-   cartões (descrição; preços com etiqueta; ações): sub-pontos,
-   reordenação (▲ ▼), remoção com "Desfazer", linhas
-   personalizadas e serviços prontos.
-
-   Guarda a lista do modelo ativo; a troca de modelo e a
-   gravação são feitas por proposal-form.js (via onChange).
-
-   Depende de: CT (templates, rules, pricing), CTUtils, CTToast
-   Global exposto: CTProposalServices
-   ============================================================ */
+// Service table editor for the active proposal: one card per row
+// (description, labelled prices, actions), sub-points, ▲ ▼ reordering,
+// removal with undo, custom rows and ready-made services.
+// Template switching and saving happen in proposal-form.js via onChange.
 
 (function (root) {
     "use strict";
@@ -23,12 +13,13 @@
     let templateKey = "standard";
     let onChange = () => {};
 
-    /** Define a lista ativa (sem copiar: é a mesma referência guardada por modelo). */
+    // Not a copy: it's the same array stored per template.
     function set(list, key) {
         services = list;
         templateKey = key;
 
-        // Empresas: Instalação, Lembretes e Formação sempre presentes e com os valores de sempre.
+        // Company proposals always carry Instalação, Lembretes and Formação with
+        // their usual values.
         if (CT.TEMPLATES[key]?.kind !== "vision" && CT.normalizeFleet) CT.normalizeFleet(services);
     }
 
@@ -40,7 +31,7 @@
         services = CT.sortServices(services, templateKey);
     }
 
-    /** Acrescenta uma linha e reaplica a ordenação automática. */
+    // Adds a row and re-applies the automatic order.
     function insert(svc) {
         services.push(svc);
         sort();
@@ -55,10 +46,9 @@
     const hasLine = regex => services.some(svc => regex.test(svc.description || ""));
 
     /**
-     * Adiciona um serviço pronto, com as respetivas dependências.
-     * Devolve { added, message }:
-     *   added=false -> message explica porque não foi adicionado;
-     *   added=true  -> message (opcional) informa de uma linha extra.
+     * Adds a ready-made service and whatever it depends on.
+     * Returns { added, message }: when added is false, message says why;
+     * when true, message may mention an extra row that came with it.
      */
     function addPreset(key) {
         const lines = key ? CT.presetLines(key) : [];
@@ -66,7 +56,7 @@
 
         let message = "";
 
-        // Câmara Extra e Sensor de porta: sem duplicados e garantem o Dual Vision AI.
+        // Extra camera and door sensor: no duplicates, and they pull in Dual Vision AI.
         if (key === "extracam" || key === "doorsensor") {
             const name = key === "extracam" ? "Câmara Extra" : "Sensor de porta";
 
@@ -85,12 +75,12 @@
             }
         }
 
-        // Serviços adicionais das propostas de empresas.
+        // Company add-ons.
         const addon = CT.FLEET_ADDONS?.[key];
 
         if (addon) {
-            // Ligação CAN-BUS sozinha (proposta só de localização): fica numa linha
-            // própria (2,00 €), separada do Sistema Base (9,00 €).
+            // CAN-BUS on its own (location-only proposal) gets its own row (2,00 €),
+            // separate from Sistema Base (9,00 €).
             if (key === "can" && CT.hasCan(services)) {
                 return { added: false, message: "A Ligação CAN-BUS já está na tabela." };
             }
@@ -101,15 +91,15 @@
 
             const added = [];
 
-            // Inibição de arranque: garante o Driver ID.
+            // Start inhibition pulls in Driver ID.
             if (key === "starter" && !hasLine(CT.FLEET_ADDONS.driverid.match)) {
                 insert(CT.presetService("driverid"));
                 added.push("Driver ID (obrigatório para a inibição de arranque)");
             }
 
-            // Todos os adicionais (exceto imobilização e inibição) exigem a Ligação CAN-BUS:
-            // a linha do Sistema Base passa a "Serviço Base + Ligação CAN-BUS" (uma só linha).
-            // Também junta as linhas separadas de propostas antigas.
+            // Every add-on except immobilisation and inhibition needs CAN-BUS, so the
+            // Sistema Base row becomes a single "Serviço Base + Ligação CAN-BUS" row.
+            // This also merges the split rows from old proposals.
             if (addon.needsCan) {
                 const hadCan = CT.hasCan(services);
                 if (CT.mergeBaseCan(services)) {
@@ -132,9 +122,7 @@
         return { added: true, message };
     }
 
-    /* ------------------------------------------------------------
-       DESENHO DAS LINHAS
-       ------------------------------------------------------------ */
+    // Rendering
 
     function makeButton(className, text, title, disabled, onClick) {
         const button = document.createElement("button");
@@ -149,9 +137,9 @@
         return button;
     }
 
-    /** Assinala as linhas sem descrição (erro de validação). */
+    // Rows without a description (validation error).
     function markInvalid(indexes) {
-        // Um cartão por linha (as linhas fixas não têm campo de descrição).
+        // One card per row (fixed rows have no description input).
         const inputs = [...($("services")?.querySelectorAll(".service") || [])]
             .map(card => card.querySelector(".service-description input"));
         inputs.forEach((input, index) => {
@@ -163,12 +151,12 @@
     function swap(a, b) {
         [services[a], services[b]] = [services[b], services[a]];
 
-        // Ordem manual: não reaplicar a ordenação automática.
+        // Manual order now, stop auto-sorting.
         render();
         onChange();
     }
 
-    /** Remove a linha, com "Desfazer" durante alguns segundos. */
+    // Removes the row; can be undone for a few seconds.
     function removeAt(index) {
         const [removed] = services.splice(index, 1);
         render();
@@ -183,7 +171,7 @@
         });
     }
 
-    /** Campo de texto da linha, com etiqueta visível (lida também por leitores de ecrã). */
+    // Row input with a visible label (also read by screen readers).
     function lineField(i, key, labelText, className) {
         const label = document.createElement("label");
         label.className = className;
@@ -195,14 +183,13 @@
         input.value = services[i][key] ?? "";
         input.placeholder = key === "description" ? "Descrição do serviço" : "Ex.: 9,00 € / OFERTA / N.A";
 
-
         input.addEventListener("input", () => {
             services[i][key] = input.value;
             onChange();
         });
 
         if (key === "description") {
-            // Ao terminar de editar a descrição, reaplica a ordenação.
+            // Re-sort once the description is done.
             input.addEventListener("change", () => {
                 services[i][key] = input.value;
                 sort();
@@ -241,7 +228,7 @@
             const wrap = document.createElement("div");
             wrap.className = "service";
 
-            // Linha fixa (Instalação, Lembretes, Formação): uma só linha compacta, só informativa.
+            // Fixed rows (Instalação, Lembretes, Formação): compact, read-only.
             if (isFixed(i)) {
                 wrap.classList.add("service-fixed");
                 wrap.title = "Linha fixa: aparece sempre na proposta, com estes valores.";
@@ -269,7 +256,7 @@
                 return;
             }
 
-            // 1.ª linha: número e descrição
+            // first line: number and description
             const head = document.createElement("div");
             head.className = "service-head";
 
@@ -281,7 +268,7 @@
             head.append(number, lineField(i, "description", `Serviço ${i + 1}`, "service-description"));
             wrap.appendChild(head);
 
-            // 2.ª linha: preços e ações
+            // second line: prices and actions
             const row = document.createElement("div");
             row.className = "service-row";
 
@@ -332,7 +319,7 @@
     }
 
     root.CTProposalServices = {
-        /** onChange: chamado após qualquer alteração (agenda a gravação). */
+        // onChange runs after any change (schedules a save).
         configure: options => { onChange = options.onChange || onChange; },
         set,
         get,

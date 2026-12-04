@@ -1,34 +1,21 @@
-/* ============================================================
-   CARTRACK — PROPOSTAS / PRÉ-VISUALIZAÇÃO (preview.html)
-
-   Gera o mesmo documento Word que o painel e converte-o para
-   HTML aproximado. Atualiza sozinho quando os dados mudam no
-   chrome.storage (ou seja, enquanto se edita no painel).
-
-   Depende de: CTUtils, CTStorage, CT, CTStore, CTDoc
-   ============================================================ */
+// Proposal preview page (preview.html). Builds the same Word document as the
+// side panel and turns it into rough HTML. Re-renders whenever the saved
+// proposal changes in chrome.storage, i.e. while editing in the panel.
 
 (function () {
 "use strict";
 
-    // ======================================================
-    // CONFIGURAÇÕES E FUNÇÕES AUXILIARES
-    // ======================================================
-
     const { $ } = CTUtils;
 
-    // Importa as funções e propriedades necessárias do CTDoc.
     const { W, kids, cellsOf, rowsOf, isTxbx } = CTDoc;
 
-    // Converte caracteres especiais para entidades HTML, evitando problemas
-    // quando o conteúdo do documento é inserido na página.
+    // Escape before inserting document text into the page.
     const esc = s =>
         String(s)
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;");
 
-    // Obtém o valor de uma propriedade XML do Word.
     const wval = (el, name) => {
         const e = el && kids(el, name)[0];
 
@@ -37,7 +24,6 @@
             : undefined;
     };
 
-    // Verifica se uma propriedade de formatação está ativa.
     const on = (rPr, name) => {
         if (!rPr) return false;
 
@@ -49,13 +35,7 @@
         return v !== "0" && v !== "false";
     };
 
-
-    // ======================================================
-    // CONVERSÃO DE TEXTO E FORMATAÇÃO DO WORD PARA HTML
-    // ======================================================
-
-    // Converte os elementos de texto de um parágrafo Word para HTML,
-    // preservando negrito, itálico e texto branco.
+    // Runs of a Word paragraph -> HTML, keeping bold, italic and white text.
     function runsHtml(p) {
         return [...p.getElementsByTagNameNS(W, "r")]
             .filter(r => !isTxbx(r))
@@ -75,17 +55,14 @@
                 const rPr = kids(r, "rPr")[0];
                 let h = esc(t);
 
-                // Preserva o negrito.
                 if (on(rPr, "b")) {
                     h = "<b>" + h + "</b>";
                 }
 
-                // Preserva o itálico.
                 if (on(rPr, "i")) {
                     h = "<i>" + h + "</i>";
                 }
 
-                // Preserva a cor branca do texto.
                 const col = wval(rPr, "color");
 
                 if (col && col !== "auto" && col.toUpperCase() === "FFFFFF") {
@@ -97,19 +74,10 @@
             .join("");
     }
 
-    // Verifica se um parágrafo pertence a uma lista.
     const isList = p => !!kids(kids(p, "pPr")[0] || p, "numPr").length;
 
-    // Obtém o estilo aplicado a um parágrafo Word.
     const styleOf = p => wval(kids(p, "pPr")[0], "pStyle");
 
-
-    // ======================================================
-    // CONVERSÃO DE TABELAS WORD PARA HTML
-    // ======================================================
-
-    // Converte o conteúdo de uma célula de tabela para HTML,
-    // preservando parágrafos e listas.
     function cellHtml(c) {
         return kids(c, "p")
             .map(p => {
@@ -124,12 +92,10 @@
             .join("") || "&nbsp;";
     }
 
-    // Converte uma tabela Word para uma tabela HTML,
-    // preservando larguras, células unidas, alinhamentos e cores.
+    // Word table -> HTML table, keeping widths, merged cells, alignment and colours.
     function tableHtml(tbl) {
         const rows = rowsOf(tbl);
 
-        // Recolhe as informações de cada célula da tabela.
         const grid = rows.map(r =>
             cellsOf(r).map(c => {
                 const tcPr = kids(c, "tcPr")[0];
@@ -140,7 +106,7 @@
                     tcPr,
                     span: +(wval(tcPr, "gridSpan") || 1),
 
-                    // Identifica células com união vertical.
+                    // vertical merges
                     vm: vm
                         ? (
                             (vm.getAttributeNS(W, "val") ??
@@ -153,7 +119,6 @@
             })
         );
 
-        // Obtém as larguras das colunas definidas no documento Word.
         const widths = (
             kids(tbl, "tblGrid")[0]
                 ? kids(kids(tbl, "tblGrid")[0], "gridCol")
@@ -164,7 +129,6 @@
 
         const total = widths.reduce((a, b) => a + b, 0);
 
-        // Cria o grupo de colunas com as respetivas larguras.
         const cols = total
             ? "<colgroup>" +
                 widths.map(w =>
@@ -173,15 +137,13 @@
                 "</colgroup>"
             : "";
 
-        // Constrói as linhas e células da tabela HTML.
         const body = rows.map((r, ri) => {
             let tds = "";
 
             grid[ri].forEach((cell, ci) => {
-                // Ignora células que continuam uma união vertical.
+                // continuation of a vertical merge
                 if (cell.vm === "cont") return;
 
-                // Calcula o número de linhas ocupadas pela célula.
                 let rs = 1;
 
                 if (cell.vm === "restart") {
@@ -194,7 +156,6 @@
                     }
                 }
 
-                // Obtém a cor de fundo da célula.
                 const shd = cell.tcPr && kids(cell.tcPr, "shd")[0];
 
                 const fill = shd && (
@@ -202,14 +163,12 @@
                     shd.getAttribute("w:fill")
                 );
 
-                // Verifica o alinhamento horizontal e vertical.
                 const p = kids(cell.c, "p")[0];
                 const pPr = p && kids(p, "pPr")[0];
 
                 const centered = !!pPr && wval(pPr, "jc") === "center";
                 const va = wval(cell.tcPr, "vAlign") === "center";
 
-                // Constrói a célula HTML com os atributos necessários.
                 tds += "<td" +
                     (cell.span > 1 ? ' colspan="' + cell.span + '"' : "") +
                     (rs > 1 ? ' rowspan="' + rs + '"' : "") +
@@ -233,20 +192,13 @@
         return "<table>" + cols + body + "</table>";
     }
 
-
-    // ======================================================
-    // CONVERSÃO DO CORPO DO DOCUMENTO WORD PARA HTML
-    // ======================================================
-
-    // Converte os parágrafos e tabelas do documento para HTML,
-    // preservando títulos, listas e notas.
+    // Document body -> HTML (headings, lists, notes).
     function bodyHtml(doc) {
         const body = doc.getElementsByTagNameNS(W, "body")[0];
 
         let out = "";
         let inList = false;
 
-        // Fecha uma lista HTML que esteja aberta.
         const closeList = () => {
             if (inList) {
                 out += "</ul>";
@@ -254,25 +206,20 @@
             }
         };
 
-        // Percorre todos os elementos do corpo do documento.
         kids(body).forEach(el => {
 
-            // Converte tabelas.
             if (el.localName === "tbl") {
                 closeList();
                 out += tableHtml(el);
                 return;
             }
 
-            // Ignora elementos que não sejam parágrafos.
             if (el.localName !== "p") return;
 
             const h = runsHtml(el);
 
-            // Ignora parágrafos vazios.
             if (!h.trim()) return;
 
-            // Agrupa parágrafos de lista numa lista HTML.
             if (isList(el)) {
                 if (!inList) {
                     out += "<ul>";
@@ -283,11 +230,8 @@
                 return;
             }
 
-            // Fecha listas antes de iniciar um novo parágrafo.
             closeList();
 
-            // Identifica o estilo do parágrafo para escolher
-            // a estrutura HTML correspondente.
             out += (
                 styleOf(el) === "Subtituloslaranja" ||
                 styleOf(el) === "Ttulo1"
@@ -310,18 +254,11 @@
                 );
         });
 
-        // Garante que a última lista também seja fechada.
         closeList();
 
         return out;
     }
 
-
-    // ======================================================
-    // GERAÇÃO DA CAPA DA PROPOSTA
-    // ======================================================
-
-    // Cria a capa HTML com os dados principais da proposta.
     function coverHtml(st) {
         return (
             '<section class="sheet cover">' +
@@ -338,25 +275,13 @@
         );
     }
 
-
-    // ======================================================
-    // CONTROLO DA PRÉ-VISUALIZAÇÃO
-    // ======================================================
-
-    // Impede que várias renderizações sejam executadas em simultâneo.
+    // One render at a time; a change during a render queues another one.
     let busy = false;
 
-    // Indica se é necessário repetir a renderização após a atual.
     let again = false;
-
-
-    // ======================================================
-    // RENDERIZAÇÃO DO DOCUMENTO
-    // ======================================================
 
     async function render() {
 
-        // Se já existir uma renderização em curso, agenda outra.
         if (busy) {
             again = true;
             return;
@@ -365,39 +290,30 @@
         busy = true;
 
         try {
-            // Recupera os dados guardados da proposta.
             const saved = await CTStorage.get(CTStore.KEYS);
 
-            // Recupera os dados da assinatura do utilizador.
             const { userProfile } = await CTStorage.get(CTStorage.KEYS.USER_PROFILE);
 
-            // Reconstrói o estado da proposta, incluindo placeholders.
+            // placeholders on, so empty fields show "[Nome da empresa]" etc.
             const st = CTStore.toState(saved, { placeholders: true });
 
-            // Adiciona os dados da assinatura ao estado da pré-visualização.
             st.userProfile = userProfile || {};
 
-            // Atualiza o nome do modelo apresentado na interface.
             $("tplName").textContent = "— " + CT.TEMPLATES[st.template].label;
 
-            // Valida os dados da proposta.
             const errs = CT.validate(st);
 
-            // Mostra ou esconde os avisos de validação.
             $("warn").hidden = !errs.length;
             $("warn").textContent = errs.join(" ");
 
-            // Gera o documento Word com os dados atuais.
             const { doc } = await CTDoc.renderDocument(st);
 
-            // Insere a capa e o conteúdo do documento na pré-visualização.
             $("out").innerHTML =
                 coverHtml(st) +
                 '<section class="sheet">' +
                     bodyHtml(doc) +
                 "</section>";
 
-            // Apresenta a hora da última atualização.
             $("live").textContent =
                 "Atualizado às " +
                 new Date().toLocaleTimeString("pt-PT", {
@@ -409,17 +325,14 @@
 
         } catch (e) {
 
-            // Apresenta erros na interface e na consola.
             $("live").textContent = "Erro: " + e.message;
             console.error(e);
 
         } finally {
 
-            // Liberta o bloqueio da renderização.
             busy = false;
 
-            // Se houve alterações durante a renderização,
-            // executa novamente para apresentar os dados mais recentes.
+            // Something changed while rendering: render again with the latest data.
             if (again) {
                 again = false;
                 render();
@@ -427,30 +340,17 @@
         }
     }
 
-
-    // ======================================================
-    // ATUALIZAÇÃO AUTOMÁTICA
-    // ======================================================
-
-    // Temporizador utilizado para evitar renderizações excessivas.
     let t;
 
-    // Escuta alterações no armazenamento da extensão.
-    // Quando os dados mudam, atualiza a pré-visualização após 200 ms.
+    // Re-render 200 ms after the stored data changes.
     CTStorage.onChanged(() => {
         clearTimeout(t);
         t = setTimeout(render, 200);
     });
 
-
-    // ======================================================
-    // INICIALIZAÇÃO
-    // ======================================================
-
-    // Tema claro/escuro: acompanha o sistema e o botão do painel.
+    // Theme follows the system and the panel toggle.
     globalThis.CTTheme?.init();
 
-    // Executa a primeira renderização ao abrir a pré-visualização.
     render();
 
 })();

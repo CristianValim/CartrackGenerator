@@ -1,27 +1,20 @@
-/* ============================================================
-   CARTRACK — CONTRATOS / CONDIÇÕES DO CONTRATO
-
-   Painel "Condições do contrato":
-   - período de fidelização (24 ou 36 meses);
-   - serviço por defeito + valor mensal por viatura, lado a lado;
-   - valor dos outros serviços escolhidos nas viaturas;
-   - serviços adicionais (DID, Tacógrafo, Imobilização, Trackfuel, Outro).
-     DID, Tacógrafo, Trackfuel e Outro exigem CTG3 + CAN: ao ativá-los, o
-     serviço passa automaticamente para CTG3 + CAN e o CN5 fica
-     indisponível (a Imobilização remota funciona com CN5).
-
-   - opções do Vision (instalação por viatura; no Dual Vision AI,
-     câmaras extra e sensor de porta por defeito e os seus preços).
-
-   Guardado em contractData.conditions:
-   { term, defaultService, prices: { <serviço>: "9,00" },
-     extras: { did, tacografo, imobilizacao, inibicao, trackfuel, outro },
-     vision: { installation, cameraMonthly, cameraInstallation,
-               doorSensorMonthly, cameras, doorSensor } }
-
-   Depende de: CTUtils, CTContractServices
-   Global exposto: CTContractConditions
-   ============================================================ */
+/*
+ * "Condições do contrato" panel for the fleet template:
+ *  - term (24 or 36 months);
+ *  - default service + monthly price per vehicle;
+ *  - prices of other services picked on the vehicle cards;
+ *  - add-ons (DID, tachograph, immobilisation, Trackfuel, other). DID,
+ *    tachograph, Trackfuel and other need CTG3 + CAN: turning one on
+ *    switches the service and disables CN5 (immobilisation works with CN5);
+ *  - Vision options (installation per vehicle; for Dual Vision AI also the
+ *    default extra cameras and door sensor and their prices).
+ *
+ * Saved in contractData.conditions:
+ *   { term, defaultService, prices: { <service>: "9,00" },
+ *     extras: { did, tacografo, imobilizacao, inibicao, trackfuel, outro },
+ *     vision: { installation, cameraMonthly, cameraInstallation,
+ *               doorSensorMonthly, cameras, doorSensor } }
+ */
 
 (function (root) {
     "use strict";
@@ -43,7 +36,7 @@
         };
     }
 
-    /** Opções do Vision guardadas (ou ausentes, em versões antigas). */
+    // Saved Vision options (missing on old versions).
     function loadVision(saved) {
         const vision = Services.defaultVision();
         if (!saved) return vision;
@@ -59,7 +52,7 @@
 
         vision.doorSensor = Boolean(saved.doorSensor);
 
-        // "Outros" do Dual Vision AI (versões anteriores à 2.15.2 não o têm).
+        // Dual Vision AI "Outros" (not there before 2.15.2).
         const other = saved.other || {};
         vision.other = {
             enabled: Boolean(other.enabled),
@@ -70,7 +63,7 @@
         return vision;
     }
 
-    /** Converte as condições guardadas (ou ausentes, em versões antigas). */
+    // Normalises saved conditions (missing on old versions).
     function load(saved) {
         const base = defaults();
         const extras = Services.defaultExtras();
@@ -88,7 +81,7 @@
             vision: loadVision(saved?.vision)
         };
 
-        // Contratos antigos com Vision e adicionais ligados: o Vision não os admite.
+        // Old contracts with Vision and add-ons on: Vision doesn't take them.
         if (Services.isVisionService(state.defaultService)) clearExtras();
 
         render();
@@ -103,16 +96,11 @@
         render();
     }
 
-    /* ------------------------------------------------------------
-       CAMPOS DE PREÇO
-       ------------------------------------------------------------ */
+    // Price fields
 
-    /**
-     * Pequena nota por baixo do valor:
-     * - "valor inválido" só quando há texto que não é um número;
-     * - "0,00 € = OFERTA no contrato";
-     * - "alterado — base X €" quando difere do valor base.
-     */
+    // Small note under the price: "valor inválido" when it isn't a number,
+    // "0,00 € = OFERTA no contrato", or "alterado — base X €" when it differs
+    // from the base price.
     function updateHint(hint, value, base) {
         if (!hint) return;
 
@@ -136,10 +124,7 @@
         hint.hidden = !text;
     }
 
-    /**
-     * Campo de preço "[ 9,00 ] €".
-     * read/write: obtém/guarda o valor no estado; base: valor de referência.
-     */
+    // "[ 9,00 ] €" price field. read/write get/set the value in state; base is the reference.
     function priceInput({ read, write, base, hint, suffix = "€", ariaLabel }) {
         const wrapper = document.createElement("span");
         wrapper.className = "contract-price-input";
@@ -187,11 +172,9 @@
         return hint;
     };
 
-    /* ------------------------------------------------------------
-       SERVIÇOS POR VIATURA
-       ------------------------------------------------------------ */
+    // Per-vehicle services
 
-    /** Preço do serviço por defeito (campo fixo ao lado do seletor). */
+    // Default service price (fixed field next to the select).
     function renderDefaultPrice() {
         const input = $("contractDefaultPrice");
         const service = Services.getService(state.defaultService);
@@ -203,7 +186,7 @@
         updateHint($("contractDefaultPriceHint"), input.value, service.price);
     }
 
-    /** Outros serviços escolhidos nas viaturas: "CN5 (viaturas) [ 9,00 ] €". */
+    // Other services picked on cards: "CN5 (viaturas) [ 9,00 ] €".
     function renderOtherPrices() {
         const host = $("contractServicePrices");
         if (!host) return;
@@ -237,18 +220,14 @@
             });
     }
 
-    /* ------------------------------------------------------------
-       VISION
-       Só aparece quando o serviço por defeito ou alguma viatura usa
-       um serviço Vision. As câmaras extra e o sensor de porta só
-       quando é usado o Dual Vision AI (são o valor por defeito das
-       viaturas Dual Vision AI; cada cartão pode escolher outro).
-       ------------------------------------------------------------ */
+    // Vision. Only shown when the default service or some vehicle uses Vision.
+    // Extra cameras and door sensor only when Dual Vision AI is used; they're
+    // the default for Dual Vision AI cards, which can override them.
 
-    /** Serviços usados: o serviço por defeito e os escolhidos nas viaturas. */
+    // Services in use: the default plus the ones picked on cards.
     const servicesUsed = () => new Set([state.defaultService, ...getServicesInUse()]);
 
-    /** Linha "Nome  [ valor ] €". */
+    // "Name  [ value ] €" row.
     function priceLine(labelText, { read, write, base, suffix, ariaLabel }) {
         const row = document.createElement("div");
         row.className = "contract-line";
@@ -264,11 +243,9 @@
         return row;
     }
 
-    /**
-     * Dual Vision AI · Outros: descritivo + valor de instalação, por câmara extra
-     * ou por viatura (ex.: "CÂMARAS EXTRA INSTALADAS COM SUPORTE FEITO SOB MEDIDA"
-     * a 15,00 € cada). Vai para os Comentários e soma ao Custo da Instalação.
-     */
+    // Dual Vision AI "Outros": description + installation price per extra camera
+    // or per vehicle (e.g. "CÂMARAS EXTRA INSTALADAS COM SUPORTE FEITO SOB MEDIDA"
+    // at 15,00 € each). Goes into the comments and adds to the installation cost.
     function visionOtherRow(vision) {
         const other = vision.other || (vision.other = Services.defaultVisionOther());
 
@@ -368,7 +345,7 @@
             title.textContent = "Dual Vision AI · opções por viatura";
             host.appendChild(title);
 
-            // Câmaras extra por defeito (0 a 2)
+            // Default extra cameras (0 to 2)
             const camerasLabel = document.createElement("label");
             camerasLabel.className = "contract-vision-select";
             camerasLabel.textContent = "Câmaras extra";
@@ -399,7 +376,7 @@
                 suffix: "€ inst."
             }));
 
-            // Sensor de porta por defeito
+            // Default door sensor
             const sensorRow = document.createElement("div");
             sensorRow.className = "contract-extra";
             sensorRow.dataset.enabled = String(vision.doorSensor);
@@ -443,15 +420,13 @@
         host.appendChild(note);
     }
 
-    /** Preços dos outros serviços e opções do Vision (dependem dos serviços usados). */
+    // Other service prices and Vision options (depend on the services in use).
     function refreshServicePrices() {
         renderOtherPrices();
         renderVision();
     }
 
-    /* ------------------------------------------------------------
-       SERVIÇOS ADICIONAIS
-       ------------------------------------------------------------ */
+    // Add-ons
 
     function renderExtras() {
         const host = $("contractExtras");
@@ -459,7 +434,7 @@
 
         host.replaceChildren();
 
-        // O Vision não admite periféricos: sem serviços adicionais.
+        // Vision takes no peripherals, so no add-ons.
         if (Services.isVisionService(state.defaultService)) {
             const note = document.createElement("p");
             note.className = "contract-extras-blocked";
@@ -509,7 +484,7 @@
                 controls.appendChild(wrapper);
             }
 
-            // Trackfuel: mensalidade + peças por viatura (tampas, sirene, adaptadores Scania).
+            // Trackfuel: monthly fee + parts per vehicle (caps, siren, Scania adapters).
             if (definition.billing === "trackfuel") {
                 const { wrapper } = priceInput({
                     read: () => extra.price,
@@ -520,7 +495,7 @@
                     ariaLabel: "Trackfuel — mensalidade por viatura"
                 });
 
-                // Resumo do equipamento por viatura (vai para "Custo do Equipamento").
+                // Equipment summary per vehicle (goes into "Custo do Equipamento").
                 const summary = document.createElement("div");
                 summary.className = "trackfuel-summary";
                 const summaryHead = document.createElement("div");
@@ -542,7 +517,7 @@
                         .join(" · ");
                 };
 
-                /** Campo com o rótulo por cima (mensalidade, tampas, adaptadores). */
+                // Field with its label on top (monthly, caps, adapters).
                 const field = (caption, control) => {
                     const box = document.createElement("label");
                     box.className = "trackfuel-field";
@@ -631,8 +606,8 @@
                 row.dataset.enabled = String(extra.enabled);
                 if (definition.billing === "escolha" || definition.billing === "trackfuel") controls.hidden = !extra.enabled;
 
-                // Dependências (ex.: Inibição de arranque requer DID): liga o requisito
-                // ao ativar; desliga o dependente quando o requisito é desligado.
+                // Dependencies (e.g. inhibition needs DID): turning one on turns its
+                // requirement on; turning the requirement off turns the dependent off.
                 let dependencyChanged = false;
                 if (extra.enabled && definition.requires && !state.extras[definition.requires]?.enabled) {
                     state.extras[definition.requires].enabled = true;
@@ -654,7 +629,7 @@
                     return;
                 }
 
-                // DID, Tacógrafo e Outro só existem com CTG3 + CAN: muda o serviço.
+                // DID, tachograph and "Outro" only exist with CTG3 + CAN: switch the service.
                 const switched = extra.enabled && definition.requiresCan && ensureCanService();
 
                 refreshCanState(switched);
@@ -681,11 +656,9 @@
         refreshCanState(false);
     }
 
-    /* ------------------------------------------------------------
-       ADICIONAIS QUE EXIGEM CTG3 + CAN
-       ------------------------------------------------------------ */
+    // Add-ons that need CTG3 + CAN
 
-    /** Desliga todos os serviços adicionais. Devolve true se algum estava ligado. */
+    // Turns every add-on off. true if any was on.
     function clearExtras() {
         let changed = false;
         Object.values(state.extras).forEach(extra => {
@@ -697,7 +670,7 @@
         return changed;
     }
 
-    /** Muda o serviço por defeito para um com CAN. Devolve true se mudou. */
+    // Switches the default service to a CAN one. true if it changed.
     function ensureCanService() {
         if (Services.getService(state.defaultService).can) return false;
 
@@ -708,13 +681,13 @@
         return true;
     }
 
-    /** Bloqueia serviços sem CAN enquanto houver adicionais que o exigem. */
+    // Locks non-CAN services while an add-on needs CAN.
     function refreshCanState(switched) {
         const requiredBy = Services.canRequiredBy(state.extras);
         const select = $("contractDefaultService");
 
         [...(select?.options || [])].forEach(option => {
-            // Os serviços Vision continuam disponíveis: ao escolhê-los, os adicionais são retirados.
+            // Vision services stay available; picking one removes the add-ons.
             const service = Services.getService(option.value);
             option.disabled = requiredBy.length > 0 && !service.can && !service.vision;
         });
@@ -731,9 +704,7 @@
             : "";
     }
 
-    /* ------------------------------------------------------------
-       DESENHO E EVENTOS
-       ------------------------------------------------------------ */
+    // Rendering and events
 
     function render() {
         const term = $("contractTerm");
@@ -765,7 +736,7 @@
         $("contractDefaultService")?.addEventListener("change", event => {
             state.defaultService = event.target.value;
 
-            // Vision: retira os serviços adicionais (os preços ficam guardados).
+            // Vision: drop the add-ons (their prices stay saved).
             const extrasRemoved = Services.isVisionService(state.defaultService) && clearExtras();
 
             renderDefaultPrice();
@@ -793,9 +764,9 @@
         serialize,
         reset,
         get,
-        /** Volta a desenhar os preços (ex.: uma viatura passou a usar outro serviço). */
+        // Re-render prices (e.g. a vehicle switched service).
         refreshPrices: refreshServicePrices,
-        /** Há adicionais ativos que exigem um serviço com CAN? */
+        // Any active add-on that needs a CAN service?
         canRequired: () => Services.canRequiredBy(state.extras).length > 0
     };
 

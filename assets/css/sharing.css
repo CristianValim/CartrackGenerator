@@ -1,18 +1,13 @@
-/* ============================================================
-   CARTRACK — ENVIO PELO MiCRM / WHATSAPP (js/sharing/)
+/* Share sheet (#shareSheet) for MiCRM / WhatsApp, the action bar buttons,
+   the Home shortcut and the template editor. Dark mode at the end. */
 
-   Janela "Enviar" (#shareSheet), botões nas barras de ações,
-   atalho no Início e editor de modelos (Config.).
-   Inclui as cores do modo escuro no fim do ficheiro.
-   ============================================================ */
-
-/* ---------- Botões nas barras de ações ---------- */
+/* Action bar buttons */
 
 .action-share { margin-top: 6px; }
 
 .message-icon { color: #8a4b12; background: #fff1e0; }
 
-/* ---------- Janela ---------- */
+/* Sheet */
 
 .share-backdrop {
     align-items: stretch;
@@ -24,7 +19,7 @@
     flex-direction: column;
     flex: 1 1 auto;
     width: 100%;
-    min-width: 0;               /* sem isto o conteúdo alarga a janela para lá do painel */
+    min-width: 0;               /* otherwise long content widens the sheet past the panel */
     max-width: 560px;
     max-height: 100%;
     margin: 0 auto;
@@ -123,7 +118,7 @@ label.share-check input {
 
 label.share-check-inline { align-self: flex-end; margin-bottom: 10px; }
 
-/* ---------- Campos ---------- */
+/* Fields */
 
 .share-row {
     display: flex;
@@ -155,7 +150,7 @@ label.share-check-inline { align-self: flex-end; margin-bottom: 10px; }
     line-height: 1.4;
 }
 
-/* display:flex/block nas classes acima anulariam o atributo hidden */
+/* the display rules above would override [hidden] */
 .share-row[hidden],
 .share-hint[hidden] { display: none; }
 
@@ -176,8 +171,7 @@ button.share-small-button {
     font-size: 11px;
 }
 
-
-/* ---------- Ícone do WhatsApp (SVG injetado por sharing.js) ---------- */
+/* WhatsApp icon (SVG injected by sharing.js) */
 
 .wa-icon {
     display: inline-block;
@@ -188,7 +182,7 @@ button.share-small-button {
     vertical-align: -3px;
 }
 
-/* ---------- Propostas de particulares (documento fixo) ---------- */
+/* Private client proposals (fixed document) */
 
 .fixed-proposals {
     margin-top: 10px;
@@ -215,7 +209,7 @@ button.share-small-button {
 
 .fixed-proposals-buttons button { margin: 0; padding: 7px 6px; font-size: 12px; }
 
-/* ---------- Lembrete do anexo manual ---------- */
+/* Manual attachment reminder */
 
 .share-attach-reminder {
     margin: 8px 0 0;
@@ -224,7 +218,7 @@ button.share-small-button {
     background: var(--ct-orange-soft);
     color: #8a4b12;
 }
-/* ---------- Modo escuro ---------- */
+/* Dark mode */
 
 [data-theme="dark"] .message-icon { color: #ffb38a; background: #3a2519; }
 
