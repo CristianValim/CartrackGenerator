@@ -98,6 +98,7 @@
             function finish(downloaded) {
                 session++;   // stop the render in progress
                 modal.hidden = true;
+                root.CTDialog?.syncModals?.();   // panel usable again before focus returns
                 pages.replaceChildren();
                 download.removeEventListener("click", onDownload);
                 close.removeEventListener("click", onClose);

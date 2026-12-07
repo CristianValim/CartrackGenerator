@@ -151,12 +151,20 @@
         return inputs[indexes[0]] || null;
     }
 
-    function swap(a, b) {
+    // direction: "up" | "down", the button that was pressed.
+    function swap(a, b, direction) {
         [services[a], services[b]] = [services[b], services[a]];
 
         // Manual order now, stop auto-sorting. services[a] is the row being moved.
         render({ lead: services[a] });
         onChange();
+
+        // The row is redrawn: keep the keyboard on the same button of the moved
+        // row (or the other arrow when that one is now disabled), so ▲▲▲ works.
+        const card = $("services")?.querySelectorAll(".service")[a];
+        const [up, down] = card ? card.querySelectorAll(".service-move") : [];
+        const target = direction === "up" ? (up?.disabled ? down : up) : (down?.disabled ? up : down);
+        target?.focus();
     }
 
     // Removes the row; can be undone for a few seconds.
@@ -290,15 +298,17 @@
             actions.className = "service-actions";
             actions.append(
                 makeButton("service-move", "▲", "Mover para cima", i === 0 || isFixed(i - 1), () => {
-                    if (i > 0) swap(i - 1, i);
+                    if (i > 0) swap(i - 1, i, "up");
                 }),
                 makeButton("service-move", "▼", "Mover para baixo", i === services.length - 1 || isFixed(i + 1), () => {
-                    if (i < services.length - 1) swap(i + 1, i);
+                    if (i < services.length - 1) swap(i + 1, i, "down");
                 }),
                 makeButton("remove", "×", "Remover linha", false, () => removeAt(i))
             );
 
-            [...actions.children].forEach(button => button.setAttribute("aria-label", button.title));
+            // Which row, for screen readers: "Mover para cima: Sistema Base (linha 3 de 7)".
+            const rowName = `${String(svc.description || "").trim() || "sem descrição"} (linha ${i + 1} de ${services.length})`;
+            [...actions.children].forEach(button => button.setAttribute("aria-label", `${button.title}: ${rowName}`));
             row.appendChild(actions);
 
             wrap.appendChild(row);

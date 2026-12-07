@@ -2,6 +2,12 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.27.0 — TECLADO QUE NÃO SE PERDE
+
+- **Mover serviços (▲▼) com o teclado:** depois de mover, o foco fica no mesmo botão da linha movida (ou na outra seta, se essa deixou de poder ser usada), por isso carregar várias vezes em ▲ continua a subir a mesma linha. Os botões ▲ ▼ × dizem ao leitor de ecrã qual é a linha ("Mover para cima: Sistema Base (linha 3 de 7)").
+- **Janelas (Enviar, confirmações, pré-visualização do PDF):** enquanto estão abertas, o Tab só percorre a janela (do último controlo volta ao primeiro) e o painel por trás fica inativo para o teclado e os leitores de ecrã. Os avisos com Desfazer/Reabrir continuam acessíveis.
+- Ao fechar o envio, o foco volta ao botão que o abriu.
+
 ### VERSÃO 2.26.0 — ERROS EXPLICADOS NO PRÓPRIO CAMPO E PROPOSTAS COM A DATA DE HOJE
 
 - **Campos com erro:** além do contorno vermelho, aparece por baixo do campo o que está mal ("Preenche este campo.", "Data inválida: usa dd/mm/aaaa.", "Escreve a descrição do serviço."). Nos contratos, depois de carregar em Gerar, cada campo em falta mostra a mesma mensagem da lista ("Falta o NIF."…). A mensagem sai assim que o campo é corrigido e os leitores de ecrã leem-na com o campo.

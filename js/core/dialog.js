@@ -32,6 +32,7 @@
         return new Promise(resolve => {
             function close(result) {
                 modal.hidden = true;
+                syncModals();
                 confirmButton.removeEventListener("click", onConfirm);
                 cancelButton.removeEventListener("click", onCancel);
                 modal.removeEventListener("click", onBackdrop);
@@ -55,6 +56,55 @@
         });
     }
 
-    root.CTDialog = { confirm };
+    // Keyboard and screen readers stay inside an open window (send sheet,
+    // confirmation): the header and the panel behind become inert while any
+    // .ct-modal-backdrop is showing. The toast (Desfazer, Reabrir) lives
+    // outside them, so it stays reachable.
+    //
+    // syncModals() is also called right after hiding a window, so focus can
+    // go back to the panel at once (the observer only runs a moment later).
+    function syncModals() {
+        const open = [...document.querySelectorAll(".ct-modal-backdrop")].some(backdrop => !backdrop.hidden);
+        document.querySelectorAll("body > header, body > main").forEach(element => { element.inert = open; });
+    }
+
+    function watchModals() {
+        const backdrops = [...document.querySelectorAll(".ct-modal-backdrop")];
+        const sync = syncModals;
+
+        const observer = new MutationObserver(sync);
+        backdrops.forEach(backdrop => observer.observe(backdrop, { attributes: true, attributeFilter: ["hidden"] }));
+        sync();
+
+        // Tab at the last control goes back to the first one of the window on
+        // top (and the other way round), instead of leaving it.
+        document.addEventListener("keydown", event => {
+            if (event.key !== "Tab") return;
+
+            const top = backdrops.filter(backdrop => !backdrop.hidden).pop();
+            if (!top) return;
+
+            const focusables = [...top.querySelectorAll("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])")]
+                .filter(element => !element.disabled && element.getClientRects().length);
+            if (!focusables.length) return;
+
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            const inside = top.contains(document.activeElement);
+
+            if (!inside || (event.shiftKey && document.activeElement === first)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+    }
+
+    // Scripts load at the end of <body>, so the windows are already there.
+    watchModals();
+
+    root.CTDialog = { confirm, syncModals };
 
 })(globalThis);

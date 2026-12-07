@@ -333,6 +333,8 @@
      */
     async function open(source, channel, options = {}) {
         closedSession = null;
+        // Focus goes back to the button that opened the sheet when it closes.
+        const opener = document.activeElement;
         const [templates, ctx, waMode] = await Promise.all([Store.list(), buildContext(source), Store.whatsappMode()]);
 
         session = {
@@ -342,7 +344,8 @@
             ctx,
             waMode,
             dirty: {},
-            previousTemplate: ""
+            previousTemplate: "",
+            opener
         };
 
         const suggested = options.templateId && templates.some(t => t.id === options.templateId)
@@ -389,8 +392,12 @@
         const edited = Boolean(session) && Object.values(session.dirty).some(Boolean);
 
         $("shareSheet").hidden = true;
+        root.CTDialog?.syncModals?.();
+        const opener = session?.opener;
         closedSession = edited ? session : null;
         session = null;
+
+        if (opener?.isConnected && opener !== document.body) opener.focus();
 
         if (edited) {
             root.CTToast?.show({
