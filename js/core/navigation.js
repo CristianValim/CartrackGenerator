@@ -32,7 +32,10 @@
 
             if (button) {
                 button.classList.toggle("active", active);
-                button.setAttribute("aria-selected", String(active));
+                // Plain nav buttons: aria-current (aria-selected is only valid on role="tab").
+                button.removeAttribute("aria-selected");
+                if (active) button.setAttribute("aria-current", "page");
+                else button.removeAttribute("aria-current");
             }
         });
 
@@ -43,12 +46,45 @@
         (enterHooks[view] = enterHooks[view] || []).push(callback);
     }
 
+    const current = () => Object.keys(VIEWS).find(view => $(VIEWS[view].tab)?.classList.contains("active")) || "dashboard";
+
     function init() {
+        const views = Object.keys(VIEWS);
+
         Object.entries(VIEWS).forEach(([view, { tab }]) => {
-            $(tab)?.addEventListener("click", () => go(view));
+            const button = $(tab);
+            if (!button) return;
+
+            button.addEventListener("click", () => go(view));
+
+            // Left/Right (and Home/End) move between the views.
+            button.addEventListener("keydown", event => {
+                const index = views.indexOf(view);
+                const next = {
+                    ArrowRight: views[(index + 1) % views.length],
+                    ArrowLeft: views[(index - 1 + views.length) % views.length],
+                    Home: views[0],
+                    End: views[views.length - 1]
+                }[event.key];
+                if (!next) return;
+
+                event.preventDefault();
+                go(next);
+                $(VIEWS[next].tab)?.focus();
+            });
+        });
+
+        // Same attributes as go(), without running the view hooks on start.
+        const active = current();
+        Object.entries(VIEWS).forEach(([view, { tab }]) => {
+            const button = $(tab);
+            if (!button) return;
+            button.removeAttribute("aria-selected");
+            if (view === active) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
         });
     }
 
-    root.CTNavigation = { init, go, onEnter };
+    root.CTNavigation = { init, go, onEnter, current };
 
 })(globalThis);

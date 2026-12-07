@@ -57,7 +57,7 @@
         const vision = Services.isVisionService(Conditions.get().defaultService);
         return vision
             ? { person: true, reason: "serviço Vision sem NIF de empresa" }
-            : { person: false, reason: "sem NIF: por defeito, empresa" };
+            : { person: false, reason: "sem NIF: por defeito, empresa", hint: "Sem NIF ainda: assume Empresa. Muda para Particular se for pessoa singular." };
     }
 
     // Is the client a person? (name = person's name, personal NIF, no manager,

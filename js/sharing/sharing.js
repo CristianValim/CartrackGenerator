@@ -296,9 +296,28 @@
         $("shareFootnote").textContent = channel === "crm"
             ? "A extensão não envia nada: revês o email no MiCRM e carregas tu em \"Save and Send\"."
             : "A extensão não envia nada: carregas tu em enviar no WhatsApp." +
-              (web ? "" : " Para usar o WhatsApp Web: Config. → Modelos de mensagem.");
+              (web ? "" : " Para usar o WhatsApp Web: Definições → Modelos de mensagem.");
 
         renderAttachReminder();
+        updateCrmNotice();
+    }
+
+    // Says before the click (not after) that the lead must be open in MiCRM.
+    async function updateCrmNotice() {
+        const notice = $("shareCrmNotice");
+        if (!notice) return;
+
+        if (!session || session.channel !== "crm") {
+            notice.hidden = true;
+            return;
+        }
+
+        try {
+            const tab = await root.CTShareCrm.activeTab();
+            notice.hidden = root.CTShareCrm.isCrmUrl(tab?.url);
+        } catch {
+            notice.hidden = true;   // can't tell: the click still explains it
+        }
     }
 
     /**
@@ -584,6 +603,7 @@
             : "Modelo criado por ti.";
 
         editStatus("As alterações ficam guardadas automaticamente.");
+        renderEditorPreview();
     }
 
     // Autosave: like the rest of the panel, edits are saved while typing
@@ -611,6 +631,54 @@
         await refreshEditorList(pending.id);
         if (!quiet) editStatus("Alterações guardadas automaticamente.", "success");
         return true;
+    }
+
+    // Preview of the template being edited, filled with an example contact
+    // (João Silva, Sr.) and the default services of the template's proposal type.
+
+    const PREVIEW_FIELDS = {
+        shareEditSubject: ["shareEditSubject", "Assunto"],
+        shareEditEmail: ["shareEditEmail", "Email"],
+        shareEditWhatsapp: ["shareEditWhatsapp", "WhatsApp"]
+    };
+
+    async function renderEditorPreview() {
+        const box = $("shareEditPreview");
+        if (!box || box.hidden) return;
+
+        const template = editorTemplates.find(t => t.id === $("shareEditSelect").value) || {};
+        const target = root.CTTokenChips?.lastTarget?.() || "shareEditEmail";
+        const [fieldId, label] = PREVIEW_FIELDS[target] || PREVIEW_FIELDS.shareEditEmail;
+
+        let flags = {};
+        let vars = {};
+        if (template.proposal && root.CT?.sampleServices) {
+            const result = Templates.serviceFlags(root.CT.sampleServices(template.proposal));
+            flags = { ...result.flags, sirene: true };
+            vars = result.vars;
+        }
+
+        const profile = await root.CTSettings.getProfile();
+        const text = Templates.render($(fieldId).value, {
+            name: "João Silva",
+            title: "Sr.",
+            firstName: firstWord(profile?.name) || "Ana",
+            signature: await Store.whatsappSignature(),
+            flags,
+            vars
+        });
+
+        $("shareEditPreviewNote").textContent = `${label} com um contacto de exemplo (Sr. João Silva)` +
+            (template.proposal ? " e os serviços por defeito deste tipo de proposta." : ".");
+        $("shareEditPreviewText").textContent = text || "(vazio)";
+    }
+
+    function toggleEditorPreview() {
+        const box = $("shareEditPreview");
+        const open = box.hidden;
+        box.hidden = !open;
+        $("shareEditPreviewToggle").setAttribute("aria-expanded", String(open));
+        renderEditorPreview();
     }
 
     // Updates the list labels ("• alterado") and buttons without touching the
@@ -749,6 +817,12 @@
             close();
         });
 
+        // The rep switches browser tabs while the sheet is open: check again.
+        const recheck = () => { if (!$("shareSheet")?.hidden) updateCrmNotice(); };
+        chrome.tabs?.onActivated?.addListener(recheck);
+        chrome.tabs?.onUpdated?.addListener((tabId, change) => { if (change.url || change.status === "complete") recheck(); });
+        window.addEventListener("focus", recheck);
+
         bind("shareChannelCrm", "click", () => setChannel("crm"));
         bind("shareChannelWhatsapp", "click", () => setChannel("whatsapp"));
         bind("shareTemplate", "change", onTemplateChange);
@@ -780,6 +854,12 @@
         });
         ["shareEditName", "shareEditSubject", "shareEditEmail", "shareEditWhatsapp"].forEach(id =>
             bind(id, "input", scheduleEditorSave));
+        // Live preview of the field being edited.
+        bind("shareEditPreviewToggle", "click", toggleEditorPreview);
+        ["shareEditSubject", "shareEditEmail", "shareEditWhatsapp"].forEach(id => {
+            bind(id, "input", renderEditorPreview);
+            bind(id, "focus", () => setTimeout(renderEditorPreview, 0));
+        });
         ["shareEditCategory", "shareEditAttachment"].forEach(id =>
             bind(id, "change", scheduleEditorSave));
         // Leaving Config or closing the panel never loses a pending edit.

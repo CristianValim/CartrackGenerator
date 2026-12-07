@@ -72,6 +72,10 @@
             const badge = document.createElement("span");
             badge.className = "section-badge";
             badge.hidden = true;
+            // Not part of the heading text for screen readers: it describes the toggle.
+            badge.id = `${body.id}-badge`;
+            badge.setAttribute("aria-hidden", "true");
+            toggle.setAttribute("aria-describedby", badge.id);
 
             heading.replaceChildren(toggle, badge);
 

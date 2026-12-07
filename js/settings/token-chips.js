@@ -54,7 +54,8 @@
         });
     }
 
-    root.CTTokenChips = { init };
+    // Field the chips write to (also used by the template preview).
+    root.CTTokenChips = { init, lastTarget: () => lastTarget };
 
     init();
 

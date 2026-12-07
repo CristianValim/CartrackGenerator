@@ -262,7 +262,7 @@
         // 3 motorbikes and contacts. Page 2: IBAN.
         mota: {
             id: "mota",
-            name: "Particular — Mota",
+            name: "Mota particular",
             file: "templates/contracts/Contrato Mota.pdf",
 
             // Private: first and last name only ("Kaíke Prado").

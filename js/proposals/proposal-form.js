@@ -164,7 +164,7 @@
 
         // Don't cover an error or warning the user hasn't read yet.
         const state = $("status")?.dataset.state;
-        if (state !== "error" && state !== "warning") setStatus("Dados guardados automaticamente.");
+        if (state !== "error" && state !== "warning") setStatus("Os dados são guardados automaticamente neste Chrome.");
     }
 
     function scheduleSave() {

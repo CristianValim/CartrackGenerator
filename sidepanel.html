@@ -49,7 +49,7 @@
                 <span class="nav-glyph ct-icon" data-icon="contract" aria-hidden="true"></span><span>Contratos</span>
             </button>
             <button id="tabSettings" class="main-tab" type="button" aria-selected="false">
-                <span class="nav-glyph ct-icon" data-icon="settings" aria-hidden="true"></span><span>Config.</span>
+                <span class="nav-glyph ct-icon" data-icon="settings" aria-hidden="true"></span><span>Definições</span>
             </button>
         </nav>
 
@@ -158,42 +158,64 @@
             <div class="share-tokens" id="shareTokens">
                 <span class="token-group-title">Variáveis <small>(clica para inserir no cursor)</small></span>
                 <div class="token-chips" role="group" aria-label="Variáveis">
-                    <button type="button" class="token-chip" data-token="{cursor}" title="Nome do contacto">{cursor}</button>
-                    <button type="button" class="token-chip" data-token="{Sr}" title="Sr. ou Sra.">{Sr}</button>
-                    <button type="button" class="token-chip" data-token="{lo|la}" title="Masculino | feminino (segue o Sr./Sra.)">{lo|la}</button>
-                    <button type="button" class="token-chip" data-token="{saudacao}" title="Bom dia / Boa tarde / Boa noite">{saudacao}</button>
-                    <button type="button" class="token-chip" data-token="{nome}" title="O teu primeiro nome">{nome}</button>
-                    <button type="button" class="token-chip" data-token="{assinatura}" title="Assinatura WhatsApp">{assinatura}</button>
-                    <button type="button" class="token-chip" data-token="{vision_nomes}" title="Serviços Vision da proposta">{vision_nomes}</button>
-                    <button type="button" class="token-chip" data-token="{vision_qtd}" title="Número de opções Vision: &quot;duas&quot; / &quot;três&quot;">{vision_qtd}</button>
-                    <button type="button" class="token-chip" data-token="{vision_extras}" title="Adicionais Vision: &quot;a opção de câmara extra e o sensor de porta&quot;…">{vision_extras}</button>
-                    <button type="button" class="token-chip" data-token="{frota_extras}" title="Adicionais da frota: Driver ID, imobilização…">{frota_extras}</button>
+                    <button type="button" class="token-chip" data-token="{cursor}" title="Insere {cursor}">Nome do contacto</button>
+                    <button type="button" class="token-chip" data-token="{Sr}" title="Insere {Sr}">Sr./Sra.</button>
+                    <button type="button" class="token-chip" data-token="{o|a}" title="Insere {o|a}: &quot;o&quot; para Sr., &quot;a&quot; para Sra. (ex.: Exm{o|a}.)">o/a</button>
+                    <button type="button" class="token-chip" data-token="{lo|la}" title="Insere {lo|la}: &quot;lo&quot; para Sr., &quot;la&quot; para Sra. (ex.: tê-{lo|la})">lo/la</button>
+                    <button type="button" class="token-chip" data-token="{saudacao}" title="Insere {saudacao}">Bom dia/Boa tarde</button>
+                    <button type="button" class="token-chip" data-token="{nome}" title="Insere {nome}">O teu nome</button>
+                    <button type="button" class="token-chip" data-token="{assinatura}" title="Insere {assinatura}">Assinatura WhatsApp</button>
+                    <button type="button" class="token-chip" data-token="{vision_nomes}" title="Insere {vision_nomes}">Serviços Vision</button>
+                    <button type="button" class="token-chip" data-token="{vision_qtd}" title="Insere {vision_qtd}: &quot;duas&quot; / &quot;três&quot;">N.º de opções Vision</button>
+                    <button type="button" class="token-chip" data-token="{vision_extras}" title="Insere {vision_extras}: &quot;a opção de câmara extra e o sensor de porta&quot;…">Adicionais Vision</button>
+                    <button type="button" class="token-chip" data-token="{frota_extras}" title="Insere {frota_extras}: Driver ID, imobilização…">Adicionais de frota</button>
                 </div>
 
                 <span class="token-group-title">Condições <small>(no início da linha: a linha só aparece se a proposta tiver o serviço)</small></span>
-                <div class="token-chips" role="group" aria-label="Condições">
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?can}" data-line-start title="Só se tiver ligação CAN-BUS">can</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?tacografo}" data-line-start title="Só se tiver tacógrafo">tacografo</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?driverid}" data-line-start title="Só se tiver Driver ID">driverid</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?imobilizacao}" data-line-start title="Só se tiver imobilização remota">imobilizacao</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?inibicao}" data-line-start title="Só se tiver inibição de arranque sem identificação">inibicao</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?horas}" data-line-start title="Só se tiver controlo das horas de trabalho (contador de horas)">horas</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?bateria}" data-line-start title="Só se tiver alertas de roubo de bateria / baixa voltagem">bateria</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?road}" data-line-start title="Só se tiver Road Vision">road</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?dual}" data-line-start title="Só se tiver Dual Vision">dual</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?dualai}" data-line-start title="Só se tiver Dual Vision AI">dualai</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?habitaculo}" data-line-start title="Só se tiver câmara no interior da viatura (habitáculo)">habitaculo</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?extracam}" data-line-start title="Só se tiver câmara extra">extracam</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?sensor}" data-line-start title="Só se tiver sensor de porta">sensor</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?uma_vision}" data-line-start title="Só se a proposta tiver um único serviço Vision">uma_vision</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?varias_vision}" data-line-start title="Só se a proposta tiver várias opções Vision">varias_vision</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?extras_vision}" data-line-start title="Só se tiver câmara extra ou sensor de porta">extras_vision</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?extras_frota}" data-line-start title="Só se tiver adicionais de frota (Driver ID, imobilização…)">extras_frota</button>
-                    <button type="button" class="token-chip token-chip-condition" data-token="{?sirene}" data-line-start title="Só se a proposta Trackfuel tiver sirene (ou se não houver Trackfuel)">sirene</button>
-                </div>
+                <details class="token-group">
+                    <summary>Frota</summary>
+                    <div class="token-chips" role="group" aria-label="Condições de frota">
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?can}" data-line-start title="Insere {?can}">Ligação CAN-BUS</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?tacografo}" data-line-start title="Insere {?tacografo}">Tacógrafo</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?driverid}" data-line-start title="Insere {?driverid}">Driver ID</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?imobilizacao}" data-line-start title="Insere {?imobilizacao}">Imobilização remota</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?inibicao}" data-line-start title="Insere {?inibicao}">Inibição de arranque</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?horas}" data-line-start title="Insere {?horas}">Horas de trabalho</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?bateria}" data-line-start title="Insere {?bateria}">Alertas de bateria</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?extras_frota}" data-line-start title="Insere {?extras_frota}">Algum adicional de frota</button>
+                    </div>
+                </details>
+                <details class="token-group">
+                    <summary>Vision</summary>
+                    <div class="token-chips" role="group" aria-label="Condições Vision">
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?road}" data-line-start title="Insere {?road}">Road Vision</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?dual}" data-line-start title="Insere {?dual}">Dual Vision</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?dualai}" data-line-start title="Insere {?dualai}">Dual Vision AI</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?habitaculo}" data-line-start title="Insere {?habitaculo}">Câmara no habitáculo</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?extracam}" data-line-start title="Insere {?extracam}">Câmara extra</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?sensor}" data-line-start title="Insere {?sensor}">Sensor de porta</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?uma_vision}" data-line-start title="Insere {?uma_vision}">Só uma opção Vision</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?varias_vision}" data-line-start title="Insere {?varias_vision}">Várias opções Vision</button>
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?extras_vision}" data-line-start title="Insere {?extras_vision}">Câmara extra ou sensor</button>
+                    </div>
+                </details>
+                <details class="token-group">
+                    <summary>Trackfuel</summary>
+                    <div class="token-chips" role="group" aria-label="Condições Trackfuel">
+                        <button type="button" class="token-chip token-chip-condition" data-token="{?sirene}" data-line-start title="Insere {?sirene}: aparece se a proposta Trackfuel tiver sirene (ou se não houver Trackfuel)">Sirene</button>
+                    </div>
+                </details>
                 <label class="share-check token-negate">
-                    <input id="shareTokenNegate" type="checkbox"> Inserir como "se não tiver" (<code>{?!…}</code>)
+                    <input id="shareTokenNegate" type="checkbox"> Inserir a condição ao contrário: a linha só aparece se a proposta <strong>não</strong> tiver o serviço
                 </label>
+
+                <button id="shareEditPreviewToggle" class="secondary share-small-button" type="button" aria-expanded="false" aria-controls="shareEditPreview">
+                    <span class="ct-icon" data-icon="eye" aria-hidden="true"></span> Pré-visualizar com uma proposta de exemplo
+                </button>
+                <div id="shareEditPreview" class="share-edit-preview" hidden>
+                    <p class="small" id="shareEditPreviewNote"></p>
+                    <pre id="shareEditPreviewText"></pre>
+                </div>
 
                 <div class="help">
                     <p class="small help-short">
@@ -225,25 +247,22 @@
 
 
         <section id="dashboardPanel" class="dashboard-view">
-            <div class="dashboard-heading">
-                <span class="eyebrow">WORKSPACE CARTRACK</span>
-                <h1>Automação documental</h1>
-                <p>O que pretende criar hoje?</p>
-            </div>
-            <div class="quick-actions">
+            <h1 class="sr-only">Início</h1>
+            <!-- Compact shortcuts; the history (the only thing the tabs don't give) comes right after. -->
+            <div class="quick-actions quick-actions-compact">
                 <button id="startProposal" class="quick-action" type="button">
                     <span class="quick-action-icon proposal-icon ct-icon" data-icon="proposal" aria-hidden="true"></span>
-                    <span><strong>Nova proposta</strong><small>Gerar uma proposta comercial Word</small></span>
+                    <span><strong>Nova proposta</strong><small class="sr-only">Gerar uma proposta comercial Word</small></span>
                     <span class="quick-arrow ct-icon" data-icon="arrowRight" aria-hidden="true"></span>
                 </button>
                 <button id="startContract" class="quick-action" type="button">
                     <span class="quick-action-icon contract-icon ct-icon" data-icon="contract" aria-hidden="true"></span>
-                    <span><strong>Novo contrato</strong><small>Importar documentos e preparar contrato</small></span>
+                    <span><strong>Novo contrato</strong><small class="sr-only">Importar documentos e preparar contrato</small></span>
                     <span class="quick-arrow ct-icon" data-icon="arrowRight" aria-hidden="true"></span>
                 </button>
                 <button id="startMessage" class="quick-action" type="button">
                     <span class="quick-action-icon message-icon ct-icon" data-icon="mail" aria-hidden="true"></span>
-                    <span><strong>Enviar mensagem</strong><small>Prospeção, pedido de documentos ou outra mensagem, por email no MiCRM ou WhatsApp</small></span>
+                    <span><strong>Mensagem</strong><small class="sr-only">Prospeção, pedido de documentos ou outra mensagem, por email no MiCRM ou WhatsApp</small></span>
                     <span class="quick-arrow ct-icon" data-icon="arrowRight" aria-hidden="true"></span>
                 </button>
             </div>
@@ -269,9 +288,6 @@
         <div id="proposalsPanel" hidden>
 
 
-            <p class="hint">
-                Os dados ficam guardados automaticamente enquanto trabalhas no CRM.
-            </p>
 
 
             <!-- Proposal template -->
@@ -297,9 +313,9 @@
                             <span class="ct-icon" data-icon="car" aria-hidden="true"></span> Enviar Carro particular
                         </button>
                         <button class="secondary" type="button" data-fixed-proposal="moto"
-                                data-heading="Enviar proposta — Moto particular"
+                                data-heading="Enviar proposta — Mota particular"
                                 title="Enviar a proposta de moto particular por email no MiCRM ou WhatsApp">
-                            <span class="ct-icon" data-icon="motorcycle" aria-hidden="true"></span> Enviar Moto particular
+                            <span class="ct-icon" data-icon="motorcycle" aria-hidden="true"></span> Enviar Mota particular
                         </button>
                     </div>
                 </div>
@@ -318,7 +334,7 @@
                     class="secondary"
                     type="button"
                 >
-                    <span class="ct-icon" data-icon="refresh" aria-hidden="true"></span> Importar da aba do CRM
+                    <span class="ct-icon" data-icon="refresh" aria-hidden="true"></span> Importar dados do CRM
                 </button>
 
                 <label id="companyLabel">
@@ -519,7 +535,7 @@
                     <select id="contractTemplate">
                         <option value="fleet">Empresa / Frota</option>
                         <option value="carwatch">Particular — Carro (Carwatch)</option>
-                        <option value="mota">Particular — Mota</option>
+                        <option value="mota">Mota particular</option>
                     </select>
                 </label>
 
@@ -596,7 +612,7 @@
 
             <section class="panel contract-client-panel" data-section="client">
 
-                <h2>Dados do Cliente</h2>
+                <h2>Dados do cliente</h2>
 
                 <p class="small">
                     O CRM só preenche os campos vazios.
@@ -846,7 +862,7 @@
                 <div class="action-main">
                     <button id="generateContract" type="button"
                             title="PDF final, não editável (os campos passam a fazer parte da página)">
-                        Gerar PDF final
+                        Gerar PDF final <small class="button-note">não editável</small>
                     </button>
 
                     <div class="action-menu">
@@ -855,13 +871,13 @@
                             Mais <span class="ct-icon" data-icon="chevronDown" aria-hidden="true"></span>
                         </button>
                         <div id="contractMoreMenu" class="action-menu-list" role="menu" aria-labelledby="contractMore" hidden>
-                            <button id="generateContractEditable" class="action-menu-item" type="button" role="menuitem"
-                                    title="PDF com os campos do formulário editáveis">
-                                <span class="ct-icon" data-icon="download" aria-hidden="true"></span> Gerar PDF editável
-                            </button>
                             <button id="previewContract" class="action-menu-item" type="button" role="menuitem"
                                     title="Ver o PDF final dentro da extensão antes de o descarregar">
-                                <span class="ct-icon" data-icon="eye" aria-hidden="true"></span> Pré-visualizar
+                                <span class="ct-icon" data-icon="eye" aria-hidden="true"></span> Pré-visualizar o PDF final
+                            </button>
+                            <button id="generateContractEditable" class="action-menu-item" type="button" role="menuitem"
+                                    title="PDF com os campos do formulário editáveis">
+                                <span class="ct-icon" data-icon="download" aria-hidden="true"></span> Gerar PDF editável <small class="menu-note">campos preenchíveis</small>
                             </button>
                             <button id="packageContract" class="action-menu-item" type="button" role="menuitem"
                                     title="Contrato + certidão, identificação, IBAN e DUA num único PDF">
@@ -931,7 +947,7 @@
                     </label>
                     <label for="shareEmailText">
                         Texto do email
-                        <textarea id="shareEmailText" class="share-textarea" rows="14" spellcheck="true"></textarea>
+                        <textarea id="shareEmailText" class="share-textarea" rows="9" spellcheck="true"></textarea>
                     </label>
                     <small class="share-hint">Entra no início do email, por cima da assinatura automática do MiCRM.</small>
                     <button id="shareCopyEmail" class="secondary share-small-button" type="button"><span class="ct-icon" data-icon="copy" aria-hidden="true"></span> Copiar texto do email (com formatação)</button>
@@ -957,6 +973,7 @@
             </div>
 
             <div class="share-actions">
+                <p id="shareCrmNotice" class="share-crm-notice" role="note" hidden>Abre primeiro a ficha do lead no MiCRM no separador ativo do Chrome.</p>
                 <button id="shareSend" type="button">Preencher email no MiCRM</button>
                 <p id="shareFootnote" class="small"></p>
             </div>

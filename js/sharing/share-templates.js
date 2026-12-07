@@ -257,7 +257,7 @@ Qualquer dúvida, estou ao dispor!
 
         {
             id: "moto",
-            name: "Moto particular",
+            name: "Mota particular",
             category: "proposta",
             attachment: true,
             subject: "Proposta Cartrack – Segurança e Localização do Motociclo",

@@ -135,11 +135,68 @@
         });
     }
 
+    // Keyboard shortcuts (only generate or save locally; nothing is ever sent):
+    //  Ctrl+Enter  main button of the open view (Gerar documento Word / Gerar PDF final)
+    //  Ctrl+S      save the message template being edited (Definições)
+    //  /           search the history (Início)
+
+    const SHORTCUTS = {
+        primary: { proposals: "generate", contracts: "generateContract" },
+        save: { settings: "shareEditSave" },
+        search: { dashboard: "historySearch" }
+    };
+
+    const visible = element => Boolean(element && !element.disabled && element.offsetParent !== null);
+
+    function overlayOpen() {
+        return [document.getElementById("ctConfirmModal"), document.getElementById("shareSheet")]
+            .some(element => element && !element.hidden);
+    }
+
+    function initShortcuts() {
+        const hint = (id, keys) => {
+            const element = document.getElementById(id);
+            if (!element) return;
+            element.title = element.title ? `${element.title} (${keys})` : keys;
+            element.setAttribute("aria-keyshortcuts", keys.replace(/\s/g, ""));
+        };
+        Object.values(SHORTCUTS.primary).forEach(id => hint(id, "Ctrl+Enter"));
+        hint("shareEditSave", "Ctrl+S");
+        const search = document.getElementById("historySearch");
+        if (search) search.setAttribute("aria-keyshortcuts", "/");
+
+        document.addEventListener("keydown", event => {
+            if (event.defaultPrevented || overlayOpen()) return;
+            const view = root.CTNavigation?.current?.();
+            const ctrl = event.ctrlKey || event.metaKey;
+
+            if (ctrl && event.key === "Enter") {
+                const button = document.getElementById(SHORTCUTS.primary[view]);
+                if (!visible(button)) return;
+                event.preventDefault();
+                button.click();
+            } else if (ctrl && (event.key === "s" || event.key === "S")) {
+                const button = document.getElementById(SHORTCUTS.save[view]);
+                if (!visible(button)) return;
+                event.preventDefault();
+                button.click();
+            } else if (event.key === "/" && !ctrl && !event.altKey) {
+                const target = event.target;
+                if (target.closest?.("input, textarea, select, [contenteditable]")) return;
+                const field = document.getElementById(SHORTCUTS.search[view]);
+                if (!visible(field)) return;
+                event.preventDefault();
+                field.focus();
+            }
+        });
+    }
+
     function init() {
         root.CTIcons?.apply();
         initHelp();
         initMenus();
         initCompactStatus();
+        initShortcuts();
     }
 
     root.CTUI = { init };

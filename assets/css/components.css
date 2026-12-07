@@ -127,7 +127,7 @@
     display: block;
     margin-top: 4px;
     color: #778398;
-    font-size: 9px;
+    font-size: 11px;
     line-height: 1.35;
 }
 .document-remove {
@@ -138,7 +138,7 @@
     padding: 4px 8px;
     background: transparent;
     color: #8a5360;
-    font-size: 10px;
+    font-size: 11px;
 }
 .document-remove:hover { background: #fff0f1; }
 .document-card[data-state="success"] { border-left: 3px solid #42a675; }
@@ -162,7 +162,7 @@
     border-radius: 5px;
     background: #f8f9fc;
     color: #53627a;
-    font-size: 9px;
+    font-size: 11px;
 }
 .document-card-actions .document-action:hover { background: #edf2fb; }
 .document-card-actions .document-remove {
@@ -431,7 +431,7 @@
     gap: 8px;
     margin-bottom: 5px;
     color: #687487;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.3;
 }
 .document-item-progress-header span:first-child {
@@ -536,7 +536,7 @@
     flex-basis: 100%;
     margin-top: 3px;
     color: #5b6474;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 400;
 }
 
@@ -648,7 +648,7 @@ label.contract-extra-toggle {
     display: block;
     margin-top: 4px;
     color: #5b6474;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 400;
 }
 
@@ -661,7 +661,7 @@ label.contract-extra-toggle {
 
 .private-price-head {
     color: #5b6474;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1.2;
     text-align: right;
@@ -733,7 +733,7 @@ label.private-radio small {
     display: block;
     margin-top: 2px;
     color: #5b6474;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.35;
 }
 
@@ -754,7 +754,7 @@ label.private-radio small {
     border-radius: 999px;
     background: var(--ct-orange-soft, #fff1e8);
     color: var(--ct-orange-dark, #c9531d);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
 }
 
@@ -798,7 +798,7 @@ button.emergency-contact-remove {
     border: 1px solid #f0dfe2;
     background: #fff8f8 !important;
     color: #9a4c58;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .emergency-contact-fields label {
@@ -846,7 +846,7 @@ button.emergency-contact-remove {
 
 .vehicle-card .vehicle-type-head {
     color: #5b6474;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     text-align: center;
     text-transform: uppercase;
@@ -1611,7 +1611,7 @@ button.emergency-contact-remove,
     background: #f1f3f7;
     font-size: 12px;
 }
-.service-fixed .service-number { flex: 0 0 18px; height: 18px; margin: 0; font-size: 10px; }
+.service-fixed .service-number { flex: 0 0 18px; height: 18px; margin: 0; font-size: 11px; }
 .service-fixed-name {
     flex: 1 1 auto;
     min-width: 0;
@@ -1627,7 +1627,7 @@ button.emergency-contact-remove,
     border-radius: 999px;
     background: #e4e8ef;
     color: #5b6575;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
 }
 
@@ -1904,7 +1904,7 @@ button.token-chip {
     border-radius: 999px;
     background: #f6f8fb;
     color: #33415a;
-    font-family: ui-monospace, Consolas, monospace;
+    font-family: inherit;          /* plain Portuguese labels since 2.18.1 (the token is in the tooltip) */
     font-size: 11px;
     font-weight: 600;
 }
@@ -1961,7 +1961,7 @@ button.token-chip-condition::before { content: "?"; margin-right: 2px; opacity: 
     flex: 0 0 auto;
     padding: 1px 7px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
 }
 
@@ -1980,7 +1980,7 @@ button.token-chip-condition::before { content: "?"; margin-right: 2px; opacity: 
     display: block;
     margin-top: 2px;
     color: #5b6474;
-    font-size: 10.5px;
+    font-size: 11px;
     line-height: 1.35;
 }
 
@@ -2020,3 +2020,108 @@ button.token-chip-condition::before { content: "?"; margin-right: 2px; opacity: 
 #ctConfirmModal[data-tone="danger"] .ct-confirm-icon { background: #fdeeee; color: #b3261e; }
 #ctConfirmModal[data-tone="danger"] #ctConfirmOk { border-color: #8f1f17; background: #b3261e; color: #fff; }
 #ctConfirmModal[data-tone="danger"] #ctConfirmOk:hover { background: #8f1f17; }
+
+/* ===== 2.18.1 — tipografia, botões secundários e alvos ===== */
+
+button, input, select, textarea { font-family: inherit; }
+
+#addRow.secondary,
+#addContractVehicle.secondary,
+#addEmergencyContact.secondary,
+#shareEditNew.secondary {
+    width: auto;
+    padding: 7px 12px;
+    border: 1px dashed #d8c2b4;
+    background: transparent;
+    color: #8a3a12;
+    font-size: 12px;
+    text-align: left;
+    align-self: flex-start;
+}
+#addRow.secondary:hover,
+#addContractVehicle.secondary:hover,
+#addEmergencyContact.secondary:hover,
+#shareEditNew.secondary:hover { background: #fff7f2; }
+
+button.token-chip { min-height: 28px; }
+button.subtoggle { min-height: 28px; padding: 4px 8px; }
+#shareEditAttachment, #shareTokenNegate { width: 18px; height: 18px; }
+label.share-check:has(#shareEditAttachment),
+label.share-check:has(#shareTokenNegate) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+}
+
+/* Cartões dentro de cartões */
+div.fixed-proposals { border: 0; border-top: 1px solid #edf0f4; border-radius: 0; box-shadow: none; background: transparent; }
+.service { box-shadow: none; }
+
+/* ===== 2.18.1 — Início compacto, grupos de condições, aviso do MiCRM ===== */
+
+/* Início: the three shortcuts in one row; the history starts right below. */
+.quick-actions.quick-actions-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 2px 0 10px;
+}
+.quick-actions-compact .quick-action {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 5px;
+    padding: 10px 4px 9px;
+    text-align: center;
+}
+.quick-actions-compact .quick-action-icon { width: 32px; height: 32px; }
+.quick-actions-compact .quick-action-icon.ct-icon svg { width: 18px; height: 18px; }
+.quick-actions-compact .quick-action strong { margin: 0; font-size: 12px; line-height: 1.25; }
+.quick-actions-compact .quick-arrow { display: none; }
+
+/* Notes inside buttons ("não editável", "campos preenchíveis") */
+.button-note, .menu-note { font-size: 11px; font-weight: 500; opacity: .8; }
+.button-note::before, .menu-note::before { content: "· "; }
+
+/* Condition chips in collapsible groups (Frota / Vision / Trackfuel) */
+details.token-group { margin: 4px 0; border: 1px solid #e4e8ef; border-radius: 6px; }
+details.token-group > summary {
+    min-height: 32px;
+    padding: 7px 10px;
+    color: #34486e;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+details.token-group > .token-chips { padding: 0 8px 8px; }
+
+/* Template preview (Definições) */
+.share-edit-preview { margin: 6px 0 10px; }
+.share-edit-preview pre {
+    max-height: 40vh;
+    margin: 4px 0 0;
+    padding: 9px;
+    overflow: auto;
+    border: 1px solid #e4e8ef;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #26313b;
+    font-size: 12px;
+    line-height: 1.5;
+    font-family: inherit;
+    white-space: pre-wrap;
+}
+
+/* MiCRM precondition, shown before the click */
+.share-crm-notice {
+    margin: 0 0 8px;
+    padding: 7px 10px;
+    border: 1px solid #f0cf98;
+    border-radius: 6px;
+    background: #fff6e5;
+    color: #7a4b06;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* Share sheet: the text boxes grow with the text, so only the sheet scrolls. */
+#shareSheet .share-textarea { field-sizing: content; min-height: 9lh; resize: none; }

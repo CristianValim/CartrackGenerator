@@ -1116,7 +1116,7 @@
         if (hint) {
             const auto = Form.getClientType() === "auto";
             hint.textContent = auto
-                ? `${person ? "Particular" : "Empresa"} (${Form.autoClientMode().reason}).`
+                ? (Form.autoClientMode().hint || `${person ? "Particular" : "Empresa"} (${Form.autoClientMode().reason}).`)
                 : (person ? "O cliente é o TITULAR: não há gerente." : "");
             hint.hidden = !hint.textContent;
         }

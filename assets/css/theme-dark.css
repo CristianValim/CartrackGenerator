@@ -406,3 +406,21 @@
 [data-theme="dark"] #ctConfirmModal[data-tone="danger"] .ct-confirm-icon { background: #321a19; color: #ff9b92; }
 [data-theme="dark"] #ctConfirmModal[data-tone="danger"] #ctConfirmOk { border-color: #e0574b; background: #c0392b; color: #fff; }
 [data-theme="dark"] #ctConfirmModal[data-tone="danger"] #ctConfirmOk:hover { background: #a93226; }
+
+/* 2.18.1 */
+[data-theme="dark"] #addRow.secondary,
+[data-theme="dark"] #addContractVehicle.secondary,
+[data-theme="dark"] #addEmergencyContact.secondary,
+[data-theme="dark"] #shareEditNew.secondary { border-color: #5a4536; background: transparent; color: #ffb38a; }
+[data-theme="dark"] #addRow.secondary:hover,
+[data-theme="dark"] #addContractVehicle.secondary:hover,
+[data-theme="dark"] #addEmergencyContact.secondary:hover,
+[data-theme="dark"] #shareEditNew.secondary:hover { background: #2a211b; }
+[data-theme="dark"] div.fixed-proposals { border: 0; border-top: 1px solid var(--dk-border); background: transparent; box-shadow: none; }
+[data-theme="dark"] .service { box-shadow: none; }
+
+/* 2.18.1 */
+[data-theme="dark"] details.token-group { border-color: var(--dk-border); }
+[data-theme="dark"] details.token-group > summary { color: var(--dk-text); }
+[data-theme="dark"] .share-edit-preview pre { border-color: var(--dk-border); background: var(--dk-surface-2); color: var(--dk-text); }
+[data-theme="dark"] .share-crm-notice { border-color: #6b5220; background: #2e2414; color: #f3c37a; }

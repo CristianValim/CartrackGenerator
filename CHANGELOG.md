@@ -2,6 +2,17 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.19.0 — INÍCIO COM O HISTÓRICO À VISTA, ATALHOS E TEXTOS MAIS CLAROS
+
+- **Início:** sai o cabeçalho "Workspace Cartrack / Automação documental"; os três atalhos (Nova proposta, Novo contrato, Mensagem) ficam numa linha e o **Histórico** começa logo abaixo (a meio do ecrã em vez de no fundo).
+- **Atalhos de teclado:** Ctrl+Enter gera o documento da vista aberta (Word ou PDF final), Ctrl+S guarda o modelo de mensagem e "/" vai para a pesquisa do histórico. As setas ← → mudam de separador. Nenhum atalho envia nada.
+- **Editor de mensagens (Definições):** os chips mostram nomes em português ("Nome do contacto", "Dual Vision AI"…) e inserem a variável por trás; novo chip **o/a** (Exm{o|a}.); condições agrupadas em Frota, Vision e Trackfuel; botão **Pré-visualizar com uma proposta de exemplo** que mostra o texto preenchido enquanto escreves.
+- Enviar mensagem: se a ficha do lead não estiver aberta no MiCRM, o aviso aparece logo ao abrir (por cima do botão) em vez de só depois do clique. As caixas de texto crescem com o texto (sem scroll dentro do scroll).
+- Contratos: "Gerar PDF final · não editável" escrito no botão; no menu Mais, "Pré-visualizar o PDF final" passa para primeiro e "Gerar PDF editável · campos preenchíveis".
+- Textos: "Config." passa a **Definições**; "Mota particular" igual em propostas e contratos; "Dados do cliente" e "Importar dados do CRM" iguais nas duas vistas; dica do tipo de cliente sem NIF reescrita; o aviso de gravação automática aparece uma só vez.
+- Tipografia e toque: botões e campos com a mesma letra do resto do painel; nenhum texto abaixo de 11 px; chips e caixas de seleção com área de toque maior; botões "Adicionar…" mais leves (contorno tracejado); menos cartões dentro de cartões.
+- Acessibilidade: separadores com `aria-current` (em vez de `aria-selected` inválido); o estado das secções do contrato ("faltam 4") deixa de ser lido como parte do título.
+
 ### VERSÃO 2.18.0 — NADA SE PERDE SEM AVISO E BOTÕES MAIS LEGÍVEIS
 
 - **Modelos de mensagem (Config.) guardados automaticamente** enquanto escreves, como o resto do painel: mudar de separador, de modelo ou fechar o painel já não faz perder o texto editado. "Repor predefinido" continua a apagar as alterações a um modelo predefinido; "Guardar modelo" continua a funcionar.

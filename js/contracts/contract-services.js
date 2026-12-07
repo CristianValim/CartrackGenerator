@@ -204,7 +204,7 @@
     const TEMPLATES = {
         fleet: { id: "fleet", label: "Empresa / Frota", private: false, vehicleNoun: "Viatura", hasColor: true, hasTypology: true },
         carwatch: { id: "carwatch", label: "Particular — Carro (Carwatch)", private: true, vehicleNoun: "Viatura", hasColor: true, hasTypology: false },
-        mota: { id: "mota", label: "Particular — Mota", private: true, vehicleNoun: "Mota", hasColor: false, hasTypology: false }
+        mota: { id: "mota", label: "Mota particular", private: true, vehicleNoun: "Mota", hasColor: false, hasTypology: false }
     };
 
     const DEFAULT_TEMPLATE = "fleet";

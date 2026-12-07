@@ -44,7 +44,7 @@ header {
 }
 
 .sub {
-    font-size: 10px;
+    font-size: 11px;
     color: #f47735;
     font-weight: bold;
     letter-spacing: 2px;
@@ -147,7 +147,7 @@ button.secondary {
 }
 
 .table-head {
-    font-size: 9px;
+    font-size: 11px;
     font-weight: bold;
     color: #555;
     margin: 12px 0 5px;
@@ -224,7 +224,7 @@ button.secondary {
     color: #e96725;
     padding: 2px 0;
     margin: 2px 0 0;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: bold;
     text-align: left;
 }
@@ -364,7 +364,7 @@ main { padding: 13px; }
     gap: 3px;
     padding: 8px 3px;
     color: #647086;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.15;
 }
 
@@ -379,7 +379,7 @@ main { padding: 13px; }
 .dashboard-heading { padding: 8px 2px 14px; }
 .dashboard-heading .eyebrow {
     color: #64749a;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 1.5px;
 }
@@ -425,7 +425,7 @@ main { padding: 13px; }
 .contract-icon { color: #17785c; background: #eaf7f1; }
 .quick-action strong, .quick-action small { display: block; }
 .quick-action strong { margin-bottom: 4px; font-size: 13px; }
-.quick-action small { color: #5b6474; font-size: 10px; font-weight: 400; line-height: 1.4; }
+.quick-action small { color: #5b6474; font-size: 11px; font-weight: 400; line-height: 1.4; }
 .quick-arrow { color: #8794a9; font-size: 19px; }
 
 .dashboard-status { padding: 13px; }
@@ -437,7 +437,7 @@ main { padding: 13px; }
     margin-bottom: 10px;
 }
 .section-heading h2 { margin: 0 0 4px; color: #26344c; font-size: 13px; }
-.section-heading p { margin: 0; color: #5b6474; font-size: 10px; line-height: 1.4; }
+.section-heading p { margin: 0; color: #5b6474; font-size: 11px; line-height: 1.4; }
 .local-pill {
     display: inline-flex;
     align-items: center;
@@ -446,7 +446,7 @@ main { padding: 13px; }
     border-radius: 20px;
     background: #edf7f1;
     color: #26734e;
-    font-size: 9px;
+    font-size: 11px;
     white-space: nowrap;
 }
 .local-pill span { width: 6px; height: 6px; border-radius: 50%; background: #35a36b; }
@@ -461,8 +461,8 @@ main { padding: 13px; }
 .module-status-row > span:nth-child(2) strong,
 .module-status-row > span:nth-child(2) small { display: block; }
 .module-status-row strong { color: #344158; font-size: 11px; }
-.module-status-row small { margin-top: 3px; color: #8390a2; font-size: 9px; line-height: 1.35; }
-.module-status-row b { color: #62728c; font-size: 9px; font-weight: 600; }
+.module-status-row small { margin-top: 3px; color: #8390a2; font-size: 11px; line-height: 1.35; }
+.module-status-row b { color: #62728c; font-size: 11px; font-weight: 600; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; }
 .status-dot.ready { background: #36a36b; }
 .status-dot.review { background: #d99a37; }
