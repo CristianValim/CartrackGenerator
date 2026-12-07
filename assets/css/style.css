@@ -221,7 +221,7 @@ button.secondary {
 .subtoggle {
     width: auto;
     background: none;
-    color: #e96725;
+    color: var(--ct-orange-dark);   /* #e96725 was 3.2:1 */
     padding: 2px 0;
     margin: 2px 0 0;
     font-size: 11px;
@@ -311,7 +311,7 @@ label.check input {
 
 .empty-message {
     margin: 8px 0;
-    color: #888;
+    color: #5b6474;   /* #888 was 3.5:1 */
     font-size: 12px;
     line-height: 1.5;
 }
@@ -363,7 +363,7 @@ main { padding: 13px; }
     justify-content: center;
     gap: 3px;
     padding: 8px 3px;
-    color: #647086;
+    color: #556178;   /* 5.3:1 on the bar (#647086 was 4.25) */
     font-size: 11px;
     line-height: 1.15;
 }
@@ -497,10 +497,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 header { border-top-color: var(--ct-orange); border-bottom-color: var(--ct-orange); }
 .brand { color: var(--ct-ink); }
 .sub, .eyebrow, .panel h2 { color: var(--ct-orange-dark); }
-/* Primary (orange) button. Buttons with their own style are excluded,
-   otherwise e.g. "×" and "Remover" ended up red on orange. */
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete) { background: var(--ct-orange); color: var(--ct-on-orange); }
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete):hover { background: var(--ct-orange-hover); }
+/* Primary (orange) button: the default for a plain <button>. :where() keeps
+   the specificity of a bare "button", so any class rule (and the dark theme)
+   wins over it. The :not() list used to add 19 classes of specificity and
+   painted dark text over e.g. the share panel and "Remover" in dark mode. */
+button:where(:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete)) { background: var(--ct-orange); color: var(--ct-on-orange); }
+button:where(:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete):hover) { background: var(--ct-orange-hover); }
 button.secondary { background: #f3e8e1; color: #633b27; }
 button.secondary:hover { background: #f0ddd0; }
 input:focus, select:focus, textarea:focus,

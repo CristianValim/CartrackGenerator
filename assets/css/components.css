@@ -47,7 +47,7 @@
     font-weight: 700;
 }
 .document-picker-hint {
-    color: #777;
+    color: #5b6474;   /* #777 was 4.1:1 on the hover tint */
     font-size: 11px;
     font-weight: 400;
 }
@@ -406,7 +406,7 @@
 .ct-confirm-actions .ct-danger-button {
     border: 1px solid #c9531d;
     background: var(--ct-orange, #f47735);
-    color: #fff;
+    color: var(--ct-on-orange, #241a14);   /* white on orange is 2.8:1 */
 }
 .ct-confirm-actions .ct-danger-button:hover { background: var(--ct-orange-hover, #e96825); }
 @keyframes ct-modal-in {
@@ -1888,7 +1888,7 @@ button.issues-toggle[data-state="pending"] { border-color: #cfd6e2; background: 
     font-weight: 700;
 }
 
-.token-group-title small { color: #5b6474; font-weight: 400; }
+.token-group-title small { color: #5b6474; font-size: 11px; font-weight: 400; }
 
 .token-chips {
     display: flex;
@@ -2079,7 +2079,7 @@ div.fixed-proposals { border: 0; border-top: 1px solid #edf0f4; border-radius: 0
 .quick-actions-compact .quick-arrow { display: none; }
 
 /* Notes inside buttons ("não editável", "campos preenchíveis") */
-.button-note, .menu-note { font-size: 11px; font-weight: 500; opacity: .8; }
+.button-note, .menu-note { font-size: 11px; font-weight: 500; }   /* no opacity: it dropped the note to 4.4:1 on orange */
 .button-note::before, .menu-note::before { content: "· "; }
 
 /* Condition chips in collapsible groups (Frota / Vision / Trackfuel) */

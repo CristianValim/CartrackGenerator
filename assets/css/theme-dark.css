@@ -299,6 +299,7 @@
 /* Status, action bar and pending items */
 
 [data-theme="dark"] .status { color: var(--dk-muted); }
+[data-theme="dark"] .action-bar .status:not([data-state]) { color: var(--dk-muted); }   /* the light grey rule outranked .status */
 [data-theme="dark"] .status[data-state="info"]    { border-color: #6d7f9e; background: #1e2530; color: #c3cfe2; }
 [data-theme="dark"] .status[data-state="success"] { border-color: #3fb07a; background: #15281f; color: #8fe0b4; }
 [data-theme="dark"] .status[data-state="warning"] { border-color: #d99532; background: #2e2414; color: #f3c37a; }
@@ -358,7 +359,7 @@
 [data-theme="dark"] .ct-toast { background: #e7e9ee; color: #1b1f25; }
 [data-theme="dark"] button.ct-toast-action { border-color: #c9531d; color: #a8400f; }
 [data-theme="dark"] button.ct-toast-action:hover { background: rgba(201, 83, 29, .12); }
-[data-theme="dark"] button.ct-toast-close { color: #5f6b7a; }
+[data-theme="dark"] button.ct-toast-close { color: #525d6b; }   /* 5.5:1 on the light toast */
 
 /* PDF preview */
 
@@ -376,12 +377,12 @@
 [data-theme="dark"] .service.service-fixed { background: var(--dk-surface); border-color: var(--dk-border); }
 [data-theme="dark"] .service-fixed-name,
 [data-theme="dark"] .service-fixed-prices { color: var(--dk-faint); }
-[data-theme="dark"] .service-fixed-tag { background: var(--dk-surface-3); color: var(--dk-faint); }
+[data-theme="dark"] .service-fixed-tag { background: var(--dk-surface-3); color: var(--dk-muted); }   /* faint was 4.4:1 here */
 
 /* Trackfuel in contracts */
 [data-theme="dark"] .trackfuel-field > span { color: var(--dk-faint); }
 [data-theme="dark"] .trackfuel-summary { background: var(--dk-surface-3); }
-[data-theme="dark"] .trackfuel-summary small { color: var(--dk-faint); }
+[data-theme="dark"] .trackfuel-summary small { color: var(--dk-muted); }   /* faint is 4.4:1 on surface-3 */
 
 /* 2.17.0: "Mais" menu, help, chips, history, pending state */
 [data-theme="dark"] .action-menu-list { border-color: var(--dk-border); background: var(--dk-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }

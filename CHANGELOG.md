@@ -2,6 +2,13 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.22.0 — BOTÕES LEGÍVEIS NO MODO ESCURO E CONTRASTE MÍNIMO EM TODO O PAINEL
+
+- **Modo escuro:** o botão de fechar e os separadores "Email (MiCRM)" / "WhatsApp" do painel de envio e o botão "Remover" dos contactos de emergência tinham texto escuro sobre fundo escuro (1,1:1); agora leem-se (6–8:1). O separador escolhido fica a laranja, como no modo claro. Também o "Confirmar" do aviso de viatura deixa de ficar ilegível.
+- A cor laranja dos botões principais passa a ser só o estilo por omissão: qualquer botão com estilo próprio (e o tema escuro) já não é pintado por cima. O "Confirmar" das confirmações normais fica com texto escuro sobre o laranja (6:1 em vez de 2,8:1).
+- **Contraste mínimo de 4,5:1** em textos cinzentos e secundários: separadores Propostas/Contratos/Definições, "Ainda não existem viaturas…", dica do seletor de documentos, "＋ sub-pontos", notas dentro dos botões ("não editável"), botão × do aviso com Desfazer, etiquetas das linhas fixas e resumo do Trackfuel no modo escuro, e a linha de estado sem tipo no modo escuro.
+- **Nenhum texto abaixo de 11 px:** as notas "(clica para inserir no cursor)" nos grupos de variáveis e nos envios fixos passam de 9 px para 11 px.
+
 ### VERSÃO 2.21.0 — DADOS QUE NÃO PASSAM DE UM CLIENTE PARA OUTRO
 
 - **Importar do CRM na proposta:** se a proposta aberta for de outro cliente (nome ou NIF diferentes), pergunta "Importar dados de X?" antes de mudar nada. Ao aceitar, nome, NIF, contacto e nº de viaturas passam a ser os do lead e aparece **Desfazer**; os serviços e preços ficam e o aviso pede para os rever. Ao abrir outro lead fora do separador Propostas, a pergunta espera até abrires Propostas.
