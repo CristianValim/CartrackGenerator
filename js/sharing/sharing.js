@@ -41,6 +41,12 @@
     // Open sheet state.
     let session = null;
 
+    // Sheet closed with edited text: kept (the fields stay filled) until
+    // another sheet is opened, so "Reabrir" brings it back as it was.
+    let closedSession = null;
+
+    const TEXT_FIELDS = ["shareSubject", "shareEmailText", "shareWhatsappText"];
+
     // Helpers
 
     const setStatus = (message, state = "info") => showStatus($("shareStatus"), message, state);
@@ -326,6 +332,7 @@
      * options.heading changes the sheet title.
      */
     async function open(source, channel, options = {}) {
+        closedSession = null;
         const [templates, ctx, waMode] = await Promise.all([Store.list(), buildContext(source), Store.whatsappMode()]);
 
         session = {
@@ -379,8 +386,60 @@
     }
 
     function close() {
+        const edited = Boolean(session) && Object.values(session.dirty).some(Boolean);
+
         $("shareSheet").hidden = true;
+        closedSession = edited ? session : null;
         session = null;
+
+        if (edited) {
+            root.CTToast?.show({
+                message: "Mensagem fechada. O texto editado fica guardado até abrires outra.",
+                actionLabel: "Reabrir",
+                onAction: reopen,
+                duration: 10000
+            });
+        }
+    }
+
+    // Shows the sheet that was closed with edited text, as it was.
+    function reopen() {
+        if (!closedSession || !$("shareSheet").hidden) return;
+
+        session = closedSession;
+        closedSession = null;
+
+        setChannel(session.channel);
+        setStatus("Texto recuperado. Revê-o antes de enviar.");
+        $("shareSheet").hidden = false;
+        $(session.channel === "whatsapp" ? "shareWhatsappText" : "shareEmailText").focus();
+    }
+
+    // "Repor texto do modelo" with undo: the edited texts come back as they were.
+    async function resetTexts() {
+        if (!session) return;
+
+        const before = {
+            values: Object.fromEntries(TEXT_FIELDS.map(id => [id, $(id).value])),
+            dirty: { ...session.dirty },
+            keptHidden: $("shareKeptHint").hidden
+        };
+        const changed = Object.values(before.dirty).some(Boolean);
+
+        await renderTexts({ force: true });
+
+        if (!changed) {
+            setStatus("O texto já é o do modelo.");
+            return;
+        }
+
+        root.CTToast?.undoable("Texto reposto a partir do modelo.", () => {
+            if (!session) return;
+            TEXT_FIELDS.forEach(id => { $(id).value = before.values[id]; });
+            session.dirty = before.dirty;
+            $("shareKeptHint").hidden = before.keptHidden;
+            setStatus("Texto editado reposto.");
+        });
     }
 
     async function onTemplateChange() {
@@ -828,14 +887,11 @@
         bind("shareTemplate", "change", onTemplateChange);
         bind("shareName", "input", () => renderTexts());
         bind("shareSalutation", "change", () => renderTexts());
-        bind("shareResetText", "click", async () => {
-            await renderTexts({ force: true });
-            setStatus("Texto reposto a partir do modelo.");
-        });
+        bind("shareResetText", "click", resetTexts);
         bind("shareSend", "click", send);
         bind("shareCopyEmail", "click", copyEmail);
 
-        ["shareSubject", "shareEmailText", "shareWhatsappText"].forEach(id =>
+        TEXT_FIELDS.forEach(id =>
             bind(id, "input", () => { if (session) session.dirty[id] = true; }));
 
         // Name also updates the suggested Sr./Sra. unless the user changed it.

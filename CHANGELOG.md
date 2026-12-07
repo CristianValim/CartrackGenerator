@@ -2,6 +2,15 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.25.0 — TEXTO DE ENVIO QUE NÃO SE PERDE E AVISOS QUE NÃO TAPAM OS BOTÕES
+
+- **Enviar, fechar com texto editado:** ao fechar (×, Esc ou clique fora) depois de editar o assunto ou o texto, aparece "Mensagem fechada…" com **Reabrir**, que volta a mostrar o envio exatamente como estava. O texto fica guardado até abrires outro envio.
+- **Repor texto do modelo** passa a ter **Desfazer** (volta o texto editado). Se o texto já for o do modelo, só o diz.
+- **Avisos com Desfazer:** ficam 10 segundos (eram 7) e a contagem pára enquanto o rato ou o foco do teclado estiverem no aviso, para o "Desfazer" não desaparecer debaixo do cursor.
+- Os avisos aparecem **por cima** da barra de ações (Gerar documento, Mais) e dos botões do envio, em vez de os taparem.
+- Leitores de ecrã: os avisos são lidos através de uma região sempre presente na página (antes podiam ser ignorados).
+- Corrigido: a mensagem de erro do histórico aparecia vazia.
+
 ### VERSÃO 2.24.0 — LISTAS QUE SE MOVEM EM VEZ DE SALTAR
 
 - **Serviços da proposta, viaturas e contactos de emergência do contrato e histórico:** ao acrescentar, remover ou reordenar, as linhas que ficam deslizam para o novo lugar e as novas aparecem com um esbatimento curto, em vez de a lista saltar de uma vez.
