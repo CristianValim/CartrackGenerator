@@ -172,7 +172,8 @@
                 // Focus the first invalid field.
                 const target = firstField || firstLine;
                 if (target) {
-                    target.scrollIntoView({ behavior: "smooth", block: "center" });
+                    const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+                    target.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
                     target.focus({ preventScroll: true });
                 }
                 return;

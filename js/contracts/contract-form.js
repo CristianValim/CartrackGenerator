@@ -11,13 +11,32 @@
     "use strict";
 
     const { $, transformInputValue } = root.CTUtils;
-    const { toUpperText, toUpperLive, normalizeCompanyName, formatPhone } = root.CTFormat;
+    const {
+        toUpperText, toUpperLive, normalizeCompanyName, formatPhone,
+        toPostalCodeLive, formatPostalCode
+    } = root.CTFormat;
 
     // Phone fields use "123 456 789".
     const PHONE_FIELDS = ["contractPhone"];
 
-    const normalizeField = (id, value) =>
-        PHONE_FIELDS.includes(id) ? formatPhone(toUpperText(value)) : toUpperText(value);
+    const normalizeField = (id, value) => {
+        if (id === "contractPostalCode") return formatPostalCode(value);
+        return PHONE_FIELDS.includes(id) ? formatPhone(toUpperText(value)) : toUpperText(value);
+    };
+
+    // Reformats the postal code keeping the caret after the same digit (the
+    // hyphen shifts the positions).
+    function maskPostalCode(input) {
+        const next = toPostalCodeLive(input.value);
+        if (input.value === next) return;
+
+        const digits = input.value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+        const caret = Math.min(digits > 4 ? digits + 1 : digits, next.length);
+
+        input.value = next;
+        input.setSelectionRange(caret, caret);
+    }
+
     const { KEYS } = root.CTStorage;
     const Vehicles = root.CTContractVehicles;
     const Conditions = root.CTContractConditions;
@@ -270,7 +289,8 @@
             if (!element) return;
 
             element.addEventListener("input", () => {
-                transformInputValue(element, toUpperLive);
+                if (id === "contractPostalCode") maskPostalCode(element);
+                else transformInputValue(element, toUpperLive);
                 saveInBackground();
             });
 

@@ -79,7 +79,25 @@
             : original;
     }
 
+    // Postal code while typing: digits only, 7 at most, hyphen added after the 4th.
+    const toPostalCodeLive = value =>
+        String(value ?? "")
+            .replace(/\D/g, "")
+            .slice(0, 7)
+            .replace(/^(\d{4})(?=\d)/, "$1-");
+
+    // "1111111" or "1111 111" -> "1111-111". Anything with letters or more than
+    // 7 digits is left as it is so nothing gets lost.
+    function formatPostalCode(value) {
+        const original = String(value ?? "").trim();
+        const fits = /^[\d\s–-]*$/.test(original) && original.replace(/\D/g, "").length <= 7;
+
+        return fits ? toPostalCodeLive(original) : original;
+    }
+
     root.CTFormat = {
+        toPostalCodeLive,
+        formatPostalCode,
         toUpperText,
         toUpperLive,
         normalizeCompanyName,

@@ -117,7 +117,8 @@
         const element = $(target) || $("contractVehicles");
         if (!element) return;
 
-        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        const calm = root.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        element.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
 
         const focusable = element.matches("input, select, textarea, button")
             ? element

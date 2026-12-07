@@ -1,0 +1,163 @@
+/* Motion: overlays, toast, menus, view changes and press feedback.
+   Loaded last. Elements are shown and hidden with [hidden] as before; the
+   transitions use @starting-style (entrance) and allow-discrete (exit), so no
+   script waits for them. */
+
+:root {
+    --ct-ease-out: cubic-bezier(.16, 1, .3, 1);
+    --ct-ease-in: cubic-bezier(.4, 0, 1, 1);
+}
+
+/* Dialogs, share sheet and PDF preview.
+   The base rule holds the entrance timing, [hidden] the (faster) exit. */
+
+.ct-modal-backdrop {
+    opacity: 1;
+    transition: opacity 200ms ease-out, display 200ms allow-discrete;
+}
+
+.ct-modal-backdrop[hidden] {
+    opacity: 0;
+    pointer-events: none;   /* a closing dialog never takes the next click */
+    transition-duration: 140ms;
+}
+
+.ct-confirm-modal,
+.ct-preview-modal,
+.share-sheet {
+    animation: none;
+    transition: transform 240ms var(--ct-ease-out);
+}
+
+.ct-modal-backdrop[hidden] > * {
+    transform: translateY(6px) scale(.98);
+    transition: transform 140ms var(--ct-ease-in);
+}
+
+/* The share sheet is opened from the action bar at the bottom: it comes up
+   from there and goes back down. */
+.share-sheet { transition-duration: 340ms; }
+
+.ct-modal-backdrop[hidden] > .share-sheet {
+    transform: translateY(30%);
+    transition-duration: 140ms;
+}
+
+@starting-style {
+    .ct-modal-backdrop:not([hidden]) { opacity: 0; }
+    .ct-modal-backdrop:not([hidden]) > * { transform: translateY(6px) scale(.98); }
+    .ct-modal-backdrop:not([hidden]) > .share-sheet { transform: translateY(30%); }
+}
+
+/* Undo toast */
+
+.ct-toast {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 180ms ease-out, transform 260ms var(--ct-ease-out), display 260ms allow-discrete;
+}
+
+.ct-toast[hidden] {
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition-duration: 140ms;
+    transition-timing-function: var(--ct-ease-in);
+}
+
+@starting-style {
+    .ct-toast:not([hidden]) { opacity: 0; transform: translateY(100%); }
+}
+
+/* "Mais" menu: grows out of its button, which sits below it */
+
+.action-menu-list {
+    opacity: 1;
+    transform: none;
+    transform-origin: bottom right;
+    transition: opacity 120ms ease-out, transform 180ms var(--ct-ease-out), display 180ms allow-discrete;
+}
+
+.action-menu-list[hidden] {
+    opacity: 0;
+    transform: scale(.96);
+    pointer-events: none;
+    transition-duration: 90ms;
+}
+
+@starting-style {
+    .action-menu-list:not([hidden]) { opacity: 0; transform: scale(.94); }
+}
+
+.action-menu-toggle .ct-icon { transition: transform 180ms var(--ct-ease-out); }
+
+/* View changes and help texts: opacity only, so nothing moves. The old view
+   leaves at once, so the new one starts half visible (never a blank panel). */
+
+#dashboardPanel,
+#proposalsPanel,
+#contractsPanel,
+#profileEditor,
+#shareTemplatesEditor,
+.help-more {
+    transition: opacity 160ms ease-out;
+}
+
+@starting-style {
+    #dashboardPanel:not([hidden]),
+    #proposalsPanel:not([hidden]),
+    #contractsPanel:not([hidden]),
+    #profileEditor:not([hidden]),
+    #shareTemplatesEditor:not([hidden]),
+    .help-more:not([hidden]) { opacity: .5; }
+}
+
+/* Press feedback. "scale" is separate from "transform", so it doesn't undo
+   the positioning of any button. */
+
+button:active:not(:disabled) { scale: .98; }
+
+/* Home shortcuts: the button stays put under the pointer, the arrow moves. */
+
+.quick-action:hover { transform: none; }
+.quick-arrow { transition: transform 180ms var(--ct-ease-out); }
+.quick-action:hover .quick-arrow { transform: translateX(3px); }
+
+/* Reduced motion: no movement; short fades stay so that what appears and
+   disappears is still noticeable. */
+
+@media (prefers-reduced-motion: reduce) {
+    .ct-modal-backdrop,
+    .ct-toast,
+    .action-menu-list {
+        transition: opacity 120ms linear, display 120ms allow-discrete !important;
+    }
+
+    /* No "display" here: the old view must leave at once. */
+    .help-more,
+    #dashboardPanel,
+    #proposalsPanel,
+    #contractsPanel,
+    #profileEditor,
+    #shareTemplatesEditor {
+        transition: opacity 120ms linear !important;
+    }
+
+    .ct-modal-backdrop > *,
+    .ct-modal-backdrop[hidden] > *,
+    .ct-toast,
+    .ct-toast[hidden],
+    .action-menu-list,
+    .action-menu-list[hidden],
+    .quick-action:hover .quick-arrow {
+        transform: none !important;
+    }
+
+    @starting-style {
+        .ct-modal-backdrop:not([hidden]) > *,
+        .ct-toast:not([hidden]),
+        .action-menu-list:not([hidden]) { transform: none !important; }
+    }
+
+    button:active:not(:disabled) { scale: 1; }
+}

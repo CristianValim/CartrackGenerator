@@ -2,6 +2,12 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.20.0 — ANIMAÇÕES DISCRETAS E CÓDIGO POSTAL AUTOMÁTICO
+
+- **Animações:** os diálogos, a pré-visualização, o painel de partilha, o aviso com "Desfazer" e o menu **Mais** surgem e saem suavemente; a mudança de vista e os textos de ajuda têm um esbatimento curto; os botões encolhem ligeiramente ao carregar e, no Início, a seta do atalho avança ao passar o rato.
+- **Movimento reduzido** (Windows com os efeitos de animação desligados): ficam apenas esbatimentos curtos e o salto para um campo em falta é imediato.
+- **Contratos, código postal:** só aceita algarismos enquanto escreves e põe o hífen sozinho (0000-000), com teclado numérico. Um valor guardado com letras ou com mais de 7 algarismos fica como está.
+
 ### VERSÃO 2.19.0 — INÍCIO COM O HISTÓRICO À VISTA, ATALHOS E TEXTOS MAIS CLAROS
 
 - **Início:** sai o cabeçalho "Workspace Cartrack / Automação documental"; os três atalhos (Nova proposta, Novo contrato, Mensagem) ficam numa linha e o **Histórico** começa logo abaixo (a meio do ecrã em vez de no fundo).
