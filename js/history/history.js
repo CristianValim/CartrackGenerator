@@ -164,6 +164,12 @@
             root.CTNavigation.go("proposals");
             root.CTProposalForm.setStatus(`Aberta do histórico: ${entry.client || "proposta"} (gerada a ${formatDate(entry.createdAt)}).`, "info");
         } else {
+            // Another client's contract: the session documents and the last
+            // ID read can't stay (they'd go into this client's package).
+            const sameClient = (current.state.contractData?.contractCompany || "") ===
+                (entry.state?.contractData?.contractCompany || "");
+            if (!sameClient) root.CTContracts.dropClientSession?.();
+
             await root.CTStorage.set({ [KEYS.CONTRACT_DATA]: entry.state?.contractData || {} });
             if (entry.leadId) await root.CTStorage.set({ [KEYS.CONTRACT_LEAD_ID]: entry.leadId });
             else await root.CTStorage.remove([KEYS.CONTRACT_LEAD_ID]);

@@ -257,13 +257,59 @@
         setStatus("Proposta limpa.");
     }
 
-    function applyCrmData(data) {
-        ["company", "nif", "contact", "vehicleCount"].forEach(key => {
-            $(key).value = key === "company" ? normalizeCompanyName(data[key]) : data[key];
+    const CRM_FIELDS = [
+        ["company", "nome"],
+        ["nif", "NIF"],
+        ["contact", "contacto"],
+        ["vehicleCount", "nº de viaturas"]
+    ];
+
+    const crmValue = (key, data) =>
+        String((key === "company" ? normalizeCompanyName(data[key] || "") : data[key]) ?? "").trim();
+
+    const comparable = value => root.CTUtils.stripAccents(value).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+    // Client fields as they are in the form.
+    const clientData = () => Object.fromEntries(CRM_FIELDS.map(([key]) => [key, $(key).value.trim()]));
+
+    // Does the form already hold a different client than this CRM lead?
+    function isOtherClient(data) {
+        const current = clientData();
+        const differs = key => current[key] && crmValue(key, data) && comparable(current[key]) !== comparable(crmValue(key, data));
+        return differs("company") || differs("nif");
+    }
+
+    /**
+     * CRM -> client fields. Same client (or empty form): fills only the empty
+     * fields, like the contract does; what was typed wins. replace: true (a
+     * different client, after confirming) writes all four, empty ones
+     * included, so nothing of the previous client is left.
+     * Returns { filled: [labels], different: [labels where the CRM differs] }.
+     */
+    function applyCrmData(data, { replace = false } = {}) {
+        const filled = [];
+        const different = [];
+
+        CRM_FIELDS.forEach(([key, label]) => {
+            const input = $(key);
+            const value = crmValue(key, data);
+
+            if (replace) {
+                input.value = value;
+                if (value) filled.push(label);
+            } else if (!input.value.trim()) {
+                if (!value) return;
+                input.value = value;
+                filled.push(label);
+            } else if (value && comparable(input.value) !== comparable(value)) {
+                different.push(label);
+            }
         });
 
         resetGreeting();
         applyFormMode();
+
+        return { filled, different };
     }
 
     // Marks invalid fields (red outline, aria-invalid) and clears the rest.
@@ -322,6 +368,8 @@
         clear,
         currentState,
         applyCrmData,
+        isOtherClient,
+        clientData,
         setStatus,
         markFields
     };

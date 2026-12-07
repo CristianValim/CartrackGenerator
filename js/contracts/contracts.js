@@ -139,6 +139,20 @@
         ["contractLocality", identity.locality, "localidade"]
     ].filter(Boolean);
 
+    // The client was cleared or replaced: the session documents and the last
+    // ID read are the previous client's and must not reach the next contract
+    // (package, private mode). Returns a function that puts them back.
+    function dropClientSession() {
+        const identity = lastIdentity;
+        const documents = root.CTDocumentAI?.detach?.() || null;
+        lastIdentity = null;
+
+        return () => {
+            lastIdentity = lastIdentity || identity;
+            root.CTDocumentAI?.reattach?.(documents);
+        };
+    }
+
     // Fills empty fields only. Returns the labels that were filled.
     function fillEmpty(fields) {
         return fields.filter(([id, value]) => {
@@ -288,8 +302,10 @@
 
             if (!confirmed) return { cancelled: true };
 
-            // Different client: nothing from the previous contract may stay (vehicles, contacts, IBAN…).
+            // Different client: nothing from the previous contract may stay
+            // (vehicles, contacts, IBAN, session documents…).
             await Form.clear();
+            dropClientSession();
             Object.assign(current, Form.getData());
         }
 
@@ -388,6 +404,7 @@
     // No confirmation: the toast offers "Desfazer" instead.
     async function clearContract() {
         const undo = await root.CTStorage.withUndo(() => Form.clear());
+        const putBackSession = dropClientSession();
 
         Form.setStatus("Dados do contrato limpos.", "info");
         Review.resetAttempted();
@@ -395,6 +412,7 @@
 
         root.CTToast.undoable("Dados do contrato limpos.", async () => {
             await undo();
+            putBackSession();
             await root.CTContracts.restore();
             Form.setStatus("Dados do contrato repostos.", "success");
         });
@@ -1038,7 +1056,7 @@
 
             const notes = [
                 pack.included.length
-                    ? `${pack.included.length} documento(s) juntos ao contrato.`
+                    ? `Documentos juntos ao contrato (${pack.included.length}): ${pack.included.join(", ")}.`
                     : "Não há documentos na sessão: o pacote tem só o contrato. Adiciona-os em \"Importar documentos do cliente\".",
                 ...pack.skipped.map(item => `${item.name}: não incluído (${item.reason}).`)
             ];
@@ -1289,6 +1307,8 @@
         init,
         // "Gerar de novo" from the history (same path as the button).
         generate: mode => generateContract(mode),
+        // Opening another client's contract from the history.
+        dropClientSession,
         restore: async () => {
             await Form.restore();
             applyTemplateView();

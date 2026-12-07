@@ -2,6 +2,13 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.21.0 — DADOS QUE NÃO PASSAM DE UM CLIENTE PARA OUTRO
+
+- **Importar do CRM na proposta:** se a proposta aberta for de outro cliente (nome ou NIF diferentes), pergunta "Importar dados de X?" antes de mudar nada. Ao aceitar, nome, NIF, contacto e nº de viaturas passam a ser os do lead e aparece **Desfazer**; os serviços e preços ficam e o aviso pede para os rever. Ao abrir outro lead fora do separador Propostas, a pergunta espera até abrires Propostas.
+- Mesmo cliente ou proposta vazia: o CRM só preenche os campos vazios e avisa do que é diferente (como nos contratos). Já não escreve valores vazios por cima.
+- **Contratos:** ao limpar os dados, ao substituir o contrato por uma proposta de outro cliente ou ao abrir do histórico o contrato de outro cliente, os documentos da sessão e o último documento de identificação lido saem da sessão (voltam com Desfazer). Assim o "Pacote do cliente" e o modo particular nunca usam documentos do cliente anterior.
+- O pacote do cliente lista os nomes dos documentos juntos ao contrato.
+
 ### VERSÃO 2.20.0 — ANIMAÇÕES DISCRETAS E CÓDIGO POSTAL AUTOMÁTICO
 
 - **Animações:** os diálogos, a pré-visualização, o painel de partilha, o aviso com "Desfazer" e o menu **Mais** surgem e saem suavemente; a mudança de vista e os textos de ajuda têm um esbatimento curto; os botões encolhem ligeiramente ao carregar e, no Início, a seta do atalho avança ao passar o rato.

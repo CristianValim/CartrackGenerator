@@ -29,12 +29,6 @@
             return false;
         }
 
-        Form.applyCrmData(data);
-
-        lastLeadId = id;
-        await root.CTStorage.set({ [root.CTStorage.KEYS.PROPOSAL_LEAD_ID]: id });
-        await Form.save();
-
         const missing = [
             ["nif", "NIF"],
             ["contact", "contacto"],
@@ -42,17 +36,81 @@
         ]
             .filter(([key]) => !data[key])
             .map(([, label]) => label);
+        const missingNote = missing.length ? "\nEm falta no CRM: " + missing.join(", ") + "." : "";
 
-        Form.setStatus(
-            "Importado do CRM." +
-            (missing.length ? " Em falta no CRM: " + missing.join(", ") + "." : ""),
-            missing.length ? "warning" : "success"
-        );
+        // The form holds another client: ask before touching anything. The
+        // question only shows on the Propostas view; elsewhere it waits until
+        // the view is opened.
+        if (Form.isOtherClient(data)) {
+            if (silent && root.CTNavigation.current() !== "proposals") return false;
+
+            const current = Form.clientData();
+            const newClient = root.CTFormat.normalizeCompanyName(data.company || "") || (data.nif ? `NIF ${data.nif}` : "este lead");
+            const confirmed = await root.CTDialog.confirm({
+                title: `Importar dados de ${newClient}?`,
+                message: `A proposta aberta é de ${current.company || `NIF ${current.nif}`}. ` +
+                    `Nome, NIF, contacto e nº de viaturas passam a ser os de ${newClient} (CRM). ` +
+                    "Os serviços e preços ficam como estão. Podes desfazer a seguir.",
+                confirmLabel: "Importar",
+                cancelLabel: "Manter a proposta"
+            });
+
+            // Either way, don't ask again for this lead.
+            lastLeadId = id;
+
+            if (!confirmed) {
+                Form.setStatus(`Mantive a proposta de ${current.company || `NIF ${current.nif}`}. Para usar o lead aberto, carrega em "Importar dados do CRM".`, "info");
+                return false;
+            }
+
+            // Saved first so "Desfazer" goes back to what was on screen (the
+            // autosave of the last keystrokes may still be pending).
+            await Form.save();
+            const undo = await root.CTStorage.withUndo(async () => {
+                Form.applyCrmData(data, { replace: true });
+                await root.CTStorage.set({ [root.CTStorage.KEYS.PROPOSAL_LEAD_ID]: id });
+                await Form.save();
+            });
+
+            Form.markFields([]);
+            Form.setStatus(`Importado do CRM: ${newClient}. Revê os serviços e preços, são os da proposta anterior.` + missingNote, "warning");
+
+            root.CTToast.undoable(`Dados de ${newClient} importados.`, async () => {
+                await undo();
+                await restore();
+                lastLeadId = id;
+                Form.setStatus(`Proposta de ${current.company || `NIF ${current.nif}`} reposta.`, "success");
+            });
+
+            return true;
+        }
+
+        // Same client or empty form: fill only the empty fields.
+        const { filled, different } = Form.applyCrmData(data);
+
+        lastLeadId = id;
+        await root.CTStorage.set({ [root.CTStorage.KEYS.PROPOSAL_LEAD_ID]: id });
+        await Form.save();
+
+        // Silent check of the same lead with nothing new: no message.
+        if (silent && !filled.length && !different.length) return true;
+
+        const lines = [
+            filled.length
+                ? `Importado do CRM: ${filled.join(", ")}.`
+                : "Os campos que o CRM tem já estavam preenchidos: nada foi alterado.",
+            ...(different.length
+                ? [`Mantive o que já estava na proposta (${different.join(", ")}), diferente do CRM: confirma.`]
+                : [])
+        ];
+
+        Form.setStatus(lines.join("\n") + missingNote, different.length || missing.length ? "warning" : "success");
 
         return true;
     }
 
-    // Auto-import when a different lead page is opened.
+    // Auto-import when a different lead page is opened (and when the
+    // Propostas view is opened, for a question that had to wait).
     function autoImport() {
         clearTimeout(autoImportTimer);
 
@@ -274,6 +332,8 @@
         $("proposalToContract")?.addEventListener("click", createContract);
 
         root.CTCrm.onTabChange(autoImport);
+        // A question about another client waits for this view.
+        root.CTNavigation.onEnter("proposals", autoImport);
     }
 
     async function restore() {

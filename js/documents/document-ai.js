@@ -160,6 +160,31 @@
         setStatus("Documentos removidos da sessão.");
     }
 
+    // The contract's client was cleared or replaced: the session files belong
+    // to the previous client. Takes them out and returns them so "Desfazer"
+    // can put them back (null when there were none).
+    function detach() {
+        if (!selectedFiles.length) return null;
+
+        const saved = { files: selectedFiles, states: new Map(documentStates) };
+        clear();
+        setStatus("Os documentos do cliente anterior saíram da sessão.");
+
+        return saved;
+    }
+
+    function reattach(saved) {
+        if (!saved?.files?.length) return;
+
+        selectedFiles = [...saved.files, ...selectedFiles.filter(file => !saved.files.includes(file))];
+        saved.states.forEach((state, file) => documentStates.set(file, state));
+
+        syncFileInput();
+        renderList();
+        updateSelectionStatus();
+        setStatus(`${saved.files.length} documento(s) repostos na sessão.`);
+    }
+
     // Per-type handlers. Each one parses the text, emits its event, waits for
     // contracts to apply the data and returns the card's final state:
     // { status, label, error?, notes? }
@@ -558,6 +583,8 @@
         // Same as the button.
         analyze: analyzeAll,
         clear,
+        detach,
+        reattach,
         // Session files in list order, with the detected type once analysed.
         files: () => selectedFiles.map(file => ({ file, kind: stateOf(file).kind || null }))
     };
