@@ -282,7 +282,8 @@
                 message: `O contrato tem dados de ${current.contractCompany}. ` +
                     "Os dados atuais (cliente, viaturas, contactos e condições) vão ser apagados " +
                     `e substituídos pelos da proposta de ${company}.`,
-                confirmLabel: "Substituir"
+                confirmLabel: "Substituir",
+                danger: true
             });
 
             if (!confirmed) return { cancelled: true };
@@ -384,19 +385,19 @@
         }
     }
 
+    // No confirmation: the toast offers "Desfazer" instead.
     async function clearContract() {
-        const confirmed = await root.CTDialog.confirm({
-            title: "Limpar dados do contrato?",
-            message: "Tens a certeza de que pretendes limpar todos os dados do contrato? Esta ação não pode ser anulada.",
-            confirmLabel: "Limpar dados"
-        });
+        const undo = await root.CTStorage.withUndo(() => Form.clear());
 
-        if (!confirmed) return;
-
-        await Form.clear();
         Form.setStatus("Dados do contrato limpos.", "info");
         Review.resetAttempted();
         Review.schedule(0);
+
+        root.CTToast.undoable("Dados do contrato limpos.", async () => {
+            await undo();
+            await root.CTContracts.restore();
+            Form.setStatus("Dados do contrato repostos.", "success");
+        });
     }
 
     // PDF generation
@@ -975,12 +976,13 @@
             const { errors, warnings, issues } = root.CTContractValidation.checkContract(values);
 
             if (errors.length) {
-                Form.setStatus("Não é possível gerar o contrato:\n" + bulletList(errors), "error");
+                // Short message: the full list is one click away in the bar
+                // (kept closed so the form stays visible). Jump to the first error.
+                Form.setStatus(errors.length === 1
+                    ? "Não é possível gerar: falta 1 campo. Vê a lista acima."
+                    : `Não é possível gerar: faltam ${errors.length} campos. Vê a lista acima.`, "error");
 
-                // Open the pending list at the first error.
                 await Review.now();
-                const list = $("contractIssueList");
-                if (list?.hidden) $("contractIssuesToggle")?.click();
                 Review.reveal(issues.find(issue => issue.level === "error" && issue.target)?.target);
                 return;
             }

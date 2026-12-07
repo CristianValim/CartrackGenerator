@@ -15,8 +15,9 @@ body {
 :root {
     --ct-orange: #f47735;
     --ct-orange-hover: #e96825;
-    --ct-orange-dark: #c9531d;
+    --ct-orange-dark: #b2461a;
     --ct-orange-soft: #fff1e8;
+    --ct-on-orange: #241a14;   /* text on the orange buttons (AA) */
     --ct-orange-border: #f5c5a8;
     --ct-ink: #26313b;
 }
@@ -388,7 +389,7 @@ main { padding: 13px; }
     font-size: 22px;
     letter-spacing: -.5px;
 }
-.dashboard-heading p { margin: 0; color: #68758a; font-size: 12px; }
+.dashboard-heading p { margin: 0; color: #5b6474; font-size: 12px; }
 
 .quick-actions { display: grid; gap: 10px; margin-bottom: 14px; }
 .quick-action {
@@ -424,7 +425,7 @@ main { padding: 13px; }
 .contract-icon { color: #17785c; background: #eaf7f1; }
 .quick-action strong, .quick-action small { display: block; }
 .quick-action strong { margin-bottom: 4px; font-size: 13px; }
-.quick-action small { color: #718096; font-size: 10px; font-weight: 400; line-height: 1.4; }
+.quick-action small { color: #5b6474; font-size: 10px; font-weight: 400; line-height: 1.4; }
 .quick-arrow { color: #8794a9; font-size: 19px; }
 
 .dashboard-status { padding: 13px; }
@@ -436,7 +437,7 @@ main { padding: 13px; }
     margin-bottom: 10px;
 }
 .section-heading h2 { margin: 0 0 4px; color: #26344c; font-size: 13px; }
-.section-heading p { margin: 0; color: #7a8799; font-size: 10px; line-height: 1.4; }
+.section-heading p { margin: 0; color: #5b6474; font-size: 10px; line-height: 1.4; }
 .local-pill {
     display: inline-flex;
     align-items: center;
@@ -498,13 +499,13 @@ header { border-top-color: var(--ct-orange); border-bottom-color: var(--ct-orang
 .sub, .eyebrow, .panel h2 { color: var(--ct-orange-dark); }
 /* Primary (orange) button. Buttons with their own style are excluded,
    otherwise e.g. "×" and "Remover" ended up red on orange. */
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete) { background: var(--ct-orange); }
+button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete) { background: var(--ct-orange); color: var(--ct-on-orange); }
 button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete):hover { background: var(--ct-orange-hover); }
 button.secondary { background: #f3e8e1; color: #633b27; }
 button.secondary:hover { background: #f0ddd0; }
 input:focus, select:focus, textarea:focus,
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 2px solid var(--ct-orange);
+    outline: 2px solid var(--ct-orange-dark);
     outline-offset: 2px;
     border-color: var(--ct-orange);
 }

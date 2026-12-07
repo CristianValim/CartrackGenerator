@@ -205,19 +205,21 @@
         }
     }
 
+    // No confirmation: the toast offers "Desfazer" instead.
     async function clearProposal() {
-        const confirmed = await root.CTDialog.confirm({
-            title: "Limpar a proposta?",
-            message: "Os dados do cliente e as linhas de serviço desta proposta vão ser apagados. Esta ação não pode ser anulada.",
-            confirmLabel: "Limpar proposta"
-        });
-
-        if (!confirmed) return;
+        const previousLeadId = lastLeadId;
+        const undo = await root.CTStorage.withUndo(() => Form.clear());
 
         lastLeadId = null;
-        await Form.clear();
         Form.markFields([]);
         Form.setStatus("Proposta limpa.", "info");
+
+        root.CTToast.undoable("Proposta limpa.", async () => {
+            await undo();
+            await restore();
+            lastLeadId = lastLeadId || previousLeadId;
+            Form.setStatus("Proposta reposta.", "success");
+        });
     }
 
     // Proposal -> contract. Sent as an event (proposals doesn't depend on

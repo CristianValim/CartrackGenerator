@@ -8,9 +8,10 @@
 
     /**
      * Resolves true on confirm, false on cancel / Escape / backdrop click.
-     * options: { title, message, confirmLabel, cancelLabel }
+     * options: { title, message, confirmLabel, cancelLabel, danger }
+     * danger: true for actions that lose data (red button and icon).
      */
-    function confirm({ title, message, confirmLabel = "Confirmar", cancelLabel = "Cancelar" }) {
+    function confirm({ title, message, confirmLabel = "Confirmar", cancelLabel = "Cancelar", danger = false }) {
         const modal = $("ctConfirmModal");
         const confirmButton = $("ctConfirmOk");
         const cancelButton = $("ctConfirmCancel");
@@ -24,6 +25,7 @@
         $("ctConfirmText").textContent = message;
         confirmButton.textContent = confirmLabel;
         cancelButton.textContent = cancelLabel;
+        modal.dataset.tone = danger ? "danger" : "default";
 
         const previousFocus = document.activeElement;
 

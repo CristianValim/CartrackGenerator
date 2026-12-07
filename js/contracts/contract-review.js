@@ -158,9 +158,10 @@
             badge.hidden = false;
             const pending = errors && !attempted;
             badge.dataset.state = pending ? "pending" : errors ? "error" : warnings ? "warning" : "ok";
-            badge.textContent = pending
-                ? (errors === 1 ? "falta 1" : `faltam ${errors}`)
-                : errors || warnings ? countText(errors, warnings) : "✓";
+            // Same words before and after a try ("faltam N"); only the colour changes.
+            badge.textContent = errors
+                ? (errors === 1 ? "falta 1" : `faltam ${errors}`) + (warnings ? ` · ${plural(warnings, "aviso", "avisos")}` : "")
+                : warnings ? plural(warnings, "aviso", "avisos") : "✓";
             badge.title = errors || warnings
                 ? `${SECTION_LABELS[key]}: ${countText(errors, warnings)}`
                 : `${SECTION_LABELS[key]}: completo`;
@@ -179,9 +180,9 @@
         toggle.dataset.state = pending ? "pending" : errors ? "error" : warnings ? "warning" : "ok";
         toggle.textContent = !issues.length
             ? "✓ Pronto a gerar"
-            : pending
+            : errors
                 ? pendingText(errors, warnings)
-                : `${countText(errors, warnings)} por rever`;
+                : `${plural(warnings, "aviso", "avisos")} por rever`;
         toggle.disabled = !issues.length;
 
         if (!issues.length) {

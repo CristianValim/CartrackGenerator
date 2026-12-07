@@ -41,6 +41,27 @@
 
         remove: keys => area().remove(keys),
 
+        // Runs change() and returns a function that puts back every key it
+        // changed, added or removed (used by the "Desfazer" toasts).
+        async withUndo(change) {
+            const before = await area().get(null);
+            await change();
+            const after = await area().get(null);
+
+            const restoreValues = {};
+            const added = [];
+            new Set([...Object.keys(before), ...Object.keys(after)]).forEach(key => {
+                if (JSON.stringify(before[key]) === JSON.stringify(after[key])) return;
+                if (key in before) restoreValues[key] = before[key];
+                else added.push(key);
+            });
+
+            return async () => {
+                if (added.length) await area().remove(added);
+                if (Object.keys(restoreValues).length) await area().set(restoreValues);
+            };
+        },
+
         async getValue(key, fallback = undefined) {
             const result = await area().get(key);
             return result[key] ?? fallback;

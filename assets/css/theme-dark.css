@@ -400,3 +400,9 @@
 [data-theme="dark"] .history-type[data-type="contrato"] { background: #15281f; color: #8fe0b4; }
 [data-theme="dark"] .history-actions button.history-delete { border-color: #a8443d; color: #ff9b92; }
 [data-theme="dark"] .history-actions button.history-delete:hover { background: #d9534a; color: #fff; }
+
+/* 2.18.0 */
+[data-theme="dark"] .issue-list li[data-level="warning"] button.issue-item { color: var(--dk-muted); }
+[data-theme="dark"] #ctConfirmModal[data-tone="danger"] .ct-confirm-icon { background: #321a19; color: #ff9b92; }
+[data-theme="dark"] #ctConfirmModal[data-tone="danger"] #ctConfirmOk { border-color: #e0574b; background: #c0392b; color: #fff; }
+[data-theme="dark"] #ctConfirmModal[data-tone="danger"] #ctConfirmOk:hover { background: #a93226; }

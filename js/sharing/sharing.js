@@ -583,7 +583,55 @@
             ? (template.modified ? "Modelo predefinido, com alterações tuas." : "Modelo predefinido.")
             : "Modelo criado por ti.";
 
-        editStatus("As alterações ao texto só ficam guardadas ao carregar em \"Guardar modelo\".");
+        editStatus("As alterações ficam guardadas automaticamente.");
+    }
+
+    // Autosave: like the rest of the panel, edits are saved while typing
+    // (built-ins keep only the differences, so "Repor predefinido" still works).
+
+    let editorTimer = null;
+    let editorPending = null;   // { id, fields } not yet written
+
+    function scheduleEditorSave() {
+        const id = $("shareEditSelect").value;
+        if (!id) return;
+        editorPending = { id, fields: editorFields() };
+        clearTimeout(editorTimer);
+        editorTimer = setTimeout(() => flushEditor(), 500);
+    }
+
+    // Writes the pending edit now (before switching template, leaving or "Guardar").
+    async function flushEditor({ quiet = false } = {}) {
+        clearTimeout(editorTimer);
+        const pending = editorPending;
+        editorPending = null;
+        if (!pending) return false;
+
+        await Store.save(pending.id, pending.fields);
+        await refreshEditorList(pending.id);
+        if (!quiet) editStatus("Alterações guardadas automaticamente.", "success");
+        return true;
+    }
+
+    // Updates the list labels ("• alterado") and buttons without touching the
+    // fields being edited.
+    async function refreshEditorList(id) {
+        editorTemplates = await Store.list();
+        const select = $("shareEditSelect");
+        const current = select.value;
+        fillTemplateSelect(select, editorTemplates.map(template => ({
+            ...template,
+            name: template.name + (template.modified ? " • alterado" : "") + (template.builtIn ? "" : " • teu")
+        })), null);
+        select.value = current;
+
+        if (current !== id) return;
+        const template = editorTemplates.find(t => t.id === id);
+        if (!template) return;
+        $("shareEditReset").hidden = !(template.builtIn && template.modified);
+        $("shareEditKind").textContent = template.builtIn
+            ? (template.modified ? "Modelo predefinido, com alterações tuas." : "Modelo predefinido.")
+            : "Modelo criado por ti.";
     }
 
     const editorFields = () => ({
@@ -604,6 +652,8 @@
             return;
         }
 
+        editorPending = null;
+        clearTimeout(editorTimer);
         await Store.save(id, editorFields());
         await loadEditor(id);
         editStatus("Modelo guardado.", "success");
@@ -614,7 +664,8 @@
         const confirmed = await root.CTDialog.confirm({
             title: "Repor o modelo predefinido?",
             message: "As tuas alterações a este modelo vão ser apagadas.",
-            confirmLabel: "Repor"
+            confirmLabel: "Repor",
+            danger: true
         });
         if (!confirmed) return;
 
@@ -628,7 +679,8 @@
         const confirmed = await root.CTDialog.confirm({
             title: "Eliminar o modelo?",
             message: "Este modelo criado por ti vai ser apagado.",
-            confirmLabel: "Eliminar"
+            confirmLabel: "Eliminar",
+            danger: true
         });
         if (!confirmed) return;
 
@@ -649,7 +701,7 @@
         await loadEditor(id);
         $("shareEditName").focus();
         $("shareEditName").select();
-        editStatus("Modelo criado. Escreve o texto e carrega em \"Guardar modelo\".", "success");
+        editStatus("Modelo criado. Escreve o texto: fica guardado automaticamente.", "success");
     }
 
     let signatureTimer = null;
@@ -720,7 +772,21 @@
         });
         bind("shareSalutation", "change", () => { if (session) session.titleTouched = true; });
 
-        bind("shareEditSelect", "change", showEditorTemplate);
+        // The pending edit belongs to the template that was showing: save it
+        // before the fields are replaced by the new one.
+        bind("shareEditSelect", "change", async () => {
+            await flushEditor({ quiet: true });
+            showEditorTemplate();
+        });
+        ["shareEditName", "shareEditSubject", "shareEditEmail", "shareEditWhatsapp"].forEach(id =>
+            bind(id, "input", scheduleEditorSave));
+        ["shareEditCategory", "shareEditAttachment"].forEach(id =>
+            bind(id, "change", scheduleEditorSave));
+        // Leaving Config or closing the panel never loses a pending edit.
+        document.addEventListener("visibilitychange", () => { if (document.hidden) flushEditor({ quiet: true }); });
+        window.addEventListener("pagehide", () => flushEditor({ quiet: true }));
+        document.querySelectorAll(".main-tab").forEach(tab =>
+            tab.addEventListener("click", () => flushEditor({ quiet: true })));
         bind("shareEditSave", "click", saveEditor);
         bind("shareEditReset", "click", resetEditor);
         bind("shareEditDelete", "click", deleteEditor);

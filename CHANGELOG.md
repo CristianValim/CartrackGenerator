@@ -2,6 +2,16 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.18.0 — NADA SE PERDE SEM AVISO E BOTÕES MAIS LEGÍVEIS
+
+- **Modelos de mensagem (Config.) guardados automaticamente** enquanto escreves, como o resto do painel: mudar de separador, de modelo ou fechar o painel já não faz perder o texto editado. "Repor predefinido" continua a apagar as alterações a um modelo predefinido; "Guardar modelo" continua a funcionar.
+- **Limpar proposta, Limpar dados do contrato e Apagar do histórico deixam de pedir confirmação** e mostram um aviso com **Desfazer** (repõe exatamente o que estava guardado).
+- Confirmações que fazem perder dados (Repor ou Eliminar modelo, Substituir o contrato ou a proposta aberta) com botão e ícone vermelhos; as restantes continuam laranja.
+- Botões laranja com texto escuro (contraste 6,1:1 em vez de 2,8:1) e contorno de foco num laranja mais escuro. Textos cinzentos secundários e o laranja dos títulos mais escuros no tema claro (todos acima de 4,5:1).
+- Contratos: quando gerar falha, a lista de pendentes fica fechada (abre com um clique, no máximo 30% da altura), a mensagem passa a "Não é possível gerar: faltam N campos" e o cursor vai para o primeiro campo em falta. A barra passa de ~315 px para ~126 px. Os avisos aparecem mais discretos que os erros.
+- Contagens com as mesmas palavras antes e depois de tentar gerar ("Faltam N campos · N avisos", "faltam N" nas secções); só a cor muda.
+- Histórico: um nome de cliente muito comprido fica cortado com "…" em vez de alargar o painel e esconder os botões.
+
 ### VERSÃO 2.17.0 — HISTÓRICO DE DOCUMENTOS E PAINEL MAIS ARRUMADO
 
 - **Histórico** no Início (substitui o bloco "Área de trabalho"): cada proposta Word ou contrato PDF gerado fica guardado (chave nova `history` no armazenamento local, no máximo 100 entradas) com o tipo, o modelo, o cliente, o NIF, o n.º de viaturas, a data/hora, o lead do CRM e o formulário completo nesse momento (o ficheiro gerado não é guardado). Pesquisa por cliente ou NIF. Em cada entrada: **Abrir** (repõe o formulário e abre a vista certa; pergunta antes se isso substituir dados que ainda não foram gerados), **Gerar de novo** e **Apagar** (com confirmação). Gerar de novo o mesmo formulário só atualiza a data da entrada. Nenhuma chave existente foi alterada.

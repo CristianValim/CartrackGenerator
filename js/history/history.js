@@ -146,7 +146,8 @@
                     " ainda não foi gerad" + (entry.type === "proposta" ? "a" : "o") +
                     " e vai ser substituíd" + (entry.type === "proposta" ? "a" : "o") +
                     ` pel${entry.type === "proposta" ? "a" : "o"} de ${entry.client || "(sem nome)"}. Esta ação não pode ser anulada.`,
-                confirmLabel: regenerate ? "Substituir e gerar" : "Substituir"
+                confirmLabel: regenerate ? "Substituir e gerar" : "Substituir",
+                danger: true
             });
 
             if (!confirmed) return false;
@@ -182,15 +183,24 @@
         else await root.CTContracts.generate(entry.editable ? "editable" : "compressed");
     }
 
-    async function confirmRemove(entry) {
-        const confirmed = await root.CTDialog.confirm({
-            title: "Apagar do histórico?",
-            message: `${TYPE_LABELS[entry.type] || "Documento"} de ${entry.client || "(sem nome)"}, gerad${entry.type === "proposta" ? "a" : "o"} a ${formatDate(entry.createdAt)}. ` +
-                "O ficheiro já descarregado não é apagado. Esta ação não pode ser anulada.",
-            confirmLabel: "Apagar"
+    // Puts a deleted entry back where it was ("Desfazer").
+    function restoreEntry(entry, index) {
+        return serial(async () => {
+            const entries = (await list()).filter(item => item.id !== entry.id);
+            entries.splice(Math.min(index, entries.length), 0, entry);
+            await root.CTStorage.set({ [KEY]: entries.slice(0, MAX_ENTRIES) });
         });
+    }
 
-        if (confirmed) await removeEntry(entry.id);
+    // No confirmation: the toast offers "Desfazer" instead. The downloaded
+    // file itself is never touched.
+    async function confirmRemove(entry) {
+        const index = (await list()).findIndex(item => item.id === entry.id);
+        await removeEntry(entry.id);
+
+        const label = TYPE_LABELS[entry.type] || "Documento";
+        root.CTToast.undoable(`${label} de ${entry.client || "(sem nome)"} apagad${entry.type === "proposta" ? "a" : "o"} do histórico.`,
+            () => restoreEntry(entry, Math.max(index, 0)));
     }
 
     // Início list
