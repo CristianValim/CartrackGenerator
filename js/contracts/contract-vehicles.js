@@ -419,8 +419,11 @@
             refreshWarning(warning, vehicle, field);
 
             // Brand/model typed by hand: suggest a type if none was picked yet.
+            // "change" fires before Tab moves the focus, so redraw only after the
+            // focus has moved and put it back on the same field of the same card
+            // (otherwise the caret is lost and the next field typed goes nowhere).
             if ((field === "marca" || field === "modelo") && suggestType(vehicle)) {
-                render();
+                setTimeout(renderKeepingFocus, 0);
                 onChange();
             }
         });
@@ -835,6 +838,33 @@
         target.scrollIntoView({ behavior: "smooth", block: "center" });
         focusable?.focus({ preventScroll: true });
         return true;
+    }
+
+    // Redraws the cards and gives the focus back to the field that had it
+    // (same vehicle via data-vehicle-id, same field via data-field), with the
+    // caret where it was.
+    function renderKeepingFocus() {
+        const active = document.activeElement;
+        const host = $("contractVehicles");
+        const card = active && host?.contains(active) ? active.closest("[data-vehicle-id]") : null;
+        const vehicleId = card?.dataset.vehicleId;
+        const field = active?.dataset?.field;
+        let start = null;
+        let end = null;
+
+        try { start = active.selectionStart; end = active.selectionEnd; } catch (_) { /* no selection support */ }
+
+        render();
+
+        if (!vehicleId || !field) return;
+
+        const next = host.querySelector(`[data-vehicle-id="${CSS.escape(vehicleId)}"] [data-field="${CSS.escape(field)}"]`);
+        if (!next || !next.matches("input, select, textarea")) return;
+
+        next.focus({ preventScroll: true });
+        if (start !== null && typeof next.setSelectionRange === "function") {
+            try { next.setSelectionRange(start, end); } catch (_) { /* no selection support */ }
+        }
     }
 
     function render() {

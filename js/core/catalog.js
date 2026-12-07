@@ -35,9 +35,19 @@
         })
     });
 
+    // Cartrack figures in the "A Cartrack é uma empresa líder…" paragraph of
+    // every Word proposal. The generator writes them into the document, so the
+    // three templates can't drift apart: change them here only.
+    const COMPANY_STATS = Object.freeze({
+        countries: "24",
+        vehiclesWorld: "2.100.000",
+        vehiclesPortugal: "90.000",
+        clientsPortugal: "12.000"
+    });
+
     // "18,00" -> "18,00 €" (Word proposals)
     const euro = value => `${value} €`;
 
-    root.CTCatalog = Object.freeze({ VISION, TRACKFUEL, euro });
+    root.CTCatalog = Object.freeze({ VISION, TRACKFUEL, COMPANY_STATS, euro });
 
 })(globalThis);

@@ -64,8 +64,11 @@
         element.dataset.state = state;
     }
 
-    // Strip characters that aren't allowed in file names.
-    const safeFileName = value => String(value || "").replace(/[\\/:*?"<>|]/g, "_");
+    // Strip characters that aren't allowed in file names, and trailing dots and
+    // spaces (Windows drops them; "Lda." would give "Lda..docx").
+    const safeFileName = value => String(value || "")
+        .replace(/[\\/:*?"<>|]/g, "_")
+        .replace(/[.\s]+$/, "");
 
     // First and last name only, for file names:
     // "KAÍKE EDGARD AZEVEDO PRADO" -> "KAÍKE PRADO".

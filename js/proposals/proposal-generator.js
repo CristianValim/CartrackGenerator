@@ -269,6 +269,165 @@
         }
     }
 
+    // Long names on the cover
+
+    const EMU_PER_PT = 12700;
+    const A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
+    // Calibri (the templates' body font) advance widths in 1/1000 em. Accented
+    // letters use their base letter; anything else counts as 550.
+    const CALIBRI_WIDTHS = (() => {
+        const table = { " ": 226, "!": 326, "\"": 401, "#": 498, "$": 507, "%": 715, "&": 682, "'": 221,
+            "(": 303, ")": 303, "*": 498, "+": 498, ",": 250, "-": 306, ".": 252, "/": 386, ":": 268,
+            ";": 268, "?": 463, "@": 894, "º": 350, "ª": 350 };
+        const upper = [579, 544, 533, 615, 488, 459, 631, 623, 252, 319, 520, 420, 855, 646, 662, 517, 673, 543, 459, 487, 642, 567, 890, 519, 487, 468];
+        const lower = [479, 525, 423, 525, 498, 305, 471, 525, 229, 239, 455, 229, 799, 525, 527, 525, 525, 349, 391, 335, 525, 452, 715, 433, 453, 395];
+        for (let i = 0; i < 26; i++) {
+            table[String.fromCharCode(65 + i)] = upper[i];
+            table[String.fromCharCode(97 + i)] = lower[i];
+        }
+        for (let d = 0; d < 10; d++) table[String(d)] = 507;
+        return table;
+    })();
+
+    // Estimated width in points of a line of bold Calibri (bold is ~5% wider).
+    function textWidthPt(text, sizePt) {
+        const units = [...String(text).normalize("NFD").replace(/[̀-ͯ]/g, "")]
+            .reduce((sum, ch) => sum + (CALIBRI_WIDTHS[ch] ?? 550), 0);
+        return units / 1000 * sizePt * 1.05;
+    }
+
+    // VML fallback (<v:shape style="…">) of a DrawingML text box, if any.
+    function vmlShapeOf(anchor) {
+        let node = anchor;
+        while (node && node.localName !== "AlternateContent") node = node.parentNode;
+        if (!node) return null;
+
+        const fallback = [...node.children].find(x => x.localName === "Fallback");
+        return fallback
+            ? [...fallback.getElementsByTagName("*")].find(x => x.localName === "shape" && x.getAttribute("style")) || null
+            : null;
+    }
+
+    // Adds points to a VML style property ("height:28.45pt", "margin-top:238.25pt").
+    function bumpVmlStyle(shape, property, deltaPt) {
+        if (!shape) return;
+        const pattern = new RegExp(`(^|;)(${property}:)(-?[\\d.]+)pt`);
+        const style = shape.getAttribute("style");
+        if (!pattern.test(style)) return;
+        shape.setAttribute("style", style.replace(pattern, (_, sep, prop, value) =>
+            `${sep}${prop}${Math.round((Number(value) + deltaPt) * 100) / 100}pt`));
+    }
+
+    const posV = anchor => anchor
+        .getElementsByTagNameNS(WP, "positionV")[0]
+        ?.getElementsByTagNameNS(WP, "posOffset")[0] || null;
+
+    // Body paragraph (w:p) an element sits in.
+    function parentParagraph(node) {
+        let n = node?.parentNode;
+        while (n && !(n.namespaceURI === W && n.localName === "p")) n = n.parentNode;
+        return n || null;
+    }
+
+    // Grows a cover row (the box and the label box at the same height) and moves
+    // the cover boxes below it down by the same amount.
+    function growCoverRow(doc, anchor, deltaEmu) {
+        const top = Number(posV(anchor)?.textContent);
+        const paragraph = parentParagraph(anchor);
+        const deltaPt = deltaEmu / EMU_PER_PT;
+
+        [...doc.getElementsByTagNameNS(WP, "anchor")].forEach(other => {
+            const name = other.getElementsByTagNameNS(WP, "docPr")[0]?.getAttribute("name") || "";
+            const offset = posV(other);
+            if (!/^Text Box/.test(name) || !offset) return;
+            if (paragraph && parentParagraph(other) !== paragraph) return;
+
+            const value = Number(offset.textContent);
+
+            if (value === top) {
+                const extent = other.getElementsByTagNameNS(WP, "extent")[0];
+                const ext = other.getElementsByTagNameNS(A, "xfrm")[0]?.getElementsByTagNameNS(A, "ext")[0];
+                [extent, ext].forEach(el => el?.setAttribute("cy", String(Number(el.getAttribute("cy")) + deltaEmu)));
+                bumpVmlStyle(vmlShapeOf(other), "height", deltaPt);
+            } else if (value > top) {
+                offset.textContent = String(value + deltaEmu);
+                bumpVmlStyle(vmlShapeOf(other), "margin-top", deltaPt);
+            }
+        });
+    }
+
+    // Writes a name into a cover box so it is never cut: the font shrinks until
+    // the name fits on one line (down to 10 pt); a name that still doesn't fit
+    // goes on two lines and the box grows (the boxes below move down).
+    // maxSize in half-points (null = the template size).
+    function setFittedShapeText(doc, shapeName, value, { bold = false, maxSize = null } = {}) {
+        const anchor = shapeAnchor(doc, shapeName);
+        const p = anchor
+            ?.getElementsByTagNameNS(WPS, "txbx")[0]
+            ?.getElementsByTagNameNS(W, "p")[0];
+
+        if (!anchor || !p) {
+            setShapeText(doc, shapeName, value, bold, maxSize);
+            return;
+        }
+
+        const templateSize = Number(p.getElementsByTagNameNS(W, "sz")[0]?.getAttributeNS(W, "val") || 22);
+        const max = Number(maxSize || templateSize);
+
+        const extent = anchor.getElementsByTagNameNS(WP, "extent")[0];
+        const bodyPr = anchor.getElementsByTagNameNS(WPS, "bodyPr")[0];
+        const inset = (key, fallback) => Number(bodyPr?.getAttribute(key) ?? fallback);
+        const line = anchor.getElementsByTagNameNS(A, "ln")[0];
+        const lineWidth = line && !line.getElementsByTagNameNS(A, "noFill").length
+            ? Number(line.getAttribute("w") || 0)
+            : 0;
+
+        const width = Number(extent.getAttribute("cx"));
+        const height = Number(extent.getAttribute("cy"));
+        const usable = (width - inset("lIns", 91440) - inset("rIns", 91440) - lineWidth) / EMU_PER_PT - 4;
+
+        const text = String(value || "");
+        const fits = (halfPoints, lines) => textWidthPt(text, halfPoints / 2) <= usable * lines * (lines > 1 ? 0.9 : 1);
+
+        // one line, shrinking down to 10 pt
+        for (let size = max; size >= Math.min(max, 20); size--) {
+            if (fits(size, 1)) {
+                setShapeText(doc, shapeName, text, bold, String(size));
+                return;
+            }
+        }
+
+        // two lines: the largest size that fits (8 to 12 pt), single spacing
+        let size = Math.min(max, 24);
+        while (size > 16 && !fits(size, 2)) size--;
+
+        setShapeText(doc, shapeName, text, bold, String(size));
+
+        let pPr = kids(p, "pPr")[0];
+        if (!pPr) {
+            pPr = doc.createElementNS(W, "w:pPr");
+            p.insertBefore(pPr, p.firstChild);
+        }
+        kids(pPr, "spacing").forEach(x => pPr.removeChild(x));
+        const spacing = doc.createElementNS(W, "w:spacing");
+        spacing.setAttributeNS(W, "w:after", "0");
+        spacing.setAttributeNS(W, "w:line", "240");
+        spacing.setAttributeNS(W, "w:lineRule", "auto");
+        // spacing goes after pStyle/keepNext…/numPr etc. and before ind/jc/rPr
+        pPr.insertBefore(spacing, kids(pPr).find(x =>
+            ["ind", "contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection",
+                "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr",
+                "sectPr", "pPrChange"].includes(x.localName)) || null);
+
+        const needed = Math.ceil(
+            (inset("tIns", 45720) + inset("bIns", 45720) + lineWidth) +
+            2 * (size / 2) * 1.22 * EMU_PER_PT + 2 * EMU_PER_PT
+        );
+
+        if (needed > height) growCoverRow(doc, anchor, needed - height);
+    }
+
     // Copies one text box's vertical position to another.
     function copyShapeTop(doc, fromName, toName) {
         const a = shapeAnchor(doc, fromName);
@@ -337,6 +496,27 @@
                 return;
             }
         }
+    }
+
+    // Cartrack figures (countries, vehicles, clients) from CTCatalog.COMPANY_STATS,
+    // so every template says the same. Only the numbers change; the paragraph
+    // keeps its first run's formatting (the whole paragraph has one format).
+    function setCompanyStats(doc) {
+        const stats = root.CTCatalog?.COMPANY_STATS;
+        if (!stats) return;
+
+        kids(bodyOf(doc), "p").forEach(p => {
+            const text = textOf(p);
+            if (!/Está presente em \d+ países/.test(text)) return;
+
+            const next = text
+                .replace(/(presente em )\d+( países)/, `$1${stats.countries}$2`)
+                .replace(/(sistema ativo em mais de )[\d.]+( viaturas\. Em Portugal)/, `$1${stats.vehiclesWorld}$2`)
+                .replace(/(Em Portugal tem o sistema ativo em mais de )[\d.]+( viaturas de mais de )[\d.]+( clientes)/,
+                    `$1${stats.vehiclesPortugal}$2${stats.clientsPortugal}$3`);
+
+            if (next !== text) setParaText(doc, p, next);
+        });
     }
 
     // Term and other "N meses" references.
@@ -907,14 +1087,17 @@
         const keep = (name, val, bold = false) =>
             setShapeText(doc, name, val, bold, null);
 
+        // Name box: shrinks the font (or grows the box) so long names aren't cut.
+        const keepName = val => setFittedShapeText(doc, "Text Box 4", val);
+
         if (tpl.tvde) {
-            keep("Text Box 4", st.company);
+            keepName(st.company);
             keep("Text Box 6", st.date);
             return;
         }
 
         if (mode === "company") {
-            keep("Text Box 4", st.company);
+            keepName(st.company);
             keep("Text Box 6", st.nif);
             keep("Text Box 8", st.contact);
             keep("Text Box 10", st.date);
@@ -923,7 +1106,7 @@
 
         // Private: only Nome and Data.
         keep("Text Box 3", "Nome");
-        keep("Text Box 4", st.company);
+        keepName(st.company);
 
         // move the boxes to the new layout
         copyShapeTop(doc, "Text Box 5", "Text Box 9");
@@ -1092,6 +1275,7 @@
 
             fillVisionCover(doc, st, tpl, CT.coverMode(st));
             buildVisionTable(doc, st);
+            setCompanyStats(doc);
 
             setTerm(doc, st.term);
 
@@ -1103,12 +1287,13 @@
 
         // Fleet templates
 
-        setShapeText(doc, "Text Box 4", st.company, true);
+        setFittedShapeText(doc, "Text Box 4", st.company, { bold: true, maxSize: COVER_SIZE });
         setShapeText(doc, "Text Box 6", st.nif);
         setShapeText(doc, "Text Box 8", st.contact);
         setShapeText(doc, "Text Box 14", st.date);
 
         setGreeting(doc, CT.greetingText(st));
+        setCompanyStats(doc);
 
         buildFleetTable(doc, st);
 
@@ -1143,6 +1328,25 @@
 
     // Export
 
+    // Drops the package thumbnail (docProps/thumbnail.emf, ~54 MB uncompressed in
+    // older templates) and its Relationship in _rels/.rels. Word doesn't need it.
+    async function removeThumbnail(zip) {
+        const relsFile = zip.file("_rels/.rels");
+        if (!relsFile) return;
+
+        const rels = new DOMParser().parseFromString(await relsFile.async("text"), "application/xml");
+        const thumbs = [...rels.getElementsByTagName("Relationship")]
+            .filter(rel => /\/metadata\/thumbnail$/.test(rel.getAttribute("Type") || ""));
+
+        thumbs.forEach(rel => {
+            const target = String(rel.getAttribute("Target") || "").replace(/^\//, "");
+            if (target && zip.file(target)) zip.remove(target);
+            rel.parentNode.removeChild(rel);
+        });
+
+        if (thumbs.length) zip.file("_rels/.rels", new XMLSerializer().serializeToString(rels));
+    }
+
     // Final DOCX as a Blob.
     async function renderBlob(state, getBuf = loadTemplate) {
 
@@ -1153,8 +1357,13 @@
             new XMLSerializer().serializeToString(doc)
         );
 
+        await removeThumbnail(zip);
+
+        // DEFLATE: JSZip stores files uncompressed by default (a ~55 MB file).
         return zip.generateAsync({
             type: "blob",
+            compression: "DEFLATE",
+            compressionOptions: { level: 6 },
             mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         });
     }

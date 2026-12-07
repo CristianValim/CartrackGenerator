@@ -2,6 +2,15 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.16.3 — PROPOSTAS WORD LEVES, NÚMEROS IGUAIS NOS MODELOS E CORREÇÕES
+
+- **Propostas Word com menos de 1 MB** (antes ~55 MB): o .docx é gravado com compressão (DEFLATE) e sem a miniatura `docProps/thumbnail.emf` (~54 MB), que também foi retirada dos três modelos (a extensão fica mais leve). Os ficheiros abrem normalmente no Word.
+- Números da Cartrack iguais nos três modelos: 24 países, 2.100.000 viaturas, 90.000 viaturas em Portugal e 12.000 clientes. O modelo Frota (que dizia 23 / 2.800.000 / 100.000 / 18.000) foi corrigido e os números passam a estar só em `js/core/catalog.js` (`COMPANY_STATS`): o gerador escreve-os em cada proposta.
+- Capa das propostas: nomes compridos já não são cortados (ex.: "Marco & Fernandes - Combustíveis, Lda."). A letra diminui até caber numa linha (mínimo 10 pt); um nome ainda maior passa para duas linhas e a caixa cresce (as caixas de baixo descem).
+- Contrato "comprimido": os campos achatados deixam de gerar XObjects sem `/Subtype` (o pdftotext avisava "XObject subtype is missing or wrong type"). O preenchimento fica igual.
+- Contratos, cartão da viatura: escrever a marca e carregar em Tab já não faz perder o cursor (o modelo escrito a seguir desaparecia). O cartão só é redesenhado depois de o foco mudar e o foco volta ao mesmo campo da mesma viatura.
+- Nomes de ficheiro sem pontos nem espaços no fim ("… Lda.docx" em vez de "… Lda..docx").
+
 ### VERSÃO 2.16.2 — CÓDIGO EM INGLÊS E README TÉCNICO
 
 - Comentários, nomes de funções e variáveis e mensagens de consola passam a inglês; os textos para o utilizador e as chaves dos dados guardados mantêm-se em português.

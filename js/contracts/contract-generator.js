@@ -174,6 +174,42 @@
     // empty fields without one get an empty appearance, and other field types
     // without one (e.g. digital signature) are removed; paper gets signed by hand.
 
+    // Adds /Type /XObject, /Subtype /Form and /BBox (from the widget) to a
+    // widget's normal appearance streams (one stream, or one per state).
+    function completeAppearanceStreams(context, widget) {
+        const { PDFName, PDFDict, PDFRef } = root.PDFLib;
+        const ap = widget.dict.lookup(PDFName.of("AP"));
+        if (!(ap instanceof PDFDict)) return;
+
+        const normal = ap.get(PDFName.of("N"));
+        const refs = [];
+
+        if (normal instanceof PDFRef) {
+            const target = context.lookup(normal);
+            if (target instanceof PDFDict) {
+                // state dictionary (checkboxes/radios): /Yes, /Off…
+                target.values().forEach(value => { if (value instanceof PDFRef) refs.push(value); });
+            } else {
+                refs.push(normal);
+            }
+        } else if (normal instanceof PDFDict) {
+            normal.values().forEach(value => { if (value instanceof PDFRef) refs.push(value); });
+        }
+
+        refs.forEach(ref => {
+            const stream = context.lookup(ref);
+            const dict = stream?.dict;
+            if (!(dict instanceof PDFDict)) return;
+
+            if (!dict.has(PDFName.of("Type"))) dict.set(PDFName.of("Type"), PDFName.of("XObject"));
+            if (!dict.has(PDFName.of("Subtype"))) dict.set(PDFName.of("Subtype"), PDFName.of("Form"));
+            if (!dict.has(PDFName.of("BBox"))) {
+                const rect = widget.getRectangle();
+                dict.set(PDFName.of("BBox"), context.obj([0, 0, Math.abs(rect.width), Math.abs(rect.height)]));
+            }
+        });
+    }
+
     function flattenForm(form, fonts) {
         const { PDFTextField, PDFCheckBox, PDFRadioGroup, PDFRef, PDFDict, PDFName } = root.PDFLib;
         const isToggle = field => field instanceof PDFCheckBox || field instanceof PDFRadioGroup;
@@ -264,6 +300,14 @@
             field.acroField.getWidgets().forEach(widget => {
                 if (!canFlatten(field, widget)) blank(widget);
             });
+        });
+
+        // Flattening turns each appearance stream into a page XObject. Several
+        // template appearance streams have no /Subtype /Form (tolerated inside an
+        // annotation, invalid as a page XObject: "XObject subtype is missing").
+        // Complete the dictionary first; the drawing itself doesn't change.
+        form.getFields().forEach(field => {
+            field.acroField.getWidgets().forEach(widget => completeAppearanceStreams(context, widget));
         });
 
         form.flatten({ updateFieldAppearances: false });
