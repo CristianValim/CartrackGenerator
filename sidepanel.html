@@ -59,28 +59,42 @@
         <section
             id="profileEditor"
             class="panel profile-panel"
+            aria-labelledby="profileHeading"
             hidden
         >
 
-            <h2>Editar assinatura</h2>
+            <h2 id="profileHeading">Editar assinatura</h2>
 
-            <label>
+            <!-- First run only (js/settings/settings.js setup mode) -->
+            <p id="profileIntro" class="profile-intro" hidden>
+                Antes de começar, indica o teu nome e telemóvel. Entram na assinatura das propostas e das mensagens.
+                Ficam guardados só neste Chrome e podes mudá-los depois em Definições.
+            </p>
+
+            <label for="profileName">
                 Nome completo
                 <input
                     id="profileName"
                     type="text"
-                    placeholder="Nome completo"
+                    autocomplete="name"
+                    placeholder="Nome e apelido"
+                    aria-describedby="profileEmailHint"
                 >
             </label>
+            <small id="profileEmailHint" class="share-hint"></small>
 
-            <label>
+            <label for="profilePhone">
                 Telemóvel
                 <input
                     id="profilePhone"
                     type="tel"
-                    placeholder="Número de telemóvel"
+                    inputmode="tel"
+                    autocomplete="tel"
+                    placeholder="912 345 678"
                 >
             </label>
+
+            <div id="profileStatus" class="status profile-status" role="status" aria-live="polite"></div>
 
             <button
                 id="saveProfile"
@@ -970,10 +984,10 @@
                 </p>
                 <button id="shareResetText" class="secondary share-small-button" type="button"><span class="ct-icon" data-icon="undo" aria-hidden="true"></span> Repor texto do modelo</button>
 
-                <div id="shareStatus" class="status" role="status" aria-live="polite"></div>
             </div>
 
             <div class="share-actions">
+                <div id="shareStatus" class="status" role="status" aria-live="polite"></div>
                 <p id="shareCrmNotice" class="share-crm-notice" role="note" hidden>Abre primeiro a ficha do lead no MiCRM no separador ativo do Chrome.</p>
                 <button id="shareSend" type="button">Preencher email no MiCRM</button>
                 <p id="shareFootnote" class="small"></p>

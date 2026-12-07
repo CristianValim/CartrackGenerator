@@ -425,3 +425,6 @@
 [data-theme="dark"] details.token-group > summary { color: var(--dk-text); }
 [data-theme="dark"] .share-edit-preview pre { border-color: var(--dk-border); background: var(--dk-surface-2); color: var(--dk-text); }
 [data-theme="dark"] .share-crm-notice { border-color: #6b5220; background: #2e2414; color: #f3c37a; }
+
+/* First-run intro on the signature card */
+[data-theme="dark"] .profile-intro { color: var(--dk-muted); }

@@ -97,6 +97,14 @@ button.share-channel[aria-selected="true"] {
     background: #f4f6fa;
 }
 
+/* Result of the last action: in the fixed bar, right above the button, so it
+   is seen without scrolling the text. Long results scroll inside. */
+.share-actions .status {
+    max-height: 22vh;
+    margin: 0 0 8px;
+    overflow: auto;
+}
+
 .share-actions button { margin: 0 0 4px; }
 .share-actions .small { margin: 4px 0 0; }
 

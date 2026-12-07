@@ -2,6 +2,12 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.23.0 — CONFIGURAÇÃO INICIAL NO PAINEL E MENSAGENS SEMPRE À VISTA
+
+- **Primeiro arranque:** em vez das duas janelas do Chrome ("Introduza o seu nome completo", "Introduza o seu número de telemóvel"), o painel mostra um cartão **Configuração inicial** com o nome e o telemóvel, uma explicação curta e o botão **Guardar e começar**. Os separadores só aparecem depois de guardar. Já não é possível cancelar e ficar com o painel vazio.
+- **Assinatura (Definições):** os erros e a confirmação ("Assinatura guardada.") aparecem dentro do próprio cartão, por cima do botão. Antes iam para a linha de estado das Propostas, que não se via. O campo em falta fica marcado e recebe o foco. Enter num dos campos guarda. Ao escrever o nome, mostra o email que vai para a assinatura (nome.apelido@cartrack.com). Guardar já não salta para o Início.
+- **Enviar (MiCRM/WhatsApp):** o resultado do envio e os erros ("Preenche o nome do contacto", "Indica o telemóvel"…) aparecem na barra fixa, logo por cima do botão, sem ser preciso descer até ao fim do texto.
+
 ### VERSÃO 2.22.0 — BOTÕES LEGÍVEIS NO MODO ESCURO E CONTRASTE MÍNIMO EM TODO O PAINEL
 
 - **Modo escuro:** o botão de fechar e os separadores "Email (MiCRM)" / "WhatsApp" do painel de envio e o botão "Remover" dos contactos de emergência tinham texto escuro sobre fundo escuro (1,1:1); agora leem-se (6–8:1). O separador escolhido fica a laranja, como no modo claro. Também o "Confirmar" do aviso de viatura deixa de ficar ilegível.
