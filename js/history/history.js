@@ -240,6 +240,7 @@
         const item = document.createElement("li");
         item.className = "history-item";
         item.dataset.id = entry.id;
+        item.ctKey = entry.id;
 
         const main = document.createElement("div");
         main.className = "history-main";
@@ -306,7 +307,10 @@
 
     async function refresh() {
         entriesCache = await list();
-        render();
+        // Only saved changes move the rows; typing in the search redraws at once.
+        const host = $("historyList");
+        if (host && root.CTMotion) root.CTMotion.list(host, render);
+        else render();
     }
 
     async function onAction(event) {

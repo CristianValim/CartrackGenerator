@@ -91,7 +91,10 @@
 
 .action-menu-toggle .ct-icon { transition: transform 180ms var(--ct-ease-out); }
 
-/* View changes and help texts: opacity only, so nothing moves. The old view
+/* List rows (add, remove, reorder) and new status messages are animated by
+   js/core/motion.js, because those lists are redrawn from scratch. */
+
+/* View changes, help texts and panels opened in place: opacity only, so nothing moves. The old view
    leaves at once, so the new one starts half visible (never a blank panel). */
 
 #dashboardPanel,
@@ -99,7 +102,10 @@
 #contractsPanel,
 #profileEditor,
 #shareTemplatesEditor,
-.help-more {
+.help-more,
+.issue-list,
+.share-edit-preview,
+.share-body [data-channel] {
     transition: opacity 160ms ease-out;
 }
 
@@ -109,7 +115,10 @@
     #contractsPanel:not([hidden]),
     #profileEditor:not([hidden]),
     #shareTemplatesEditor:not([hidden]),
-    .help-more:not([hidden]) { opacity: .5; }
+    .help-more:not([hidden]),
+    .issue-list:not([hidden]),
+    .share-edit-preview:not([hidden]),
+    .share-body [data-channel]:not([hidden]) { opacity: .5; }
 }
 
 /* Press feedback. "scale" is separate from "transform", so it doesn't undo
@@ -135,6 +144,9 @@ button:active:not(:disabled) { scale: .98; }
 
     /* No "display" here: the old view must leave at once. */
     .help-more,
+    .issue-list,
+    .share-edit-preview,
+    .share-body [data-channel],
     #dashboardPanel,
     #proposalsPanel,
     #contractsPanel,

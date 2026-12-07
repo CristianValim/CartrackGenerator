@@ -80,6 +80,7 @@
 
         const row = document.createElement("div");
         row.className = "emergency-contact emergency-contact-auto";
+        row.ctKey = "primary";
 
         const title = document.createElement("strong");
         title.textContent = "1.º contacto (automático)";
@@ -98,6 +99,11 @@
         const host = $("contractEmergencyContacts");
         if (!host) return;
 
+        if (root.CTMotion) root.CTMotion.list(host, () => draw(host));
+        else draw(host);
+    }
+
+    function draw(host) {
         host.replaceChildren();
         renderPrimary(host);
 
@@ -113,6 +119,7 @@
         contacts.forEach((contact, index) => {
             const row = document.createElement("div");
             row.className = "emergency-contact";
+            row.ctKey = contact.id;
 
             const header = document.createElement("div");
             header.className = "emergency-contact-header";

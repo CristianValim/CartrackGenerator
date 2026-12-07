@@ -151,8 +151,8 @@
     function swap(a, b) {
         [services[a], services[b]] = [services[b], services[a]];
 
-        // Manual order now, stop auto-sorting.
-        render();
+        // Manual order now, stop auto-sorting. services[a] is the row being moved.
+        render({ lead: services[a] });
         onChange();
     }
 
@@ -207,10 +207,15 @@
         return label;
     }
 
-    function render() {
+    function render(motion) {
         const host = $("services");
         if (!host) return;
 
+        if (root.CTMotion) root.CTMotion.list(host, () => draw(host), motion);
+        else draw(host);
+    }
+
+    function draw(host) {
         host.replaceChildren();
 
         const template = CT.TEMPLATES[templateKey];
@@ -227,6 +232,7 @@
 
             const wrap = document.createElement("div");
             wrap.className = "service";
+            wrap.ctKey = svc;
 
             // Fixed rows (Instalação, Lembretes, Formação): compact, read-only.
             if (isFixed(i)) {

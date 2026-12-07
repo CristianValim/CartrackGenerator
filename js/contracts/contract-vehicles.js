@@ -877,6 +877,12 @@
 
         refreshAddButton(template);
         renderBulk(template);
+
+        if (root.CTMotion) root.CTMotion.list(host, () => drawCards(host, template, noun));
+        else drawCards(host, template, noun);
+    }
+
+    function drawCards(host, template, noun) {
         host.replaceChildren();
 
         if (!vehicles.length) {
@@ -896,6 +902,7 @@
             const card = document.createElement("div");
             card.className = "vehicle-card";
             card.dataset.vehicleId = vehicle.id;
+            card.ctKey = vehicle.id;
             card.dataset.collapsed = String(isCollapsed);
 
             // Header: title, summary (when collapsed) and collapse toggle.

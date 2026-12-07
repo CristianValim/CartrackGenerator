@@ -130,7 +130,10 @@
                 if (event.key === "Enter" || event.key === " ") { event.preventDefault(); flip(); }
             });
 
-            new MutationObserver(refresh).observe(status, { childList: true, characterData: true, subtree: true });
+            // A new message fades in, so the result of an action is noticed even
+            // when the line was already filled.
+            new MutationObserver(() => { root.CTMotion?.fade(status); refresh(); })
+                .observe(status, { childList: true, characterData: true, subtree: true });
             refresh();
         });
     }

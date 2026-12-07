@@ -2,6 +2,13 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.24.0 — LISTAS QUE SE MOVEM EM VEZ DE SALTAR
+
+- **Serviços da proposta, viaturas e contactos de emergência do contrato e histórico:** ao acrescentar, remover ou reordenar, as linhas que ficam deslizam para o novo lugar e as novas aparecem com um esbatimento curto, em vez de a lista saltar de uma vez.
+- **Mover serviço (▲▼):** a linha movida passa por cima das outras e fica com um contorno laranja durante um instante, para se ver para onde foi.
+- A linha de estado esbate-se quando muda a mensagem, para se notar o resultado mesmo quando já tinha texto. A lista de erros do contrato, a pré-visualização do modelo e a troca Email/WhatsApp no envio também aparecem com um esbatimento curto.
+- Escrever num campo ou recolher um cartão não anima nada. Com o movimento reduzido do Windows, as linhas aparecem sem deslizar.
+
 ### VERSÃO 2.23.0 — CONFIGURAÇÃO INICIAL NO PAINEL E MENSAGENS SEMPRE À VISTA
 
 - **Primeiro arranque:** em vez das duas janelas do Chrome ("Introduza o seu nome completo", "Introduza o seu número de telemóvel"), o painel mostra um cartão **Configuração inicial** com o nome e o telemóvel, uma explicação curta e o botão **Guardar e começar**. Os separadores só aparecem depois de guardar. Já não é possível cancelar e ficar com o painel vazio.
