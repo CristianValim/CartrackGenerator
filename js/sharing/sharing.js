@@ -333,6 +333,8 @@
      */
     async function open(source, channel, options = {}) {
         closedSession = null;
+        hideNext("proposals");
+        hideNext("contracts");
         // Focus goes back to the button that opened the sheet when it closes.
         const opener = document.activeElement;
         const [templates, ctx, waMode] = await Promise.all([Store.list(), buildContext(source), Store.whatsappMode()]);
@@ -370,9 +372,9 @@
         $("shareEmailTo").textContent = ctx.email ? `Destinatário esperado: ${ctx.email}` : "";
 
         $("shareHeading").textContent = options.heading || {
-            proposal: "Enviar proposta",
-            contract: "Enviar mensagem (contrato)",
-            none: "Enviar mensagem"
+            proposal: "Preparar envio da proposta",
+            contract: "Preparar mensagem (contrato)",
+            none: "Preparar mensagem"
         }[source];
 
         const template = currentTemplate();
@@ -628,6 +630,14 @@
 
     const editStatus = (message, state = "info") => showStatus($("shareEditStatus"), message, state);
 
+    // Quiet save state next to "Guardar já": pending while typing, saved after.
+    function savedIndicator(state) {
+        const element = $("shareEditSaved");
+        if (!element) return;
+        element.dataset.state = state;
+        element.textContent = state === "pending" ? "Por guardar…" : "Guardado automaticamente";
+    }
+
     async function loadEditor(selectId) {
         if (!$("shareTemplatesEditor")) return;
 
@@ -668,7 +678,10 @@
             ? (template.modified ? "Modelo predefinido, com alterações tuas." : "Modelo predefinido.")
             : "Modelo criado por ti.";
 
-        editStatus("As alterações ficam guardadas automaticamente.");
+        // The indicator next to "Guardar já" says it; the status line stays for results.
+        const status = $("shareEditStatus");
+        if (status) { status.textContent = ""; delete status.dataset.state; }
+        savedIndicator("saved");
         renderEditorPreview();
     }
 
@@ -682,6 +695,7 @@
         const id = $("shareEditSelect").value;
         if (!id) return;
         editorPending = { id, fields: editorFields() };
+        savedIndicator("pending");
         clearTimeout(editorTimer);
         editorTimer = setTimeout(() => flushEditor(), 500);
     }
@@ -695,7 +709,7 @@
 
         await Store.save(pending.id, pending.fields);
         await refreshEditorList(pending.id);
-        if (!quiet) editStatus("Alterações guardadas automaticamente.", "success");
+        savedIndicator("saved");
         return true;
     }
 
@@ -791,6 +805,7 @@
         await Store.save(id, editorFields());
         await loadEditor(id);
         editStatus("Modelo guardado.", "success");
+        savedIndicator("saved");
     }
 
     async function resetEditor() {
@@ -871,7 +886,7 @@
         document.querySelectorAll("[data-fixed-proposal]").forEach(button => {
             button.addEventListener("click", () => open(SOURCES.none, button.dataset.channel || "crm", {
                 templateId: button.dataset.fixedProposal,
-                heading: button.dataset.heading || "Enviar proposta"
+                heading: button.dataset.heading || "Preparar envio da proposta"
             }));
         });
 
@@ -944,6 +959,71 @@
             console.error("[Cartrack] Could not load the message templates:", error)));
     }
 
-    root.CTSharing = { init, open };
+    // After a document is generated, the natural next step (sending it) shows
+    // in the action bar instead of only under "Mais". It goes away as soon as
+    // the form changes, the data is cleared or the sheet is opened.
+    // view: "proposals" | "contracts".
+    const NEXT_STEP = {
+        proposals: { panel: "proposalsPanel", bar: "proposalActions", source: SOURCES.proposal, what: "Proposta descarregada" },
+        contracts: { panel: "contractsPanel", bar: "contractActions", source: SOURCES.contract, what: "Contrato descarregado" }
+    };
+
+    function hideNext(view) {
+        const element = $(`${view}NextStep`);
+        if (element) element.hidden = true;
+    }
+
+    function offerNext(view) {
+        const config = NEXT_STEP[view];
+        const bar = config && $(config.bar);
+        if (!bar) return;
+
+        let element = $(`${view}NextStep`);
+
+        if (!element) {
+            element = document.createElement("div");
+            element.id = `${view}NextStep`;
+            element.className = "next-step";
+            element.setAttribute("role", "group");
+            element.setAttribute("aria-label", "Próximo passo");
+
+            const label = document.createElement("span");
+            label.className = "next-step-label";
+
+            const crm = document.createElement("button");
+            crm.type = "button";
+            crm.className = "secondary";
+            crm.dataset.channel = "crm";
+            crm.innerHTML = '<span class="ct-icon" data-icon="mail" aria-hidden="true"></span> Preparar email (MiCRM)';
+            root.CTIcons?.apply?.(crm);
+
+            const wa = document.createElement("button");
+            wa.type = "button";
+            wa.className = "secondary";
+            wa.dataset.channel = "whatsapp";
+            setWaLabel(wa, "WhatsApp");
+
+            element.append(label, crm, wa);
+            element.addEventListener("click", event => {
+                const button = event.target.closest("button[data-channel]");
+                if (!button) return;
+                hideNext(view);
+                open(config.source, button.dataset.channel);
+            });
+
+            bar.insertBefore(element, bar.querySelector(".action-main"));
+
+            // Anything changed: the downloaded document is no longer what's on screen.
+            const panel = $(config.panel);
+            ["input", "change"].forEach(type => panel?.addEventListener(type, event => {
+                if (!bar.contains(event.target)) hideNext(view);
+            }));
+        }
+
+        element.querySelector(".next-step-label").textContent = `${config.what}. Próximo passo:`;
+        element.hidden = false;
+    }
+
+    root.CTSharing = { init, open, offerNext, hideNext };
 
 })(globalThis);

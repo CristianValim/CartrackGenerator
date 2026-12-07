@@ -26,7 +26,7 @@
 
         // A signature is required before the extension can be used.
         if (!(await root.CTSettings.ensureProfile())) {
-            showError("É necessário configurar os seus dados para utilizar a extensão.");
+            showError("Configura os teus dados (nome e telemóvel) para usar a extensão.");
             return;
         }
 

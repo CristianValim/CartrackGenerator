@@ -221,7 +221,8 @@
                     </div>
                 </details>
                 <label class="share-check token-negate">
-                    <input id="shareTokenNegate" type="checkbox"> Inserir a condição ao contrário: a linha só aparece se a proposta <strong>não</strong> tiver o serviço
+                    <input id="shareTokenNegate" type="checkbox">
+                    <span>Inserir a condição ao contrário: a linha só aparece se a proposta <strong>não</strong> tiver o serviço</span>
                 </label>
 
                 <button id="shareEditPreviewToggle" class="secondary share-small-button" type="button" aria-expanded="false" aria-controls="shareEditPreview">
@@ -248,7 +249,11 @@
                 </div>
             </div>
 
-            <button id="shareEditSave" type="button">Guardar modelo</button>
+            <!-- Templates save themselves while typing: a quiet indicator, plus "Guardar já" (Ctrl+S). -->
+            <div class="share-edit-save">
+                <span id="shareEditSaved" class="save-indicator" data-state="saved">Guardado automaticamente</span>
+                <button id="shareEditSave" class="secondary share-small-button" type="button">Guardar já</button>
+            </div>
             <div class="action-secondary">
                 <button id="shareEditNew" class="secondary" type="button"><span class="ct-icon" data-icon="plus" aria-hidden="true"></span> Novo modelo</button>
                 <button id="shareEditReset" class="secondary" type="button" hidden><span class="ct-icon" data-icon="undo" aria-hidden="true"></span> Repor predefinido</button>
@@ -281,6 +286,26 @@
                     <span class="quick-arrow ct-icon" data-icon="arrowRight" aria-hidden="true"></span>
                 </button>
             </div>
+            <!-- Fixed proposals for private clients (same document for everyone): nothing
+                 is generated, only the message is prepared; the PDF is attached by hand
+                 (js/sharing/). On Home since 2.28.0, next to "Mensagem". -->
+            <section class="panel fixed-proposals-panel" aria-labelledby="fixedProposalsHeading">
+                <div class="fixed-proposals">
+                    <h2 id="fixedProposalsHeading" class="fixed-proposals-title">Propostas de particulares <small>documento fixo, anexa-se à mão</small></h2>
+                    <div class="fixed-proposals-buttons">
+                        <button class="secondary" type="button" data-fixed-proposal="carro"
+                                data-heading="Preparar envio — Carro particular"
+                                title="Preparar o email (MiCRM) ou o WhatsApp com a proposta de carro particular. Não envia sozinho.">
+                            <span class="ct-icon" data-icon="car" aria-hidden="true"></span> Carro particular
+                        </button>
+                        <button class="secondary" type="button" data-fixed-proposal="moto"
+                                data-heading="Preparar envio — Mota particular"
+                                title="Preparar o email (MiCRM) ou o WhatsApp com a proposta de mota particular. Não envia sozinho.">
+                            <span class="ct-icon" data-icon="motorcycle" aria-hidden="true"></span> Mota particular
+                        </button>
+                    </div>
+                </div>
+            </section>
             <!-- Last proposals and contracts generated (js/history/history.js) -->
             <section class="dashboard-history panel" aria-labelledby="historyHeading">
                 <div class="section-heading">
@@ -316,24 +341,6 @@
                     Tipo de proposta
                     <select id="template"></select>
                 </label>
-
-                <!-- Fixed proposals (same document for everyone) aren't generated here, we
-                     only send the message; the PDF is attached by hand (js/sharing/). -->
-                <div class="fixed-proposals">
-                    <span class="fixed-proposals-title">Propostas de particulares <small>(documento fixo, anexa-se à mão)</small></span>
-                    <div class="fixed-proposals-buttons">
-                        <button class="secondary" type="button" data-fixed-proposal="carro"
-                                data-heading="Enviar proposta — Carro particular"
-                                title="Enviar a proposta de carro particular por email no MiCRM ou WhatsApp">
-                            <span class="ct-icon" data-icon="car" aria-hidden="true"></span> Enviar Carro particular
-                        </button>
-                        <button class="secondary" type="button" data-fixed-proposal="moto"
-                                data-heading="Enviar proposta — Mota particular"
-                                title="Enviar a proposta de moto particular por email no MiCRM ou WhatsApp">
-                            <span class="ct-icon" data-icon="motorcycle" aria-hidden="true"></span> Enviar Mota particular
-                        </button>
-                    </div>
-                </div>
 
             </section>
 
@@ -515,11 +522,11 @@
                             </button>
                             <button id="shareProposalCrm" class="action-menu-item" type="button" role="menuitem"
                                     title="Preencher o email na ficha do lead no MiCRM (não envia)">
-                                <span class="ct-icon" data-icon="mail" aria-hidden="true"></span> Enviar pelo CRM
+                                <span class="ct-icon" data-icon="mail" aria-hidden="true"></span> Preparar email (MiCRM)
                             </button>
                             <button id="shareProposalWhatsapp" class="action-menu-item" type="button" role="menuitem" data-wa-icon
                                     title="Abrir o WhatsApp com a mensagem escrita (não envia)">
-                                Enviar por WhatsApp
+                                Preparar WhatsApp
                             </button>
                         </div>
                     </div>
@@ -608,8 +615,9 @@
 
     <div id="aiSelectedFiles" class="selected-files" aria-live="polite"></div>
     <div id="aiDocumentList" class="document-list" aria-live="polite"></div>
-    <button id="aiExtractDocument" type="button" disabled>
-        Analisar documentos
+    <!-- Adding files already analyses them: this only re-runs it, so it shows once there are files. -->
+    <button id="aiExtractDocument" class="secondary" type="button" disabled hidden>
+        Voltar a analisar documentos
     </button>
 
     <div
@@ -900,11 +908,11 @@
                             </button>
                             <button id="shareContractCrm" class="action-menu-item" type="button" role="menuitem"
                                     title="Preencher o email na ficha do lead no MiCRM (não envia)">
-                                <span class="ct-icon" data-icon="mail" aria-hidden="true"></span> Enviar pelo CRM
+                                <span class="ct-icon" data-icon="mail" aria-hidden="true"></span> Preparar email (MiCRM)
                             </button>
                             <button id="shareContractWhatsapp" class="action-menu-item" type="button" role="menuitem" data-wa-icon
                                     title="Abrir o WhatsApp com a mensagem escrita (não envia)">
-                                Enviar por WhatsApp
+                                Preparar WhatsApp
                             </button>
                         </div>
                     </div>
@@ -922,7 +930,7 @@
         <section class="share-sheet" role="dialog" aria-modal="true" aria-labelledby="shareHeading">
 
             <div class="share-head">
-                <h2 id="shareHeading">Enviar</h2>
+                <h2 id="shareHeading">Preparar envio</h2>
                 <button id="shareClose" class="share-close" type="button" aria-label="Fechar">×</button>
             </div>
 

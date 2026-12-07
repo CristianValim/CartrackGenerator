@@ -36,27 +36,27 @@
         if (field === "matricula") {
             if (!current) {
                 return isProvisional
-                    ? "A matrícula não foi reconhecida pelo OCR. Confirme o campo A do DUA e introduza-a manualmente."
-                    : "Matrícula por preencher. Confirme-a no DUA antes de concluir o contrato.";
+                    ? "A matrícula não foi reconhecida pelo OCR. Confirma o campo A do DUA e escreve-a à mão."
+                    : "Matrícula por preencher. Confirma-a no DUA antes de concluir o contrato.";
             }
 
             if (!root.CTValidators.isValidPortuguesePlate(current)) {
-                return "A matrícula pode estar incorreta. Confirme os caracteres e o formato no DUA.";
+                return "A matrícula pode estar incorreta. Confirma os caracteres e o formato no DUA.";
             }
 
-            return "Confirme a matrícula no DUA: o OCR pode confundir, por exemplo, O/0 e I/1.";
+            return "Confirma a matrícula no DUA: o OCR pode confundir, por exemplo, O/0 e I/1.";
         }
 
         if (field === "modelo") {
             if (!current) {
-                return "Modelo não identificado no DUA. Confirme o campo D.3 e preencha-o manualmente.";
+                return "Modelo não identificado no DUA. Confirma o campo D.3 e preenche-o à mão.";
             }
 
             if (current.length > 35 || !/^[A-Z0-9À-Ý][A-Z0-9À-Ý .\-/]{0,34}$/i.test(current)) {
-                return "O modelo reconhecido pode estar incorreto. Confirme-o no campo D.3 do DUA.";
+                return "O modelo reconhecido pode estar incorreto. Confirma-o no campo D.3 do DUA.";
             }
 
-            return "Confirme se o modelo corresponde exatamente ao campo D.3 do DUA.";
+            return "Confirma se o modelo corresponde exatamente ao campo D.3 do DUA.";
         }
 
         return "";

@@ -407,6 +407,7 @@
         const putBackSession = dropClientSession();
 
         Form.setStatus("Dados do contrato limpos.", "info");
+        root.CTSharing?.hideNext?.("contracts");
         Review.resetAttempted();
         Review.schedule(0);
 
@@ -1033,6 +1034,7 @@
                 downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), fileName);
                 await recordHistory(values, { editable });
                 Form.setStatus(generatedStatus(values, result), "success");
+                root.CTSharing?.offerNext?.("contracts");
                 return;
             }
 
@@ -1046,7 +1048,10 @@
                     downloadLabel: "Descarregar contrato"
                 });
 
-                if (downloaded) await recordHistory(values);
+                if (downloaded) {
+                    await recordHistory(values);
+                    root.CTSharing?.offerNext?.("contracts");
+                }
 
                 Form.setStatus(downloaded
                     ? generatedStatus(values, result)

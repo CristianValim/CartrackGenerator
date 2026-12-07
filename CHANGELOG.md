@@ -2,6 +2,17 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.28.0 — PRÓXIMO PASSO À VISTA E TEXTOS QUE DIZEM O QUE ACONTECE
+
+- **Próximo passo depois de gerar:** quando a proposta Word ou o contrato PDF é descarregado, aparece na barra "Proposta descarregada. Próximo passo:" com **Preparar email (MiCRM)** e **WhatsApp** (antes estavam só em "Mais"). Sai assim que mudas alguma coisa, limpas os dados ou abres o envio.
+- **"Enviar" passa a "Preparar":** a extensão nunca envia sozinha, por isso os botões dizem "Preparar email (MiCRM)" e "Preparar WhatsApp", e o painel chama-se "Preparar envio".
+- **Propostas de particulares (Carro / Mota)** saem de dentro de "Modelo de proposta" (não geram nenhum documento) e passam a ter um cartão próprio no **Início**, ao lado de "Mensagem".
+- **Modelos de mensagem:** o botão laranja "Guardar modelo" dá lugar a um indicador discreto ("Por guardar…" / "✓ Guardado automaticamente") e a um botão pequeno **Guardar já** (Ctrl+S continua a funcionar).
+- **Importar documentos:** o botão desativado "Analisar documentos" (juntar ficheiros já os analisa) só aparece quando há documentos, como **Voltar a analisar documentos**.
+- **Resumo da leitura de documentos:** só mostra o que foi encontrado ("3 documentos lidos: 1 certidão, 2 DUA.") e destaca os não identificados, em vez de listar todos os tipos com zero.
+- Textos todos por "tu": avisos da matrícula e do modelo no DUA, "confirma os dados" na leitura de documentos e "Indica a tipologia".
+- O rótulo "Inserir a condição ao contrário…" lê-se numa só linha de texto (estava partido em colunas).
+
 ### VERSÃO 2.27.0 — TECLADO QUE NÃO SE PERDE
 
 - **Mover serviços (▲▼) com o teclado:** depois de mover, o foco fica no mesmo botão da linha movida (ou na outra seta, se essa deixou de poder ser usada), por isso carregar várias vezes em ▲ continua a subir a mesma linha. Os botões ▲ ▼ × dizem ao leitor de ecrã qual é a linha ("Mover para cima: Sistema Base (linha 3 de 7)").

@@ -459,7 +459,7 @@
         const otherInput = document.createElement("input");
         otherInput.type = "text";
         otherInput.className = "vehicle-type-other";
-        otherInput.placeholder = "Indique a tipologia (ex.: MÁQUINA, REBOQUE)";
+        otherInput.placeholder = "Indica a tipologia (ex.: MÁQUINA, REBOQUE)";
         otherInput.autocomplete = "off";
         otherInput.setAttribute("aria-label", "Tipologia (outros)");
         otherInput.value = vehicle.tipologiaOutros || "";

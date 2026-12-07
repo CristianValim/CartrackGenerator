@@ -74,7 +74,10 @@
 
     function updateSelectionStatus() {
         const button = $("aiExtractDocument");
-        if (button) button.disabled = !selectedFiles.length || isExtracting;
+        if (button) {
+            button.disabled = !selectedFiles.length || isExtracting;
+            button.hidden = !selectedFiles.length && !isExtracting;
+        }
 
         const selected = $("aiSelectedFiles");
         if (selected) {
@@ -189,7 +192,7 @@
     // contracts to apply the data and returns the card's final state:
     // { status, label, error?, notes? }
 
-    const PROCESSED = { status: "success", label: "Processado — confirme os dados" };
+    const PROCESSED = { status: "success", label: "Processado — confirma os dados" };
 
     // Second OCR pass, only for scans/photos where the IBAN or NIF didn't
     // validate. Variants are tried in order until one gives a valid value:
@@ -300,7 +303,7 @@
                 const outcome = await publish(NAMES.IBAN_EXTRACTED, { ...metadata, iban: result.iban }, metadata.fileName);
 
                 return outcome.status === "success"
-                    ? { ...outcome, label: "IBAN validado e preenchido — confirme os dados" }
+                    ? { ...outcome, label: "IBAN validado e preenchido — confirma os dados" }
                     : outcome;
             }
 
@@ -356,7 +359,7 @@
             const outcome = await publish(NAMES.IDENTITY_EXTRACTED, { ...metadata, identity }, metadata.fileName);
 
             return outcome.status === "success"
-                ? { ...outcome, label: `${label}: ${identity.name ? "nome lido" : "NIF lido"} — confirme os dados` }
+                ? { ...outcome, label: `${label}: ${identity.name ? "nome lido" : "NIF lido"} — confirma os dados` }
                 : outcome;
         },
 
@@ -505,15 +508,24 @@
                 }
             }
 
-            const summary = [
-                `${targets.length} ficheiro(s) analisado(s)`,
-                `${counts[KINDS.CERTIFICATE]} Certidão(ões)`,
-                ...(counts[KINDS.IDENTITY] ? [`${counts[KINDS.IDENTITY]} doc. de identificação (CC, passaporte, NIF)`] : []),
-                `${counts[KINDS.IBAN]} comprovativo(s) de IBAN`,
-                `${counts[KINDS.DUA]} DUA`,
-                `${counts[KINDS.VEHICLE_LIST]} listagem(ns) de viaturas`,
-                `${counts[KINDS.UNKNOWN]} não identificado(s)`
-            ].join(" · ");
+            // Only what was found ("3 documentos lidos: 1 certidão, 2 DUA."),
+            // and the unidentified ones apart, since they need a look.
+            const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+            const found = [
+                [KINDS.CERTIFICATE, "certidão", "certidões"],
+                [KINDS.IDENTITY, "doc. de identificação", "docs. de identificação"],
+                [KINDS.IBAN, "comprovativo de IBAN", "comprovativos de IBAN"],
+                [KINDS.DUA, "DUA", "DUA"],
+                [KINDS.VEHICLE_LIST, "listagem de viaturas", "listagens de viaturas"]
+            ]
+                .filter(([kind]) => counts[kind])
+                .map(([kind, one, many]) => count(counts[kind], one, many));
+            const unknown = counts[KINDS.UNKNOWN];
+
+            const summary =
+                count(targets.length - errors.length, "documento lido", "documentos lidos") +
+                (found.length ? `: ${found.join(", ")}.` : ".") +
+                (unknown ? ` ${count(unknown, "não identificado", "não identificados")}: confirma-o${unknown === 1 ? "" : "s"} na lista.` : "");
 
             // Final summary: counts, warnings and what was applied to the contract.
             // If this round came from queued files, keep the previous round's summary.
@@ -532,6 +544,7 @@
             if (button) {
                 button.disabled = !selectedFiles.length;
                 button.textContent = "Voltar a analisar documentos";
+                button.hidden = !selectedFiles.length;
             }
 
             if (input) input.disabled = false;

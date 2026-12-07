@@ -270,6 +270,7 @@
             await recordHistory(state);
 
             Form.setStatus("Documento Word preenchido e descarregado.", "success");
+            root.CTSharing?.offerNext?.("proposals");
 
         } catch (error) {
             Form.setStatus("Erro ao gerar: " + error.message, "error");
@@ -288,6 +289,7 @@
 
         lastLeadId = null;
         Form.markFields([]);
+        root.CTSharing?.hideNext?.("proposals");
         Form.setStatus("Proposta limpa.", "info");
 
         root.CTToast.undoable("Proposta limpa.", async () => {

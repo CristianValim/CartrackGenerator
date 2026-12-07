@@ -168,7 +168,8 @@
 
 [data-theme="dark"] .document-remove:hover { background: #3a2429; }
 [data-theme="dark"] .document-item-progress-track { background: var(--dk-surface-3); }
-[data-theme="dark"] #aiExtractDocument:disabled { background: #5a4536; color: #cbb6a8; }
+[data-theme="dark"] #aiExtractDocument { background: #3a2a20; color: #f6d8c5; }
+[data-theme="dark"] #aiExtractDocument:hover { background: #4a3527; }
 
 /* Vehicles */
 

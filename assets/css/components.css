@@ -144,8 +144,6 @@
 .document-card[data-state="success"] { border-left: 3px solid #42a675; }
 .document-card[data-state="review"] { border-left: 3px solid #d6a044; }
 .document-card[data-state="error"] { border-left: 3px solid #c75c5c; }
-#aiExtractDocument { background: #31599d; }
-#aiExtractDocument:disabled { background: #aab5c7; cursor: not-allowed; }
 
 .document-card-actions {
     grid-column: 2;
@@ -188,9 +186,10 @@
     background: var(--ct-orange-soft);
 }
 .document-card-actions .document-action:hover { background: #fff1e8; }
-#aiExtractDocument { background: var(--ct-orange); }
-#aiExtractDocument:hover { background: var(--ct-orange-hover); }
-#aiExtractDocument:disabled { background: #d9b29d; }
+/* Re-run only (adding files already analyses them): secondary look. */
+#aiExtractDocument { background: #f3e8e1; color: #633b27; }
+#aiExtractDocument:hover { background: #f0ddd0; }
+#aiExtractDocument:disabled { opacity: .6; cursor: not-allowed; }
 
 /* Vehicle cards */
 .vehicle-card {
@@ -1924,7 +1923,8 @@ button.token-chip:hover,
 button.token-chip:focus-visible { border-color: var(--ct-orange); background: var(--ct-orange-soft); color: var(--ct-orange-dark); }
 button.token-chip-condition { font-family: inherit; }
 button.token-chip-condition::before { content: "?"; margin-right: 2px; opacity: .55; }
-.token-negate { margin: 6px 0 2px; font-size: 11px; }
+.token-negate { align-items: flex-start; margin: 6px 0 2px; font-size: 11px; line-height: 1.4; }
+label.share-check.token-negate input { margin-top: 2px; }
 
 /* History (Início) */
 .dashboard-history { padding: 13px; }

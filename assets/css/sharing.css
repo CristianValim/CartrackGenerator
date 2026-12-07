@@ -255,3 +255,82 @@ button.share-small-button {
 [data-theme="dark"] .fixed-proposals-title { color: var(--dk-text); }
 [data-theme="dark"] .fixed-proposals-title small { color: var(--dk-faint); }
 [data-theme="dark"] .share-attach-reminder { background: #3a2519; color: #ffb38a; }
+
+/* "Próximo passo" in the action bar after a document is generated (sharing.js offerNext) */
+.next-step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 8px;
+    padding: 7px 8px;
+    border: 1px solid #f1dfd4;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.next-step[hidden] { display: none; }
+
+.next-step-label {
+    flex: 1 1 100%;
+    color: #26313b;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.next-step button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 7px 8px;
+    font-size: 12px;
+}
+
+[data-theme="dark"] .next-step { border-color: var(--dk-border); background: var(--dk-surface); }
+[data-theme="dark"] .next-step-label { color: var(--dk-text); }
+
+/* Private client proposals on Home (own card since 2.28.0) */
+.fixed-proposals-panel { padding: 11px 13px 12px; }
+
+.fixed-proposals-panel div.fixed-proposals {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.fixed-proposals-panel h2.fixed-proposals-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin: 0 0 8px;
+    color: var(--ct-ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+[data-theme="dark"] .fixed-proposals-panel h2.fixed-proposals-title { color: var(--dk-text); }
+
+/* Template editor: quiet save state + "Guardar já" (sharing.js savedIndicator) */
+.share-edit-save {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 10px 0 4px;
+}
+
+.save-indicator {
+    color: #4f5b6b;               /* 6.6:1 on white */
+    font-size: 11.5px;
+}
+
+.save-indicator[data-state="saved"]::before { content: "✓ "; color: #1f7a4d; }
+.save-indicator[data-state="pending"] { color: #7a4b06; }
+
+.share-edit-save button.share-small-button { margin: 0; }
+
+[data-theme="dark"] .save-indicator { color: var(--dk-muted); }
+[data-theme="dark"] .save-indicator[data-state="saved"]::before { color: #8fe0b4; }
+[data-theme="dark"] .save-indicator[data-state="pending"] { color: #f2c27a; }
