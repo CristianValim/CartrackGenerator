@@ -17,7 +17,8 @@
         "servicesByTpl",
         "trackfuel",
         "services", // v1.2: single service list
-        "leadId"
+        "leadId",
+        "dateManual" // 2.26.0: date typed by the user (otherwise today)
     ];
 
     /**

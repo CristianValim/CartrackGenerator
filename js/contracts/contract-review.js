@@ -210,6 +210,45 @@
             item.appendChild(button);
             return item;
         }));
+
+        renderFieldErrors(issues);
+    }
+
+    // After the first "Gerar": each field with an error shows the message
+    // under it (not only the red outline); the rest are cleared.
+    let markedFields = [];
+
+    function fieldFor(target) {
+        if (!target) return null;
+        if (target.startsWith("vehicle:")) {
+            const [, id, field] = target.split(":");
+            return document.querySelector(`[data-vehicle-id="${CSS.escape(id)}"] [data-field="${CSS.escape(field)}"]`);
+        }
+        return $(target);
+    }
+
+    function renderFieldErrors(issues) {
+        if (!root.CTFieldError) return;
+
+        const next = attempted
+            ? issues
+                .filter(issue => issue.level === "error")
+                .map(issue => [fieldFor(issue.target), issue.message])
+                .filter(([field]) => field && field.matches("input, select, textarea"))
+            : [];
+
+        const keep = new Set(next.map(([field]) => field));
+        markedFields.forEach(field => { if (!keep.has(field)) root.CTFieldError.clear(field); });
+
+        // First message wins when one field has several.
+        const seen = new Set();
+        next.forEach(([field, message]) => {
+            if (seen.has(field)) return;
+            seen.add(field);
+            root.CTFieldError.set(field, message);
+        });
+
+        markedFields = [...seen];
     }
 
     function renderSummary(values) {

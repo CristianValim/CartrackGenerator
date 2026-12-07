@@ -1157,9 +1157,20 @@ button.issue-item:disabled { cursor: default; }
 
 /* Fields flagged by validation */
 input[aria-invalid="true"],
-select[aria-invalid="true"] {
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
     border-color: #c0392b !important;
     background: #fdf3f2;
+}
+
+/* What is wrong, in words, under the field (CTFieldError in core/ui.js) */
+.field-error {
+    display: block;
+    margin-top: 4px;
+    color: #a3241b;          /* 6.4:1 on white */
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 /* Collapsible sections and contract summary */

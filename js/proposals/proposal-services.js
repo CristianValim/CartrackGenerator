@@ -143,7 +143,10 @@
         const inputs = [...($("services")?.querySelectorAll(".service") || [])]
             .map(card => card.querySelector(".service-description input"));
         inputs.forEach((input, index) => {
-            input?.setAttribute("aria-invalid", String(indexes.includes(index)));
+            if (!input) return;
+            const invalid = indexes.includes(index);
+            if (root.CTFieldError) root.CTFieldError.set(input, invalid ? "Escreve a descrição do serviço." : "");
+            else input.setAttribute("aria-invalid", String(invalid));
         });
         return inputs[indexes[0]] || null;
     }

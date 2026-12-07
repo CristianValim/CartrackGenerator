@@ -996,11 +996,16 @@
             if (errors.length) {
                 // Short message: the full list is one click away in the bar
                 // (kept closed so the form stays visible). Jump to the first error.
-                Form.setStatus(errors.length === 1
-                    ? "Não é possível gerar: falta 1 campo. Vê a lista acima."
-                    : `Não é possível gerar: faltam ${errors.length} campos. Vê a lista acima.`, "error");
-
                 await Review.now();
+
+                // Name the button that opens the (closed) list, instead of
+                // pointing at a list that isn't showing.
+                const listLabel = ($("contractIssuesToggle")?.textContent || "").replace(/\s+/g, " ").trim();
+                const where = listLabel ? ` A lista completa abre em "${listLabel}", por cima.` : "";
+                Form.setStatus((errors.length === 1
+                    ? "Não é possível gerar: falta 1 campo. Saltei para ele."
+                    : `Não é possível gerar: faltam ${errors.length} campos. Saltei para o primeiro.`) + where, "error");
+
                 Review.reveal(issues.find(issue => issue.level === "error" && issue.target)?.target);
                 return;
             }

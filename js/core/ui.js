@@ -108,13 +108,16 @@
     function initCompactStatus() {
         document.querySelectorAll(".action-bar .status").forEach(status => {
             const refresh = () => {
-                // A new message starts collapsed again.
-                status.dataset.expanded = "false";
+                // A new message starts collapsed again, except errors and lists
+                // of warnings (what to fix): those open at once, so nothing
+                // to fix is hidden.
+                const list = status.textContent.trim().includes("\n");
+                const state = status.dataset.state;
+                status.dataset.expanded = String(state === "error" || (list && state === "warning"));
                 requestAnimationFrame(() => {
                     // Cut on the right, or a message with several lines.
                     status.dataset.overflow = String(
-                        status.scrollWidth > status.clientWidth + 1 ||
-                        status.textContent.trim().includes("\n")
+                        status.scrollWidth > status.clientWidth + 1 || list
                     );
                 });
             };
@@ -194,8 +197,63 @@
         });
     }
 
+    // Field errors in words, not only in red: a short message right under the
+    // field, read with it (aria-describedby). It goes away as soon as the
+    // field is changed; the module that checks again puts it back if needed.
+
+    let fieldErrorCount = 0;
+
+    function noteOf(field) {
+        const id = field.dataset.errorNote;
+        return id ? document.getElementById(id) : null;
+    }
+
+    function setFieldError(field, message) {
+        if (!field) return;
+
+        let note = noteOf(field);
+
+        if (!message) {
+            field.removeAttribute("aria-invalid");
+            if (note) {
+                const ids = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== note.id);
+                if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
+                else field.removeAttribute("aria-describedby");
+                note.remove();
+            }
+            delete field.dataset.errorNote;
+            return;
+        }
+
+        field.setAttribute("aria-invalid", "true");
+
+        if (!note) {
+            note = document.createElement("small");
+            note.className = "field-error";
+            note.id = `ct-field-error-${++fieldErrorCount}`;
+            field.insertAdjacentElement("afterend", note);
+            field.dataset.errorNote = note.id;
+            const ids = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+            field.setAttribute("aria-describedby", [...ids, note.id].join(" "));
+        }
+
+        note.textContent = message;
+    }
+
+    function initFieldErrors() {
+        const clear = event => {
+            const field = event.target;
+            if (field?.dataset?.errorNote) setFieldError(field, "");
+        };
+        document.addEventListener("input", clear, true);
+        document.addEventListener("change", clear, true);
+    }
+
+    root.CTFieldError = { set: setFieldError, clear: field => setFieldError(field, "") };
+
     function init() {
         root.CTIcons?.apply();
+        initFieldErrors();
         initHelp();
         initMenus();
         initCompactStatus();

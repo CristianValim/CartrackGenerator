@@ -15,6 +15,10 @@
     let servicesByTpl = {};
     let saveTimer = null;
 
+    // The date follows today unless the user typed one (saved as dateManual),
+    // so a proposal reopened days later doesn't go out with an old date.
+    let dateManual = false;
+
     // state: "info" | "success" | "warning" | "error"
     const setStatus = (message, state = "info") => showStatus($("status"), message, state);
 
@@ -159,6 +163,7 @@
         data.term = $("term").value;
         data.greeting = $("greeting").value;
         data.clientType = $("clientType").value;
+        data.dateManual = dateManual;
 
         await root.CTStorage.set(data);
 
@@ -181,7 +186,12 @@
             if (element) element.value = saved[field] || "";
         });
 
-        if (!$("date").value) $("date").value = today();
+        dateManual = Boolean(saved.dateManual) && Boolean($("date").value);
+        if (!dateManual) {
+            $("date").value = today();
+            // Saved too, so the preview page shows the same date.
+            if (saved.date && saved.date !== $("date").value) scheduleSave();
+        }
 
         $("term").value = saved.term || "36";
         $("greeting").value = saved.greeting || "auto";
@@ -238,6 +248,7 @@
         $("greeting").value = "auto";
         $("clientType").value = "auto";
         $("date").value = today();
+        dateManual = false;
 
         Services.render();
         resetGreeting();
@@ -312,10 +323,21 @@
         return { filled, different };
     }
 
-    // Marks invalid fields (red outline, aria-invalid) and clears the rest.
-    // Returns the first visible marked field.
+    // Marks invalid fields (red outline, aria-invalid, message under the
+    // field) and clears the rest. Returns the first visible marked field.
     function markFields(ids) {
-        FIELDS.forEach(id => $(id)?.setAttribute("aria-invalid", String(ids.includes(id))));
+        FIELDS.forEach(id => {
+            const field = $(id);
+            if (!field) return;
+
+            const invalid = ids.includes(id);
+            const message = !invalid ? ""
+                : id === "date" && field.value.trim() ? "Data inválida: usa dd/mm/aaaa."
+                : "Preenche este campo.";
+
+            if (root.CTFieldError) root.CTFieldError.set(field, message);
+            else field.setAttribute("aria-invalid", String(invalid));
+        });
 
         return ids
             .map(id => $(id))
@@ -333,6 +355,7 @@
 
         // "30112026" -> "30/11/2026" while typing.
         $("date").addEventListener("input", event => {
+        dateManual = true;
             if (event.inputType?.startsWith("delete")) return;
             const masked = CT.maskDate($("date").value);
             if (masked !== $("date").value) $("date").value = masked;

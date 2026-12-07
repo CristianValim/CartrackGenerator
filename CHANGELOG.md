@@ -2,6 +2,14 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.26.0 — ERROS EXPLICADOS NO PRÓPRIO CAMPO E PROPOSTAS COM A DATA DE HOJE
+
+- **Campos com erro:** além do contorno vermelho, aparece por baixo do campo o que está mal ("Preenche este campo.", "Data inválida: usa dd/mm/aaaa.", "Escreve a descrição do serviço."). Nos contratos, depois de carregar em Gerar, cada campo em falta mostra a mesma mensagem da lista ("Falta o NIF."…). A mensagem sai assim que o campo é corrigido e os leitores de ecrã leem-na com o campo.
+- **Mensagens de erro na barra de ações** abrem logo por inteiro (antes ficavam cortadas numa linha com ▾); o mesmo para listas de avisos. As mensagens normais continuam numa linha.
+- **Contrato com campos em falta:** a mensagem diz que saltou para o primeiro campo e qual é o botão que abre a lista completa (antes dizia "Vê a lista acima" com a lista fechada).
+- **Data da proposta:** passa a ser a de hoje sempre que abres o painel, a menos que a tenhas escrito à mão (nesse caso fica a tua). As propostas guardadas antes desta versão passam para a data de hoje.
+- **Avisos antes de gerar a proposta:** NIF português que não passa no dígito de controlo e preços com algarismos que não são reconhecidos (ex.: "15.00e") pedem confirmação, com **Gerar mesmo assim**. OFERTA, N.A e texto livre continuam aceites sem aviso.
+
 ### VERSÃO 2.25.0 — TEXTO DE ENVIO QUE NÃO SE PERDE E AVISOS QUE NÃO TAPAM OS BOTÕES
 
 - **Enviar, fechar com texto editado:** ao fechar (×, Esc ou clique fora) depois de editar o assunto ou o texto, aparece "Mensagem fechada…" com **Reabrir**, que volta a mostrar o envio exatamente como estava. O texto fica guardado até abrires outro envio.

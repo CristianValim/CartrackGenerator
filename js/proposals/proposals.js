@@ -237,6 +237,23 @@
                 return;
             }
 
+            // Probable typos (NIF, prices): generate only after a confirmation.
+            const warns = CT.warnings ? CT.warnings(state) : [];
+            if (warns.length) {
+                const confirmed = await root.CTDialog.confirm({
+                    title: "Gerar a proposta com avisos?",
+                    message: warns.map(warn => `• ${warn}`).join("\n"),
+                    confirmLabel: "Gerar mesmo assim"
+                });
+
+                if (!confirmed) {
+                    Form.setStatus(warns.length === 1
+                        ? "Proposta não gerada: revê o aviso."
+                        : `Proposta não gerada: revê os ${warns.length} avisos.`, "warning");
+                    return;
+                }
+            }
+
             button.disabled = true;
             button.textContent = "A preparar documento…";
 

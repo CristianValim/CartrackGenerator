@@ -325,7 +325,9 @@
 [data-theme="dark"] button.issue-item:hover { background: var(--dk-surface-2); }
 
 [data-theme="dark"] input[aria-invalid="true"],
-[data-theme="dark"] select[aria-invalid="true"] { border-color: #e0574b !important; background: #2c1b1a; }
+[data-theme="dark"] select[aria-invalid="true"],
+[data-theme="dark"] textarea[aria-invalid="true"] { border-color: #e0574b !important; background: #2c1b1a; }
+[data-theme="dark"] .field-error { color: #ff9b91; }
 
 /* Sections and summary */
 

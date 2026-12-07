@@ -205,6 +205,33 @@
         return errs;
     }
 
+    // Things that are probably typos but may be intended (a foreign NIF, a
+    // price written as text). They don't block: the user confirms.
+    function warnings(state) {
+        const warns = [];
+
+        const nif = String(state.nif || "").replace(/\s/g, "");
+        if (nif) {
+            const portugueseLike = /^(PT)?\d+$/i.test(nif);
+            if (portugueseLike && !root.CTValidators?.isValidPortugueseNif(nif.replace(/^PT/i, ""))) {
+                warns.push(`O NIF ${state.nif} não parece válido (deve ter 9 algarismos e o dígito de controlo certo).`);
+            }
+        }
+
+        const labels = templateOf(state).labels || {};
+        (state.services || []).forEach((svc, index) => {
+            ["monthly", "unit"].forEach(key => {
+                const raw = String(svc[key] || "").trim();
+                if (!raw || !/\d/.test(raw)) return;          // empty, OFERTA, N.A or plain text
+                if (/ €\**$/.test(root.CT.fmtPrice(raw))) return; // a price it understands
+                const name = String(svc.description || "").trim() || `linha ${index + 1}`;
+                warns.push(`${labels[key] || "Preço"} de «${name}»: "${raw}" não é um preço reconhecido e sai tal como está.`);
+            });
+        });
+
+        return warns;
+    }
+
     // Automatic ordering (fleet templates):
     // 0 Instalação / Sistema Base / Ligação CAN-BUS, 1 everything else,
     // 2 Lembretes, 3 Formação da Plataforma.
@@ -264,6 +291,7 @@
         trackfuelActive,
         cleanSvcs,
         validate,
+        warnings,
         serviceGroup,
         sortServices
     });
