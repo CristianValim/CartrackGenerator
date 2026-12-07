@@ -8,6 +8,9 @@
  *              (full list in js/proposals/proposal-store.js)
  *   contracts: contractData { contract*, vehicles[] }, contractLeadId
  *   settings:  userProfile { name, phone, email, configured }
+ *   history:   history [ { id, type, template, templateLabel, client, nif,
+ *              vehicles, leadId, createdAt, state } ] (2.17.0, newest first,
+ *              at most 100; js/history/history.js)
  *   sharing:   shareTemplates { overrides, custom },
  *              shareSettings { whatsappSignature, whatsappMode }
  *              (shareFixedDocs is from old versions and gets removed on start)
@@ -23,7 +26,8 @@
         PROPOSAL_LEAD_ID: "leadId",
         SHARE_TEMPLATES: "shareTemplates",
         SHARE_SETTINGS: "shareSettings",
-        SHARE_FIXED_DOCS: "shareFixedDocs"
+        SHARE_FIXED_DOCS: "shareFixedDocs",
+        HISTORY: "history"
     });
 
     const area = () => chrome.storage.local;

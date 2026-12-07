@@ -115,6 +115,29 @@
         chrome.tabs.create({ url });
     }
 
+    // History (Início): the proposal as saved (whole form, not the Word file),
+    // so it can be opened or generated again later.
+    async function recordHistory(state) {
+        if (!root.CTHistory) return;
+
+        try {
+            const saved = await root.CTHistory.snapshot("proposta");
+
+            await root.CTHistory.add({
+                type: "proposta",
+                template: state.template,
+                templateLabel: CT.TEMPLATES[state.template]?.label || state.template,
+                client: state.company || "",
+                nif: state.nif || "",
+                vehicles: Number.parseInt(state.vehicleCount, 10) || null,
+                leadId: saved.leadId,
+                state: saved.state
+            });
+        } catch (error) {
+            console.error("[Cartrack Proposals] Could not save to the history:", error);
+        }
+    }
+
     async function generateDocument() {
         const button = $("generate");
 
@@ -168,6 +191,7 @@
             downloadBlob(blob, "Proposta Cartrack - " + safeFileName(client) + ".docx");
 
             await Form.save();
+            await recordHistory(state);
 
             Form.setStatus("Documento Word preenchido e descarregado.", "success");
 
@@ -177,7 +201,7 @@
 
         } finally {
             button.disabled = false;
-            button.textContent = "Gerar documento Word preenchido";
+            button.textContent = "Gerar documento Word";
         }
     }
 
@@ -256,6 +280,8 @@
     root.CTProposals = {
         init,
         restore,
+        // "Gerar de novo" from the history (same path as the button).
+        generate: generateDocument,
         // Import from the CRM if the open lead isn't the last one imported.
         checkCrmLead: autoImport
     };

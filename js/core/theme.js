@@ -39,7 +39,11 @@
         button.title = label;
 
         const icon = button.querySelector(".theme-icon");
-        if (icon) icon.textContent = dark ? "☀" : "☾";
+        // Line icons (js/core/icons.js) once loaded; text glyphs before that.
+        if (icon) {
+            if (root.CTIcons) icon.innerHTML = root.CTIcons.svg(dark ? "sun" : "moon");
+            else icon.textContent = dark ? "☀" : "☾";
+        }
     }
 
     function apply() {

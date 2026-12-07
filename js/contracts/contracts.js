@@ -380,7 +380,7 @@
 
         } finally {
             button.disabled = false;
-            button.textContent = "↻ Importar dados do CRM";
+            button.replaceChildren(root.CTIcons ? root.CTIcons.element("refresh") : "↻", " Importar dados do CRM");
         }
     }
 
@@ -395,6 +395,7 @@
 
         await Form.clear();
         Form.setStatus("Dados do contrato limpos.", "info");
+        Review.resetAttempted();
         Review.schedule(0);
     }
 
@@ -906,6 +907,31 @@
         return rows;
     }
 
+    // History (Início): what was generated, with the whole contract form (not the
+    // PDF), so it can be opened or generated again later.
+    async function recordHistory(values, { editable = false } = {}) {
+        if (!root.CTHistory) return;
+
+        try {
+            const saved = await root.CTHistory.snapshot("contrato");
+            const template = Services.getTemplate(values.template);
+
+            await root.CTHistory.add({
+                type: "contrato",
+                template: values.template,
+                templateLabel: template.label + (editable ? " (PDF editável)" : ""),
+                editable,
+                client: values.company || "",
+                nif: Form.getData().contractNif || "",
+                vehicles: (values.vehicles || []).length,
+                leadId: saved.leadId,
+                state: saved.state
+            });
+        } catch (error) {
+            console.error("[Cartrack Contracts] Could not save to the history:", error);
+        }
+    }
+
     const GENERATE_BUTTONS = {
         compressed: "generateContract",
         editable: "generateContractEditable",
@@ -918,7 +944,7 @@
         const message = generatedMessage(values, result);
         return result.editable
             ? message + "\n(PDF editável.)"
-            : message.replace("Completa no PDF", "PDF comprimido, não editável: completa no papel");
+            : message.replace("Completa no PDF", "PDF final, não editável: completa no papel");
     }
 
     /**
@@ -938,6 +964,9 @@
         const originalLabel = button.innerHTML;
         buttons.forEach(item => { item.disabled = true; });
         button.textContent = "A verificar dados…";
+
+        // From now on missing fields show as errors (not "Faltam N campos").
+        Review.markAttempted();
 
         try {
             await Form.save();
@@ -977,6 +1006,7 @@
 
             if (mode === "compressed" || mode === "editable") {
                 downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), fileName);
+                await recordHistory(values, { editable });
                 Form.setStatus(generatedStatus(values, result), "success");
                 return;
             }
@@ -987,9 +1017,11 @@
                     bytes: result.bytes,
                     fileName,
                     title: "Pré-visualização do contrato",
-                    note: "PDF comprimido (não editável). Para o editável, usa \"Gerar contrato editável\".",
+                    note: "PDF final (não editável). Para o editável, usa \"Mais › Gerar PDF editável\".",
                     downloadLabel: "Descarregar contrato"
                 });
+
+                if (downloaded) await recordHistory(values);
 
                 Form.setStatus(downloaded
                     ? generatedStatus(values, result)
@@ -1017,8 +1049,10 @@
                 downloadLabel: "Descarregar pacote"
             });
 
+            if (downloaded) await recordHistory(values);
+
             Form.setStatus(downloaded
-                ? "Pacote do cliente descarregado (contrato comprimido + documentos).\n" + notes.join("\n")
+                ? "Pacote do cliente descarregado (PDF final do contrato + documentos).\n" + notes.join("\n")
                 : "Pacote fechado sem descarregar.",
             downloaded ? (pack.skipped.length ? "warning" : "success") : "info");
 
@@ -1251,10 +1285,13 @@
 
     root.CTContracts = {
         init,
+        // "Gerar de novo" from the history (same path as the button).
+        generate: mode => generateContract(mode),
         restore: async () => {
             await Form.restore();
             applyTemplateView();
             Emergency.render();
+            Review.resetAttempted();
             Review.schedule(0);
         }
     };

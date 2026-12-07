@@ -106,9 +106,9 @@
 
         if (addButton) {
             addButton.disabled = contacts.length >= 2;
-            addButton.textContent = contacts.length >= 2
-                ? "Limite de 2 contactos atingido"
-                : "＋ Adicionar contacto de emergência";
+            addButton.replaceChildren(...(contacts.length >= 2
+                ? ["Limite de 2 contactos atingido"]
+                : [root.CTIcons ? root.CTIcons.element("plus") : "＋", " Adicionar contacto de emergência"]));
         }
         contacts.forEach((contact, index) => {
             const row = document.createElement("div");

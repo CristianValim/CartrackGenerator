@@ -665,9 +665,9 @@
         const noun = template.vehicleNoun.toLocaleLowerCase("pt-PT");
 
         button.disabled = full;
-        button.textContent = full
-            ? `Limite de ${max} ${noun}s do modelo atingido`
-            : `＋ Adicionar ${noun}`;
+        button.replaceChildren(...(full
+            ? [`Limite de ${max} ${noun}s do modelo atingido`]
+            : [root.CTIcons ? root.CTIcons.element("plus") : "＋", ` Adicionar ${noun}`]));
     }
 
     // Summary, bulk actions, navigation

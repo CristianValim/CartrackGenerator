@@ -224,8 +224,8 @@
         const template = currentTemplate();
         reminder.hidden = !template?.attachment;
         reminder.textContent = session?.channel === "whatsapp"
-            ? "📎 Este modelo leva o documento: arrasta-o para a conversa do WhatsApp antes de enviar."
-            : "📎 Este modelo leva o documento: anexa-o à mão no MiCRM (botão \"(Max 20MB)\") antes de enviar.";
+            ? "Anexo: este modelo leva o documento: arrasta-o para a conversa do WhatsApp antes de enviar."
+            : "Anexo: este modelo leva o documento: anexa-o à mão no MiCRM (botão \"(Max 20MB)\") antes de enviar.";
     }
 
     async function renderContext(template) {
@@ -452,7 +452,7 @@
         }
 
         const opened = result.steps.find(step => step.key === "open")?.ok;
-        if (opened && needsAttachment) lines.push("📎 Anexa o documento no botão \"(Max 20MB)\".");
+        if (opened && needsAttachment) lines.push("Anexo: anexa o documento no botão \"(Max 20MB)\".");
         if (opened) lines.push("Revê o email no MiCRM e carrega tu em \"Save and Send\".");
 
         setStatus(lines.join("\n"), result.ok ? "success" : (opened ? "warning" : "error"));
@@ -483,7 +483,7 @@
         }
 
         const mode = session.waMode;
-        const attachLine = currentTemplate()?.attachment ? "\n📎 Arrasta o documento para a conversa." : "";
+        const attachLine = currentTemplate()?.attachment ? "\nAnexo: arrasta o documento para a conversa." : "";
 
         // Chrome only opens the app right after the click, so no awaits before this.
         await root.CTShareWhatsApp.open(phone, $("shareWhatsappText").value, mode);

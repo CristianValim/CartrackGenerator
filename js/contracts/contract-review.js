@@ -22,6 +22,10 @@
     let running = Promise.resolve();
     let last = { issues: [] };
 
+    // Until the first "Gerar" the pending items are just "Faltam N campos" in a
+    // neutral tone; after a try they show as errors.
+    let attempted = false;
+
     const SECTION_LABELS = {
         client: "Dados do cliente",
         conditions: "Condições",
@@ -125,6 +129,13 @@
 
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+    // Before the first try: "Faltam 6 campos" (· 4 avisos).
+    function pendingText(errors, warnings) {
+        const parts = [errors === 1 ? "Falta 1 campo" : `Faltam ${errors} campos`];
+        if (warnings) parts.push(plural(warnings, "aviso", "avisos"));
+        return parts.join(" · ");
+    }
+
     function countText(errors, warnings) {
         const parts = [];
         if (errors) parts.push(plural(errors, "erro", "erros"));
@@ -145,8 +156,11 @@
             const warnings = mine.length - errors;
 
             badge.hidden = false;
-            badge.dataset.state = errors ? "error" : warnings ? "warning" : "ok";
-            badge.textContent = errors || warnings ? countText(errors, warnings) : "✓";
+            const pending = errors && !attempted;
+            badge.dataset.state = pending ? "pending" : errors ? "error" : warnings ? "warning" : "ok";
+            badge.textContent = pending
+                ? (errors === 1 ? "falta 1" : `faltam ${errors}`)
+                : errors || warnings ? countText(errors, warnings) : "✓";
             badge.title = errors || warnings
                 ? `${SECTION_LABELS[key]}: ${countText(errors, warnings)}`
                 : `${SECTION_LABELS[key]}: completo`;
@@ -161,10 +175,13 @@
         const errors = issues.filter(issue => issue.level === "error").length;
         const warnings = issues.length - errors;
 
-        toggle.dataset.state = errors ? "error" : warnings ? "warning" : "ok";
-        toggle.textContent = issues.length
-            ? `${countText(errors, warnings)} por rever`
-            : "✓ Pronto a gerar";
+        const pending = errors && !attempted;
+        toggle.dataset.state = pending ? "pending" : errors ? "error" : warnings ? "warning" : "ok";
+        toggle.textContent = !issues.length
+            ? "✓ Pronto a gerar"
+            : pending
+                ? pendingText(errors, warnings)
+                : `${countText(errors, warnings)} por rever`;
         toggle.disabled = !issues.length;
 
         if (!issues.length) {
@@ -239,6 +256,21 @@
         return running;
     }
 
+    // "Gerar" was pressed: from now on missing fields show as errors.
+    function markAttempted() {
+        if (attempted) return;
+        attempted = true;
+        renderBadges(last.issues || []);
+        renderIssues(last.issues || []);
+    }
+
+    // Cleared or another contract opened: back to "Faltam N campos".
+    function resetAttempted() {
+        attempted = false;
+        renderBadges(last.issues || []);
+        renderIssues(last.issues || []);
+    }
+
     function init(options = {}) {
         buildValues = options.buildValues || buildValues;
         check = options.check || check;
@@ -265,6 +297,8 @@
         schedule,
         now,
         reveal,
+        markAttempted,
+        resetAttempted,
         last: () => last
     };
 

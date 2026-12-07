@@ -498,8 +498,8 @@ header { border-top-color: var(--ct-orange); border-bottom-color: var(--ct-orang
 .sub, .eyebrow, .panel h2 { color: var(--ct-orange-dark); }
 /* Primary (orange) button. Buttons with their own style are excluded,
    otherwise e.g. "×" and "Remover" ended up red on orange. */
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close) { background: var(--ct-orange); }
-button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):hover { background: var(--ct-orange-hover); }
+button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete) { background: var(--ct-orange); }
+button:not(.secondary):not(.document-action):not(.main-tab):not(.quick-action):not(.danger-outline):not(.remove):not(.subtoggle):not(.service-move):not(.vehicle-toggle):not(.section-toggle):not(.issues-toggle):not(.issue-item):not(.ct-toast-action):not(.ct-toast-close):not(.action-menu-item):not(.help-toggle):not(.token-chip):not(.history-delete):hover { background: var(--ct-orange-hover); }
 button.secondary { background: #f3e8e1; color: #633b27; }
 button.secondary:hover { background: #f0ddd0; }
 input:focus, select:focus, textarea:focus,

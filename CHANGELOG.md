@@ -2,6 +2,19 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.17.0 — HISTÓRICO DE DOCUMENTOS E PAINEL MAIS ARRUMADO
+
+- **Histórico** no Início (substitui o bloco "Área de trabalho"): cada proposta Word ou contrato PDF gerado fica guardado (chave nova `history` no armazenamento local, no máximo 100 entradas) com o tipo, o modelo, o cliente, o NIF, o n.º de viaturas, a data/hora, o lead do CRM e o formulário completo nesse momento (o ficheiro gerado não é guardado). Pesquisa por cliente ou NIF. Em cada entrada: **Abrir** (repõe o formulário e abre a vista certa; pergunta antes se isso substituir dados que ainda não foram gerados), **Gerar de novo** e **Apagar** (com confirmação). Gerar de novo o mesmo formulário só atualiza a data da entrada. Nenhuma chave existente foi alterada.
+- **Barra de ações fixa muito mais pequena** (cerca de 90 px em vez de 240–296 px a 400 × 760): um botão principal e um menu **Mais ▾** com Pré-visualizar, Criar contrato / Pacote do cliente, Gerar PDF editável, Enviar pelo CRM e Enviar por WhatsApp. A mensagem de estado ocupa uma linha; um clique mostra-a inteira.
+- "Limpar proposta" e "Limpar dados" saem da barra fixa e passam para o fundo do formulário (com a mesma confirmação).
+- Contratos: antes da primeira tentativa de gerar, a barra e as secções mostram "Faltam N campos" em tom neutro; só depois de tentar gerar passam a "erros".
+- "Gerar contrato comprimido" passa a **Gerar PDF final** e "Gerar contrato editável" a **Gerar PDF editável** (no menu Mais).
+- A navegação principal fica sempre no topo (em Config. aparecia no fundo).
+- Textos de ajuda mais curtos: uma frase por secção e o resto num ícone ⓘ que expande (Serviços e preços, Condições do contrato, Importar documentos, Contactos de emergência, formatação do email).
+- Editor de mensagens (Config.): as variáveis passam a etiquetas clicáveis que inserem a variável no cursor (explicação na dica). As condições (`{?can}`…) entram no início da linha e há a opção "se não tiver" (`{?!…}`).
+- Ícones num só estilo (traço, cor do texto) em vez da mistura de emojis 🚗 🏍️ e símbolos ▤ ▣ ⚙.
+- Cabeçalhos das secções que recolhem com área de clique de 32 px.
+
 ### VERSÃO 2.16.3 — PROPOSTAS WORD LEVES, NÚMEROS IGUAIS NOS MODELOS E CORREÇÕES
 
 - **Propostas Word com menos de 1 MB** (antes ~55 MB): o .docx é gravado com compressão (DEFLATE) e sem a miniatura `docProps/thumbnail.emf` (~54 MB), que também foi retirada dos três modelos (a extensão fica mais leve). Os ficheiros abrem normalmente no Word.

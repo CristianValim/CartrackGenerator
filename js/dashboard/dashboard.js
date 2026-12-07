@@ -1,5 +1,5 @@
-// Home view: shortcut buttons and the module summary. The summary markup
-// lives in sidepanel.html (#dashboardPanel).
+// Home view: shortcut buttons and the history of generated documents
+// (js/history/history.js). The markup lives in sidepanel.html (#dashboardPanel).
 
 (function (root) {
     "use strict";
@@ -16,6 +16,9 @@
         Object.entries(QUICK_ACTIONS).forEach(([buttonId, view]) => {
             $(buttonId)?.addEventListener("click", () => root.CTNavigation.go(view));
         });
+
+        // Last proposals and contracts (replaces the old module status block).
+        root.CTHistory?.init();
     }
 
     root.CTDashboard = { init };

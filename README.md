@@ -39,7 +39,8 @@ js/proposals/                  proposal form, pricing rules, DOCX generation
 js/documents/                  file reading, OCR, document classification and parsers
 js/contracts/                  contract form, vehicles, conditions, PDF filling
 js/sharing/                    MiCRM email and WhatsApp messages
-js/dashboard/, js/settings/    home view, user profile
+js/history/                    history of generated proposals and contracts (Início)
+js/dashboard/, js/settings/    home view, user profile, message variable chips
 ```
 
 Third-party libraries in `lib/`:
@@ -52,7 +53,7 @@ Third-party libraries in `lib/`:
 ## Code conventions
 
 - **Classic scripts, no bundler.** Each file is an IIFE that registers one global (`CTUtils`, `CTDuaParser`, …). The only ES module is PDF.js.
-- **Load order** is set in `sidepanel.html`: `lib` → `core` → `proposals` → `documents` → `contracts` → `sharing` → `dashboard`/`settings` → `core/app.js`. A file may only use globals loaded before it.
+- **Load order** is set in `sidepanel.html`: `lib` → `core` → `proposals` → `documents` → `contracts` → `sharing` → `history` → `dashboard`/`settings` → `core/app.js`. A file may only use globals loaded before it.
 - **Nothing starts by itself.** Modules only register. `app.js` calls each `init()` in order and restores saved state.
 - **One-way dependencies.** `core` depends on nothing. `documents` doesn't know about `contracts`: it emits events (`core/events.js`) and `contracts` listens, applies the data and reports back through `event.detail.waitUntil`.
 - **Pure functions where possible.** Parsers, `document-classifier.js`, `proposal-rules.js`, `contract-validation.js`, `formatters.js` and `validators.js` don't touch the DOM and can be tested on their own.
@@ -63,12 +64,12 @@ Third-party libraries in `lib/`:
 
 | Folder | Globals |
 |---|---|
-| `core` | `CTTheme`, `CTCatalog`, `CTToast`, `CTUtils`, `CTFormat`, `CTValidators`, `CTEvents`, `CTStorage`, `CTDialog`, `CTCrm`, `CTNavigation` |
+| `core` | `CTTheme`, `CTCatalog`, `CTToast`, `CTUtils`, `CTFormat`, `CTValidators`, `CTEvents`, `CTStorage`, `CTDialog`, `CTCrm`, `CTIcons`, `CTUI`, `CTNavigation` |
 | `proposals` | `CT`, `CTStore`, `CTDoc`, `CTProposalServices`, `CTProposalForm`, `CTProposals` |
 | `documents` | `CTOcr`, `CTDocumentReader`, `CTDuaOcr`, `CTDocumentClassifier`, `CTCertificateParser`, `CTDuaParser`, `CTVehicleListParser`, `CTIbanParser`, `CTIdentityParser`, `CTDocumentList`, `CTDocumentAI` |
 | `contracts` | `CTContractServices`, `CTContractValidation`, `CTContractConditions`, `CTContractPrivateConditions`, `CTContractEmergency`, `CTVehicleClassifier`, `CTContractVehicles`, `CTContractForm`, `CTContractRegistry`, `CTContractGen`, `CTContractFromProposal`, `CTContractReview`, `CTContracts` |
 | `sharing` | `CTShareTemplates`, `CTShareStore`, `CTShareCrm`, `CTShareWhatsApp`, `CTSharing` |
-| other | `CTDashboard`, `CTSettings` |
+| other | `CTHistory`, `CTDashboard`, `CTSettings`, `CTTokenChips` |
 
 ## Document pipeline
 
@@ -143,6 +144,7 @@ Third-party libraries in `lib/`:
 | `shareTemplates` | `{ overrides, custom }` |
 | `shareSettings` | `{ whatsappSignature, whatsappMode }` |
 | `shareFixedDocs` | fixed attachments for the send dialog |
+| `history` | (2.17.0) last 100 generated documents, newest first: `{ id, type: "proposta"|"contrato", template, templateLabel, editable, client, nif, vehicles, leadId, createdAt, state }`. `state` is the whole form as saved (proposal keys / `{ contractData }`); the generated file is not kept. |
 
 Changes to a stored shape must migrate the old data when it is read. Don't rename keys.
 
