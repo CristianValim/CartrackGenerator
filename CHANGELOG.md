@@ -2,6 +2,12 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.33.0 — IMPORTAR LIMPA A PROPOSTA E MENU SEM REPETIDOS
+
+- **Importar outro cliente do CRM:** ao confirmar, a proposta anterior é limpa (campos, prazo, idioma, oferta de instalação) e os serviços voltam aos de base do modelo, antes de entrarem os dados do novo cliente. "Desfazer" repõe a proposta anterior.
+- **Menu "Adicionar serviço adicional":** um serviço já adicionado sai da lista e volta a aparecer quando a linha é removida (também ao desfazer). Vale para os serviços que entram sozinhos (Driver ID com a Inibição de arranque, CAN-BUS junto ao Serviço Base, Dual Vision AI com a Câmara Extra). Se já estiverem todos, o menu diz "Todos os serviços já estão adicionados".
+- **Vision:** Road Vision, Dual Vision e Dual Vision AI passam a estar no menu, por isso uma câmara removida pode voltar sem limpar a proposta. Entra no lugar habitual (Base, Road, Dual, Dual AI). No Vision TVDE o menu tem Dual Vision e E-Taco Lite.
+
 ### VERSÃO 2.32.1 — DESCRIÇÕES QUE FALTAVAM E SECÇÕES SEM QUEBRAS
 
 - **Propostas Word:** Ligação ao tacógrafo, Ligação ao contador de horas, Alerta de roubo de bateria e E-Taco Lite passam a ter secção de descrição e link ↗ na tabela (também em inglês).

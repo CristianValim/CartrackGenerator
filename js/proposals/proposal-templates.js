@@ -168,12 +168,11 @@
             unit: "100,00 €",
             bullets: ["Requer o serviço Driver ID instalado e ativo na viatura."]
         },
-        dualai: {
-            description: VISION.services.dualai.name,
-            monthly: euro(VISION.services.dualai.monthly),
-            unit: euro(VISION.installation),
-            bullets: []
-        },
+        // Vision rows from the templates' defaults, so a removed one can come back.
+        road: visionLine("road"),
+        dual: visionLine("dual"),
+        dualai: visionLine("dualai"),
+        etacolite: S("E-Taco Lite", "OFERTA", "N.A"),
         extracam: {
             description: "Câmara Extra",
             monthly: euro(VISION.extraCamera.monthly),
@@ -207,13 +206,21 @@
         trackfuel: { name: "Trackfuel", match: /trackfuel/i, needsCan: true }
     });
 
-    // Add-on menu per template family (TVDE has none), names only.
+    // Add-on menu per template family, names only. Rows already in the table
+    // are left out of the menu (proposal-form.js).
     const PRESET_MENU = {
         fleet: ["can", "tacografo", "horas", "bateria", "driverid", "immobilizer", "starter", "trackfuel"]
             .map(key => [key, FLEET_ADDONS[key].name]),
         vision: [
+            ["road", VISION.services.road.name],
+            ["dual", VISION.services.dual.name],
+            ["dualai", VISION.services.dualai.name],
             ["extracam", "Câmara Extra"],
             ["doorsensor", "Sensor de porta"]
+        ],
+        tvde: [
+            ["dual", VISION.services.dual.name],
+            ["etacolite", "E-Taco Lite"]
         ]
     };
 

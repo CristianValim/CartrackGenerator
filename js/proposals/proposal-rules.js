@@ -105,7 +105,10 @@
     // working if a row description is tweaked a little.
 
     const LINE_RE = Object.freeze({
+        roadVision: /road\s*vision/i,
+        dualVision: /dual\s*vision(?!\s*a\.?i\b)/i,
         dualVisionAi: /dual\s*vision\s*a\.?i\b/i,
+        etacoLite: /e[\s-]?taco/i,
         extraCamera: /c[âa]mara(s)?\s*extra/i,
         doorSensor: /sensor\s*(de\s*)?porta/i
     });

@@ -12,6 +12,7 @@
     let services = [];
     let templateKey = "standard";
     let onChange = () => {};
+    let onRender = () => {};
 
     // Not a copy: it's the same array stored per template.
     function set(list, key) {
@@ -45,6 +46,37 @@
 
     const hasLine = regex => services.some(svc => regex.test(svc.description || ""));
 
+    // Row that marks each ready-made service as already in the table.
+    const PRESET_MATCH = {
+        road: () => CT.LINE_RE.roadVision,
+        dual: () => CT.LINE_RE.dualVision,
+        dualai: () => CT.LINE_RE.dualVisionAi,
+        extracam: () => CT.LINE_RE.extraCamera,
+        doorsensor: () => CT.LINE_RE.doorSensor,
+        etacolite: () => CT.LINE_RE.etacoLite
+    };
+
+    // Is this ready-made service already in the table? (The menu hides it.)
+    function presetAdded(key) {
+        if (key === "can") return CT.hasCan(services);
+        const regex = CT.FLEET_ADDONS?.[key]?.match || PRESET_MATCH[key]?.();
+        return regex ? hasLine(regex) : false;
+    }
+
+    // Vision camera rows go back to their usual place (Base, Road, Dual, Dual AI,
+    // then the rest, E-Taco Lite last on TVDE) instead of the end of the table.
+    const VISION_ORDER = ["road", "dual", "dualai"];
+
+    function insertVision(key, line) {
+        const later = VISION_ORDER.slice(VISION_ORDER.indexOf(key) + 1)
+            .map(next => PRESET_MATCH[next]())
+            .concat([CT.LINE_RE.extraCamera, CT.LINE_RE.doorSensor, CT.LINE_RE.etacoLite]);
+        const index = services.findIndex(svc => later.some(re => re.test(svc.description || "")));
+
+        if (index === -1) services.push(line);
+        else services.splice(index, 0, line);
+    }
+
     /**
      * Adds a ready-made service and whatever it depends on.
      * Returns { added, message }: when added is false, message says why;
@@ -55,6 +87,20 @@
         if (!lines.length) return { added: false, message: "" };
 
         let message = "";
+
+        // Vision cameras and E-Taco Lite: no duplicates, back in their usual place.
+        if (VISION_ORDER.includes(key) || key === "etacolite") {
+            if (presetAdded(key)) {
+                return { added: false, message: `A linha ${lines[0].description} já existe.` };
+            }
+
+            if (key === "etacolite") services.push(lines[0]);
+            else insertVision(key, lines[0]);
+
+            sort();
+            render();
+            return { added: true, message: "" };
+        }
 
         // Extra camera and door sensor: no duplicates, and they pull in Dual Vision AI.
         if (key === "extracam" || key === "doorsensor") {
@@ -70,7 +116,7 @@
             }
 
             if (!hasLine(CT.LINE_RE.dualVisionAi)) {
-                insert({ ...CT.SERVICE_PRESETS.dualai, bullets: [] });
+                insertVision("dualai", CT.presetService("dualai"));
                 message = `Adicionei também a linha Cartrack Dual Vision AI (obrigatória para ${name === "Câmara Extra" ? "a Câmara Extra" : "o Sensor de porta"}).`;
             }
         }
@@ -335,16 +381,23 @@
 
             host.appendChild(wrap);
         });
+
+        // Lets the ready-made menu leave out the rows now in the table.
+        onRender();
     }
 
     root.CTProposalServices = {
         // onChange runs after any change (schedules a save).
-        configure: options => { onChange = options.onChange || onChange; },
+        configure: options => {
+            onChange = options.onChange || onChange;
+            onRender = options.onRender || onRender;
+        },
         set,
         get,
         render,
         addEmptyRow,
         addPreset,
+        presetAdded,
         markInvalid
     };
 

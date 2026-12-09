@@ -50,7 +50,7 @@
                 title: `Importar dados de ${newClient}?`,
                 message: `A proposta aberta é de ${current.company || `NIF ${current.nif}`}. ` +
                     `Nome, NIF, contacto e nº de viaturas passam a ser os de ${newClient} (CRM). ` +
-                    "Os serviços e preços ficam como estão. Podes desfazer a seguir.",
+                    "A proposta anterior é limpa e os serviços voltam aos de base. Podes desfazer a seguir.",
                 confirmLabel: "Importar",
                 cancelLabel: "Manter a proposta"
             });
@@ -66,14 +66,18 @@
             // Saved first so "Desfazer" goes back to what was on screen (the
             // autosave of the last keystrokes may still be pending).
             await Form.save();
+            // New client: the previous proposal is cleared (fields, prices and
+            // services back to the template's base rows) before the CRM data.
             const undo = await root.CTStorage.withUndo(async () => {
+                await Form.clear();
                 Form.applyCrmData(data, { replace: true });
                 await root.CTStorage.set({ [root.CTStorage.KEYS.PROPOSAL_LEAD_ID]: id });
                 await Form.save();
             });
 
             Form.markFields([]);
-            Form.setStatus(`Importado do CRM: ${newClient}. Revê os serviços e preços, são os da proposta anterior.` + missingNote, "warning");
+            root.CTSharing?.hideNext?.("proposals");
+            Form.setStatus(`Importado do CRM: ${newClient}. A proposta anterior foi limpa: adiciona os serviços que o cliente precisa.` + missingNote, "warning");
 
             root.CTToast.undoable(`Dados de ${newClient} importados.`, async () => {
                 await undo();

@@ -47,13 +47,19 @@
         const template = CT.TEMPLATES[currentTpl];
         if (!template) return;
 
-        const menu = template.tvde
-            ? []
-            : CT.PRESET_MENU[template.kind === "vision" ? "vision" : "fleet"];
+        const menu = CT.PRESET_MENU[template.tvde ? "tvde" : template.kind === "vision" ? "vision" : "fleet"] || [];
+
+        // Services already in the table leave the menu and come back when
+        // their row is removed (fillPresets runs after every render).
+        const available = menu.filter(([key]) => !Services.presetAdded(key));
 
         const select = $("servicePreset");
-        select.replaceChildren(new Option("Seleciona um serviço…", ""));
-        menu.forEach(([key, label]) => select.appendChild(new Option(label, key)));
+        select.replaceChildren(new Option(
+            available.length || !menu.length ? "Seleciona um serviço…" : "Todos os serviços já estão adicionados",
+            ""
+        ));
+        available.forEach(([key, label]) => select.appendChild(new Option(label, key)));
+        select.disabled = !available.length;
 
         $("presetLabel").hidden = !menu.length;
     }
@@ -392,7 +398,7 @@
     }
 
     function init() {
-        Services.configure({ onChange: scheduleSave });
+        Services.configure({ onChange: scheduleSave, onRender: fillPresets });
         fillTemplateSelect();
         bindEvents();
     }
