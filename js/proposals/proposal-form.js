@@ -74,6 +74,7 @@
         const mode = CT.coverMode(state);
         const vision = template.kind === "vision";
 
+        $("offerInstallLabel").hidden = !vision;
         $("clientTypeLabel").hidden = !(vision && !template.tvde);
         $("clientTypeHint").hidden = $("clientTypeLabel").hidden;
 
@@ -141,6 +142,8 @@
             greeting: $("greeting").value,
             clientType: $("clientType").value,
             term: $("term").value,
+            language: $("languageEn").checked ? "en" : "pt",
+            offerInstall: $("offerInstall").checked,
 
             services: CT.cleanSvcs(Services.get())
         };
@@ -164,6 +167,8 @@
         data.greeting = $("greeting").value;
         data.clientType = $("clientType").value;
         data.dateManual = dateManual;
+        data.language = $("languageEn").checked ? "en" : "pt";
+        data.offerInstall = $("offerInstall").checked;
 
         await root.CTStorage.set(data);
 
@@ -195,6 +200,8 @@
 
         $("term").value = saved.term || "36";
         $("greeting").value = saved.greeting || "auto";
+        $("languageEn").checked = saved.language === "en";
+        $("offerInstall").checked = saved.offerInstall === true;
 
         // v1.2 compatibility: single service list.
         servicesByTpl = saved.servicesByTpl || (
@@ -246,6 +253,8 @@
 
         $("term").value = "36";
         $("greeting").value = "auto";
+        $("languageEn").checked = false;
+        $("offerInstall").checked = false;
         $("clientType").value = "auto";
         $("date").value = today();
         dateManual = false;
@@ -261,6 +270,8 @@
             "term",
             "greeting",
             "clientType",
+            "language",
+            "offerInstall",
             "trackfuel",
             "leadId"
         ]);
@@ -370,6 +381,9 @@
         });
 
         $("term").addEventListener("change", scheduleSave);
+
+        $("languageEn").addEventListener("change", scheduleSave);
+        $("offerInstall").addEventListener("change", scheduleSave);
 
         $("template").addEventListener("change", () => {
             switchTemplate($("template").value);

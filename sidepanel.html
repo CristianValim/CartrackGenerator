@@ -342,6 +342,10 @@
                     <select id="template"></select>
                 </label>
 
+                <label class="share-check share-check-inline">
+                    <input id="languageEn" type="checkbox"> Mandar em inglês
+                </label>
+
             </section>
 
 
@@ -419,6 +423,10 @@
                         step="1"
                         placeholder="Ex.: 5"
                     >
+                </label>
+
+                <label id="offerInstallLabel" class="share-check share-check-inline" hidden>
+                    <input id="offerInstall" type="checkbox"> Ofertar instalação (risca o valor e acrescenta a nota de oferta)
                 </label>
 
             </section>
@@ -1062,6 +1070,8 @@
     <script src="js/proposals/proposal-templates.js"></script>
     <script src="js/proposals/proposal-rules.js"></script>
     <script src="js/proposals/proposal-store.js"></script>
+    <script src="js/proposals/proposal-i18n.js"></script>
+    <script src="js/proposals/proposal-service-descriptions.js"></script>
     <script src="js/proposals/proposal-generator.js"></script>
     <!-- Proposals: UI -->
     <script src="js/proposals/proposal-services.js"></script>
@@ -1100,6 +1110,7 @@
 
     <!-- Sharing (MiCRM / WhatsApp) -->
     <script src="js/sharing/share-templates.js"></script>
+    <script src="js/sharing/share-templates-en.js"></script>
     <script src="js/sharing/share-store.js"></script>
     <script src="js/sharing/share-crm.js"></script>
     <script src="js/sharing/share-whatsapp.js"></script>

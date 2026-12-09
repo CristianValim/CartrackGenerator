@@ -264,7 +264,7 @@
             const isPerson = root.CT.coverMode(state) === "person" && !root.CT.isCompanyName(state.company);
             const client = isPerson ? root.CTUtils.firstLastName(state.company) : state.company;
 
-            downloadBlob(blob, "Proposta Cartrack - " + safeFileName(client) + ".docx");
+            downloadBlob(blob, (state.language === "en" ? "Cartrack Proposal - " : "Proposta Cartrack - ") + safeFileName(client) + ".docx");
 
             await Form.save();
             await recordHistory(state);

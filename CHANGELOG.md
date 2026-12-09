@@ -2,6 +2,27 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.32.0 — DESCRIÇÃO DE CADA SERVIÇO NA PROPOSTA
+
+- **Propostas Word (frota, Vision e TVDE):** cada serviço da tabela tem agora uma secção com a sua descrição, e o nome na tabela é um link interno para ela ("Nome ↗", dica "Ver funcionalidades"; Ctrl+clique no Word). Só entram os serviços que estão na proposta, pela ordem da tabela. Linhas repetidas (ex.: várias peças Trackfuel) apontam para a mesma secção. As notas da linha ("- Requer …") não levam link.
+- **Frota:** as secções novas (Driver ID, Imobilização remota, Inibição de arranque, Botão de pânico, MiFleet, Lembretes) entram depois do CAN-BUS e antes de "Faturação e Pagamentos". Base, CAN-BUS, Trackfuel, Instalação e Formação ligam às secções que já existem no modelo.
+- **Vision / TVDE:** secções do Serviço Base, Road Vision, Dual Vision, Dual Vision AI, Câmara Extra e Sensor de porta antes de "RGPD e Proteção de Dados". O Word pede para atualizar campos ao abrir, para o índice ficar com os números de página certos.
+- **Em inglês:** as secções e os links saem em inglês ("View features").
+- Os textos estão todos em `js/proposals/proposal-service-descriptions.js`. Tacógrafo, contador de horas, alerta de bateria e E-Taco Lite ainda não têm texto: ficam sem link até ser preenchido.
+
+### VERSÃO 2.31.0 — OFERTA DE INSTALAÇÃO (VISION)
+
+- **Ofertar instalação:** nas propostas Vision e Vision TVDE há uma caixa "Ofertar instalação" nos dados do cliente. Ativa, o valor da instalação de cada serviço sai riscado com "**" e, por baixo de "*Aos valores apresentados…", aparece "**OFERTA de instalação para instalações no mês de <mês atual>." (em inglês: "**FREE installation for installations carried out in <month>."). A escolha fica guardada e é reposta ao limpar.
+
+### VERSÃO 2.30.0 — PROPOSTAS EM INGLÊS
+
+- **Mandar em inglês:** nova opção no painel "Modelo de proposta". Com ela ativa, a proposta Word (padrão, Vision e TVDE) sai em inglês: títulos, índice, tabelas, preços ("€9.00", "FREE"), saudação ("Dear Mr. …"), nome do ficheiro ("Cartrack Proposal - …") e capa da pré-visualização. A escolha fica guardada, entra no histórico e é reposta ao limpar. Texto escrito à mão nos serviços mantém-se como foi escrito.
+- **Email e WhatsApp em inglês:** com "Mandar em inglês" ativo, o painel de envio usa as versões inglesas dos modelos de fábrica (assunto, email e WhatsApp), com "Dear Mr./Ms.", "Good morning/afternoon/evening", preços em "€8.50" e os serviços da proposta por extenso em inglês. Modelos criados por ti mantêm o teu texto.
+
+### VERSÃO 2.29.0 — LINKS DA TABELA PARA AS FUNCIONALIDADES
+
+- **Propostas Word (frota):** "Sistema Base – Localização" (e "Serviço Base + Ligação CAN-BUS") passa a ser um link interno para "Funcionalidades principais dos Serviços Cartrack de Base", e "Ligação CAN-BUS – Controlo de abastecimentos" para "Funcionalidades principais da ligação CanBus (Centralina)". Sem azul nem sublinhado: o link é indicado por um ↗ a seguir ao texto (Ctrl+clique no Word).
+
 ### VERSÃO 2.28.0 — PRÓXIMO PASSO À VISTA E TEXTOS QUE DIZEM O QUE ACONTECE
 
 - **Próximo passo depois de gerar:** quando a proposta Word ou o contrato PDF é descarregado, aparece na barra "Proposta descarregada. Próximo passo:" com **Preparar email (MiCRM)** e **WhatsApp** (antes estavam só em "Mais"). Sai assim que mudas alguma coisa, limpas os dados ou abres o envio.

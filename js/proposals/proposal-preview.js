@@ -260,14 +260,16 @@
     }
 
     function coverHtml(st) {
+        const en = st.language === "en";
+        const label = k => (en && root.CTI18n && root.CTI18n.translateText(k)) || k;
         return (
             '<section class="sheet cover">' +
                 "<h1>CARTRACK</h1>" +
-                '<div class="tag">PROPOSTA DE SERVIÇOS</div>' +
+                '<div class="tag">' + (en ? "SERVICES PROPOSAL" : "PROPOSTA DE SERVIÇOS") + '</div>' +
                 "<dl>" +
                     CT.coverFields(st)
                         .map(([k, v]) =>
-                            "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>"
+                            "<dt>" + esc(label(k)) + "</dt><dd>" + esc(v) + "</dd>"
                         )
                         .join("") +
                 "</dl>" +

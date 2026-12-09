@@ -101,6 +101,7 @@
             const saved = await root.CTStorage.get(root.CTStore?.KEYS || ["company", "contact", "template", "clientType"]);
             ctx.company = saved.company || "";
             ctx.template = saved.template || "standard";
+            ctx.language = saved.language === "en" ? "en" : "pt";
 
             // Proposal service rows and Trackfuel (same as the generated Word file).
             try {
@@ -185,7 +186,7 @@
 
         if (!services) return {};
 
-        const result = Templates.serviceFlags(services);
+        const result = Templates.serviceFlags(services, ctx.language);
 
         // Trackfuel: the siren bullet shows if the proposal has one (or has no Trackfuel at all).
         result.flags.sirene = ctx.trackfuel ? Boolean(ctx.trackfuel.siren) : true;
@@ -234,6 +235,15 @@
             : "Anexo: este modelo leva o documento: anexa-o à mão no MiCRM (botão \"(Max 20MB)\") antes de enviar.";
     }
 
+    // English proposal ("Mandar em inglês"): built-in templates use their English text.
+    function textFor(template, key) {
+        const english = session?.ctx?.language === "en" && template.builtIn
+            ? root.CTShareTemplatesEn?.[template.id]?.[key]
+            : null;
+
+        return english || template[key] || "";
+    }
+
     async function renderContext(template) {
         const signature = await Store.whatsappSignature();
         const profile = await root.CTSettings.getProfile();
@@ -249,7 +259,8 @@
             firstName: firstWord(profile?.name),
             signature,
             flags: services.flags,
-            vars: services.vars
+            vars: services.vars,
+            lang: session.ctx.language
         };
     }
 
@@ -278,7 +289,7 @@
                 kept++;
                 return;
             }
-            $(id).value = Templates.render(template[key] || "", ctx);
+            $(id).value = Templates.render(textFor(template, key), ctx);
             session.dirty[id] = false;
         });
 
@@ -733,7 +744,7 @@
         let flags = {};
         let vars = {};
         if (template.proposal && root.CT?.sampleServices) {
-            const result = Templates.serviceFlags(root.CT.sampleServices(template.proposal));
+            const result = Templates.serviceFlags(root.CT.sampleServices(template.proposal), session?.ctx?.language);
             flags = { ...result.flags, sirene: true };
             vars = result.vars;
         }

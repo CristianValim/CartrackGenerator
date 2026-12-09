@@ -18,7 +18,9 @@
         "trackfuel",
         "services", // v1.2: single service list
         "leadId",
-        "dateManual" // 2.26.0: date typed by the user (otherwise today)
+        "dateManual", // 2.26.0: date typed by the user (otherwise today)
+        "language", // 2.30.0: "en" = proposal in English
+        "offerInstall" // 2.31.0: Vision: installation offered (struck through)
     ];
 
     /**
@@ -66,6 +68,8 @@
             greeting: saved.greeting || "auto",
             clientType: saved.clientType || "auto",
             term: saved.term || "36",
+            language: saved.language === "en" ? "en" : "pt",
+            offerInstall: saved.offerInstall === true,
 
             services: CT.cleanSvcs(withTrackfuel(svcs, saved.trackfuel, template))
         };

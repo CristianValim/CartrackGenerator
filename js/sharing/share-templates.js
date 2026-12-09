@@ -554,12 +554,13 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
     // Proposal services -> conditions and placeholders, read from the service
     // row descriptions (the same ones as in the Word file).
 
-    function joinPt(items) {
+    function joinPt(items, lang) {
         if (items.length <= 1) return items[0] || "";
-        return `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+        return `${items.slice(0, -1).join(", ")} ${lang === "en" ? "and" : "e"} ${items[items.length - 1]}`;
     }
 
-    function serviceFlags(services) {
+    function serviceFlags(services, lang) {
+        const en = lang === "en";
         const descriptions = (services || []).map(service => String(service?.description || ""));
         const has = pattern => descriptions.some(text => pattern.test(text));
 
@@ -569,13 +570,13 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
 
         const vision = [road && "Road Vision", dual && "Dual Vision", dualai && "Dual Vision AI"].filter(Boolean);
         const visionExtras = [
-            has(/c[aâ]mara\s*extra/i) && "a opção de câmara extra",
-            has(/sensor\s*de\s*porta/i) && "o sensor de porta"
+            has(/c[aâ]mara\s*extra/i) && (en ? "the extra camera option" : "a opção de câmara extra"),
+            has(/sensor\s*de\s*porta/i) && (en ? "the door sensor" : "o sensor de porta")
         ].filter(Boolean);
         const fleetExtras = [
-            has(/driver\s*id/i) && "a identificação dos condutores (Driver ID)",
-            has(/imobiliza/i) && "a imobilização remota",
-            has(/inibi[cç][aã]o/i) && "a inibição de arranque"
+            has(/driver\s*id/i) && (en ? "driver identification (Driver ID)" : "a identificação dos condutores (Driver ID)"),
+            has(/imobiliza/i) && (en ? "remote immobilisation" : "a imobilização remota"),
+            has(/inibi[cç][aã]o/i) && (en ? "engine start inhibition" : "a inibição de arranque")
         ].filter(Boolean);
 
         return {
@@ -599,10 +600,10 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
                 extras_frota: fleetExtras.length > 0
             },
             vars: {
-                vision_nomes: joinPt(vision) || "Vision",
-                vision_qtd: ["", "uma", "duas", "três"][vision.length] || String(vision.length),
-                vision_extras: joinPt(visionExtras),
-                frota_extras: joinPt(fleetExtras)
+                vision_nomes: joinPt(vision, lang) || "Vision",
+                vision_qtd: (en ? ["", "one", "two", "three"] : ["", "uma", "duas", "três"])[vision.length] || String(vision.length),
+                vision_extras: joinPt(visionExtras, lang),
+                frota_extras: joinPt(fleetExtras, lang)
             }
         };
     }
@@ -621,8 +622,9 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
             .replace(/\bContato\b/g, "Contacto");
     }
 
-    function greetingByHour(date = new Date()) {
+    function greetingByHour(date = new Date(), lang) {
         const hour = date.getHours();
+        if (lang === "en") return hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
         if (hour >= 5 && hour < 13) return "Bom dia";
         if (hour >= 13 && hour < 20) return "Boa tarde";
         return "Boa noite";
@@ -660,8 +662,8 @@ Faria sentido falarmos 15 minutos para perceber se conseguimos ajudar na gestão
             frota_extras: "",
             ...(ctx.vars || {}),
             cursor: ctx.name || "",
-            Sr: female ? "Sra." : "Sr.",
-            saudacao: greetingByHour(ctx.now),
+            Sr: ctx.lang === "en" ? (female ? "Ms." : "Mr.") : (female ? "Sra." : "Sr."),
+            saudacao: greetingByHour(ctx.now, ctx.lang),
             nome: ctx.firstName || "",
             assinatura: ctx.signature || ""
         };

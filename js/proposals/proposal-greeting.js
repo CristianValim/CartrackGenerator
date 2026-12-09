@@ -76,7 +76,8 @@
     // Don't repeat a title the name already has.
     function greetingText(state) {
         const t = resolveTitle(state);
-        const word = t === "Sra." ? "Cara" : "Caro";
+        const en = state.language === "en";
+        const word = en ? "Dear" : (t === "Sra." ? "Cara" : "Caro");
 
         let name = String(state.contact || "").trim();
         const parts = name.split(/\s+/);
@@ -96,7 +97,8 @@
             return word + " " + name + ",";
         }
 
-        return word + " " + t + " " + name + ",";
+        const title = en ? (t === "Sra." ? "Ms." : "Mr.") : t;
+        return word + " " + title + " " + name + ",";
     }
 
     root.CT = Object.assign(root.CT || {}, {

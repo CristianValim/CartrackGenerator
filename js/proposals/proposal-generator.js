@@ -840,6 +840,287 @@
     }
 
 
+    // Internal links: every row of the services table jumps to the section that
+    // describes it, in the same document (texts in
+    // proposal-service-descriptions.js). No blue/underline: the link is flagged
+    // by a small ↗ after the text.
+    //
+    // Steps: planServiceLinks (before the translation) adds the sections and
+    // bookmarks; applyServiceLinks (after it) turns the row names into links,
+    // so the translated row text is what gets linked.
+    const LINK_ARROW = " ↗";
+    const LINK_TIP = { pt: "Ver funcionalidades", en: "View features" };
+
+    // Bookmark ids and names not used yet in the document (ids above the
+    // template's _Toc/_GoBack ones; a taken name gets a _2, _3… suffix).
+    function bookmarkAllocator(doc) {
+        const starts = [...doc.getElementsByTagNameNS(W, "bookmarkStart")];
+        const names = new Set(starts.map(b => b.getAttributeNS(W, "name") || b.getAttribute("w:name")));
+        let id = Math.max(99, ...starts.map(b => Number(b.getAttributeNS(W, "id") || b.getAttribute("w:id")) || 0));
+
+        return {
+            id: () => ++id,
+            name: wanted => {
+                let name = wanted;
+                for (let n = 2; names.has(name); n++) name = wanted + "_" + n;
+                names.add(name);
+                return name;
+            }
+        };
+    }
+
+    // Bookmark around the whole paragraph content (after its pPr).
+    function addBookmark(doc, p, name, id) {
+        const start = doc.createElementNS(W, "w:bookmarkStart");
+        start.setAttributeNS(W, "w:id", String(id));
+        start.setAttributeNS(W, "w:name", name);
+
+        const end = doc.createElementNS(W, "w:bookmarkEnd");
+        end.setAttributeNS(W, "w:id", String(id));
+
+        const pPr = kids(p, "pPr")[0];
+        p.insertBefore(start, pPr ? pPr.nextSibling : p.firstChild);
+        p.appendChild(end);
+    }
+
+    function linkRunToBookmark(doc, p, anchor, tooltip = LINK_TIP.pt) {
+        const run = [...p.getElementsByTagNameNS(W, "r")].find(r =>
+            r.parentNode === p && r.getElementsByTagNameNS(W, "t").length &&
+            r.getElementsByTagNameNS(W, "t")[0].textContent
+        );
+
+        if (!run) return;
+
+        const link = doc.createElementNS(W, "w:hyperlink");
+        link.setAttributeNS(W, "w:anchor", anchor);
+        link.setAttributeNS(W, "w:tooltip", tooltip);
+        link.setAttributeNS(W, "w:history", "1");
+
+        p.insertBefore(link, run);
+        link.appendChild(run);
+
+        // arrow run: same formatting as the text, with a font that has the glyph
+        const arrow = run.cloneNode(true);
+        [...arrow.children].filter(x => x.localName !== "rPr").forEach(x => arrow.removeChild(x));
+
+        const rPr = ensureRPr(doc, arrow);
+        kids(rPr, "rFonts").forEach(x => rPr.removeChild(x));
+
+        const fonts = doc.createElementNS(W, "w:rFonts");
+        ["ascii", "eastAsia", "hAnsi", "cs"].forEach(a =>
+            fonts.setAttributeNS(W, "w:" + a, "Segoe UI Symbol")
+        );
+        rPr.insertBefore(fonts, rPr.firstChild);
+
+        const t = doc.createElementNS(W, "w:t");
+        t.setAttributeNS(XML_NS, "xml:space", "preserve");
+        t.textContent = LINK_ARROW;
+        arrow.appendChild(t);
+
+        link.appendChild(arrow);
+    }
+
+    // XML text: & < > and quotes escaped.
+    const xmlEsc = s => String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    // Paragraphs from an XML string (same markup as the reference proposals).
+    function paragraphsFromXml(doc, xml) {
+        const frag = new DOMParser().parseFromString(
+            `<w:body xmlns:w="${W}">${xml}</w:body>`,
+            "application/xml"
+        );
+
+        if (frag.getElementsByTagName("parsererror").length) {
+            throw new Error("Não foi possível criar a descrição de um serviço.");
+        }
+
+        return [...frag.documentElement.childNodes]
+            .filter(n => n.nodeType === 1)
+            .map(n => doc.importNode(n, true));
+    }
+
+    const bookmarkXml = (name, id, inner) =>
+        `<w:bookmarkStart w:id="${id}" w:name="${xmlEsc(name)}"/>${inner}<w:bookmarkEnd w:id="${id}"/>`;
+
+    // Fleet template: "Subtituloslaranja" heading, "SemEspaamento" text and
+    // the bullets of the existing lists (numId).
+    function fleetSectionXml(text, name, id, numId) {
+        const hRPr = `<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr>`;
+        const bRPr = `<w:rPr><w:rFonts w:cstheme="minorHAnsi"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>`;
+
+        const para = (value, numbered) =>
+            `<w:p><w:pPr><w:pStyle w:val="SemEspaamento"/>` +
+            (numbered ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr>` : "") +
+            `<w:jc w:val="both"/>${bRPr}</w:pPr>` +
+            (value ? `<w:r>${bRPr}<w:t xml:space="preserve">${xmlEsc(value)}</w:t></w:r>` : "") +
+            `</w:p>`;
+
+        return (
+            `<w:p><w:pPr><w:pStyle w:val="Subtituloslaranja"/><w:ind w:firstLine="284"/>${hRPr}</w:pPr>` +
+            bookmarkXml(name, id, `<w:r>${hRPr}<w:t>${xmlEsc(text.titulo)}</w:t></w:r>`) +
+            `</w:p>` +
+            para("") +
+            para(text.intro) +
+            para("") +
+            text.itens.map(item => para(item, true)).join("") +
+            para("")
+        );
+    }
+
+    // Vision templates: no heading styles; bold orange title, justified intro
+    // and "Listacommarcas" bullets.
+    function visionSectionXml(text, name, id, lang) {
+        const tRPr = `<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorHAnsi"/><w:b/><w:bCs/><w:color w:val="E85B12"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:lang w:val="${lang}"/></w:rPr>`;
+        const iRPr = `<w:rPr><w:lang w:val="${lang}"/></w:rPr>`;
+        const bRPr = `<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorHAnsi"/><w:sz w:val="22"/><w:lang w:val="${lang}"/></w:rPr>`;
+
+        return (
+            `<w:p><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/>${tRPr}</w:pPr>` +
+            bookmarkXml(name, id, `<w:r>${tRPr}<w:t>${xmlEsc(text.titulo)}</w:t></w:r>`) +
+            `</w:p>` +
+            `<w:p><w:pPr><w:jc w:val="both"/>${iRPr}</w:pPr><w:r>${iRPr}<w:t xml:space="preserve">${xmlEsc(text.intro)}</w:t></w:r></w:p>` +
+            text.itens.map(item =>
+                `<w:p><w:pPr><w:pStyle w:val="Listacommarcas"/><w:spacing w:after="60"/>${bRPr}</w:pPr>` +
+                `<w:r>${bRPr}<w:t xml:space="preserve">${xmlEsc(item)}</w:t></w:r></w:p>`
+            ).join("")
+        );
+    }
+
+    const bodyParaBy = (doc, regex) =>
+        kids(bodyOf(doc), "p").find(x => regex.test(textOf(x).trim()));
+
+    // Where the new sections go: { before } node, plus the bullet numId (fleet).
+    function sectionsPlace(doc, family) {
+        const body = bodyOf(doc);
+
+        if (family === "vision") {
+            // before "RGPD e Proteção de Dados" (right after the "Fidelização"
+            // line in the Vision template; after the VAT note in TVDE)
+            const rgpd = bodyParaBy(doc, /^RGPD e Prote..o de Dados/i);
+            if (rgpd) return { before: rgpd };
+
+            const term = bodyParaBy(doc, /^Fideliza..o/i);
+            return term ? { before: term.nextSibling } : null;
+        }
+
+        // fleet: after the CAN-BUS / TrackFuel features, before "Faturação e Pagamentos"
+        const list = kids(body);
+        const i = list.findIndex(k => k.localName === "p" && /^Fatura..o e Pagamentos/i.test(textOf(k).trim()));
+        if (i < 0) return null;
+
+        // same list as the features above (CAN-BUS list, or the base one without CAN)
+        let numId = "2";
+        for (let k = i - 1; k >= 0; k--) {
+            const n = kids(list[k], "pPr")[0]?.getElementsByTagNameNS(W, "numId")[0];
+            if (n) {
+                numId = n.getAttributeNS(W, "val") || n.getAttribute("w:val") || numId;
+                break;
+            }
+        }
+
+        return { before: list[i], numId };
+    }
+
+    // rows: [{ svc, p }] in table order (p = first paragraph of the name cell).
+    // Adds the sections (in the proposal language) and bookmarks, and returns
+    // the links to add later with applyServiceLinks, plus whether any section
+    // was added.
+    function planServiceLinks(doc, rows, family, language) {
+        const D = root.CTServiceDescriptions;
+        const result = { links: [], added: 0, language };
+
+        if (!D || !rows?.length) return result;
+
+        const en = language === "en";
+        const ids = bookmarkAllocator(doc);
+        const anchors = new Map(); // service id -> bookmark name (null: no section)
+        const place = sectionsPlace(doc, family);
+
+        rows.forEach(({ svc, p }) => {
+            const key = D.serviceKey(svc);
+            if (!key || !p) return;
+
+            if (!anchors.has(key)) {
+                const entry = D.describe(key, family);
+                let name = null;
+
+                if (!entry || entry.todo) {
+                    // no text yet: no link
+                } else if (entry.existing) {
+                    const heading = bodyParaBy(doc, entry.existing);
+                    if (heading) {
+                        name = ids.name(entry.anchor);
+                        addBookmark(doc, heading, name, ids.id());
+                    }
+                } else if (place?.before) {
+                    const text = en && entry.en ? entry.en : entry;
+                    name = ids.name(entry.anchor);
+
+                    const xml = family === "vision"
+                        ? visionSectionXml(text, name, ids.id(), en ? "en-GB" : "pt-PT")
+                        : fleetSectionXml(text, name, ids.id(), place.numId);
+
+                    paragraphsFromXml(doc, xml).forEach(n =>
+                        place.before.parentNode.insertBefore(n, place.before)
+                    );
+                    result.added++;
+                }
+
+                anchors.set(key, name);
+            }
+
+            const anchor = anchors.get(key);
+            if (anchor) result.links.push({ p, anchor });
+        });
+
+        return result;
+    }
+
+    function applyServiceLinks(doc, plan) {
+        const tip = plan.language === "en" ? LINK_TIP.en : LINK_TIP.pt;
+        plan.links.forEach(({ p, anchor }) => linkRunToBookmark(doc, p, anchor, tip));
+    }
+
+    // Vision: asks Word to refresh the fields (table of contents page numbers)
+    // when the file is opened, since the new sections move the pages. Word then
+    // shows "This document contains fields that may refer to other files.
+    // Update the fields?" when opening.
+    const VISION_UPDATE_FIELDS = true;
+
+    // Settings that must come after w:updateFields (schema order).
+    const AFTER_UPDATE_FIELDS = [
+        "hdrShapeDefaults", "footnotePr", "endnotePr", "compat", "docVars", "rsids",
+        "mathPr", "attachedSchema", "themeFontLang", "clrSchemeMapping",
+        "doNotIncludeSubdocsInStats", "doNotAutoCompressPictures", "forceUpgrade",
+        "captions", "readModeInkLockDown", "smartTagType", "schemaLibrary",
+        "shapeDefaults", "doNotEmbedSmartTags", "decimalSymbol", "listSeparator"
+    ];
+
+    async function setUpdateFields(zip) {
+        const file = zip.file("word/settings.xml");
+        if (!file) return;
+
+        const settings = new DOMParser().parseFromString(await file.async("text"), "application/xml");
+        const top = settings.documentElement;
+        if (settings.getElementsByTagName("parsererror").length) return;
+
+        [...top.childNodes]
+            .filter(n => n.localName === "updateFields")
+            .forEach(n => top.removeChild(n));
+
+        const el = settings.createElementNS(W, "w:updateFields");
+        el.setAttributeNS(W, "w:val", "true");
+
+        const next = [...top.childNodes].find(n => AFTER_UPDATE_FIELDS.includes(n.localName));
+        top.insertBefore(el, next || null);
+
+        zip.file("word/settings.xml", new XMLSerializer().serializeToString(settings));
+    }
+
     // Fleet service table
 
     function buildFleetTable(doc, state) {
@@ -865,6 +1146,9 @@
 
         // special notes that go under the table
         const externalNotes = [];
+
+        // name paragraph of each row, for the links to the descriptions
+        const linkRows = [];
 
         // stable sort by group
         const ordered = state.services
@@ -968,6 +1252,8 @@
                 tcPr.appendChild(va);
             });
 
+            linkRows.push({ svc, p: kids(cells[0], "p")[0] });
+
             // Sub-point formatting taken from the original description paragraph.
             const proto = kids(cells[0], "p")[0].cloneNode(true);
 
@@ -1039,6 +1325,8 @@
         }
 
         fillConditions(doc, tables[1], state);
+
+        return linkRows;
     }
 
     // Conditions table: number of vehicles and term.
@@ -1123,6 +1411,92 @@
     }
 
     // Vision service table.
+    // Strikes through the text of a cell and adds a suffix (e.g. "**") that is
+    // not struck: Vision proposals with the installation offered.
+    const RPR_AFTER_STRIKE = [
+        "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid",
+        "vanish", "webHidden", "color", "spacing", "w", "kern", "position", "sz",
+        "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign",
+        "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath"
+    ];
+
+    function strikeCell(doc, cell, suffix) {
+        const p = kids(cell, "p")[0];
+        if (!p) return;
+
+        const runs = kids(p, "r");
+        const last = runs[runs.length - 1];
+        if (!last) return;
+
+        runs.forEach(run => {
+            const rPr = ensureRPr(doc, run);
+            if (kids(rPr, "strike").length) return;
+
+            rPr.insertBefore(
+                doc.createElementNS(W, "w:strike"),
+                kids(rPr).find(x => RPR_AFTER_STRIKE.includes(x.localName)) || null
+            );
+        });
+
+        const extra = last.cloneNode(true);
+        kids(extra).forEach(x => {
+            if (x.localName === "rPr") kids(x, "strike").forEach(s => x.removeChild(s));
+            else extra.removeChild(x);
+        });
+
+        const t = doc.createElementNS(W, "w:t");
+        t.textContent = suffix;
+        extra.appendChild(t);
+        p.appendChild(extra);
+    }
+
+    const MONTHS = {
+        pt: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"],
+        en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    };
+
+    // "**OFERTA de instalação…" line right after the "*Aos valores…" note.
+    function addInstallOfferNote(doc, table, lang) {
+        const en = lang === "en";
+        const month = MONTHS[en ? "en" : "pt"][new Date().getMonth()];
+
+        let after = table.nextSibling;
+        while (after && !(after.localName === "p" && /Aos valores apresentados/.test(textOf(after)))) {
+            after = after.nextSibling;
+        }
+        if (!after) after = table;
+
+        const note = (after.localName === "p" ? after : doc.createElementNS(W, "w:p")).cloneNode(false);
+        const pPr = kids(after, "pPr")[0];
+        if (pPr) note.appendChild(pPr.cloneNode(true));
+
+        const protoRun = kids(after, "r")[0];
+
+        [
+            ["**", false],
+            [en ? "FREE" : "OFERTA", true],
+            [
+                en
+                    ? ` installation for installations carried out in ${month}.`
+                    : ` de instalação para instalações no mês de ${month}.`,
+                false
+            ]
+        ].forEach(([text, bold]) => {
+            const run = protoRun ? protoRun.cloneNode(true) : doc.createElementNS(W, "w:r");
+            kids(run).forEach(x => { if (x.localName !== "rPr") run.removeChild(x); });
+
+            if (bold) setBold(doc, ensureRPr(doc, run), true);
+
+            const t = doc.createElementNS(W, "w:t");
+            t.textContent = text;
+            t.setAttributeNS(XML_NS, "xml:space", "preserve");
+            run.appendChild(t);
+            note.appendChild(run);
+        });
+
+        after.parentNode.insertBefore(note, after.nextSibling);
+    }
+
     function buildVisionTable(doc, state) {
         // found by its header text
         const priceTable = [...doc.getElementsByTagNameNS(W, "tbl")]
@@ -1150,6 +1524,10 @@
 
         // special notes that go under the table
         const notes = [];
+        let offered = false;
+
+        // name paragraph of each row, for the links to the descriptions
+        const linkRows = [];
 
         state.services.forEach((svc, i) => {
             const clone = (i % 2 === 0 ? shaded : plain).cloneNode(true);
@@ -1180,6 +1558,8 @@
                 svc.description || " ",
                 null
             );
+
+            linkRows.push({ svc, p: kids(cells[0], "p")[0] });
 
             const proto = kids(cells[0], "p")[0].cloneNode(true);
 
@@ -1220,6 +1600,11 @@
                 "center"
             );
 
+            if (state.offerInstall && /\d/.test(price(svc.unit)) && !CT.isOffer(svc.unit)) {
+                strikeCell(doc, cells[3], "**");
+                offered = true;
+            }
+
             priceTable.appendChild(clone);
         });
 
@@ -1230,6 +1615,12 @@
                 notes.join(" ")
             );
         }
+
+        if (offered) {
+            addInstallOfferNote(doc, priceTable, state.language);
+        }
+
+        return linkRows;
     }
 
 
@@ -1237,6 +1628,13 @@
     // and the filled document XML. The default loader reads the template bundled
     // with the extension.
     const loadTemplate = name => root.CTUtils.fetchAsset(CT.TEMPLATE_DIR + name);
+
+    // English proposals: translates the finished document (proposal-i18n.js).
+    function translateIfEnglish(doc, st) {
+        if (st.language !== "en") return;
+        if (!root.CTI18n) throw new Error("Tradução para inglês indisponível.");
+        root.CTI18n.translateDocument(doc);
+    }
 
     async function renderDocument(state, getBuf = loadTemplate) {
 
@@ -1274,14 +1672,21 @@
             }
 
             fillVisionCover(doc, st, tpl, CT.coverMode(st));
-            buildVisionTable(doc, st);
+            const visionRows = buildVisionTable(doc, st);
             setCompanyStats(doc);
 
             setTerm(doc, st.term);
 
             setUserSignature(doc, st.userProfile);
 
-            return { zip, doc };
+            // a description section per service, linked from the table
+            const visionLinks = planServiceLinks(doc, visionRows, "vision", st.language);
+
+            translateIfEnglish(doc, st);
+
+            applyServiceLinks(doc, visionLinks);
+
+            return { zip, doc, updateFields: VISION_UPDATE_FIELDS && visionLinks.added > 0 };
         }
 
 
@@ -1295,7 +1700,7 @@
         setGreeting(doc, CT.greetingText(st));
         setCompanyStats(doc);
 
-        buildFleetTable(doc, st);
+        const fleetRows = buildFleetTable(doc, st);
 
         setTerm(doc, st.term);
 
@@ -1316,11 +1721,20 @@
             addTrackfuelSection(doc, { siren: CT.trackfuelSiren(st.services) });
         }
 
+        // A description section per service (Driver ID, MiFleet…) after the
+        // CAN-BUS / TrackFuel ones, and bookmarks on the existing ones.
+        const fleetLinks = planServiceLinks(doc, fleetRows, "fleet", st.language);
+
         // Gap before the signature when configured (as in the old CN5 template:
         // without the CAN-BUS section the signature moves to the last page).
-        if (!withCan) {
+        // Not with extra sections: the page break is no longer the template's.
+        if (!withCan && !fleetLinks.added) {
             padBeforeSignature(doc, 12);
         }
+
+        translateIfEnglish(doc, st);
+
+        applyServiceLinks(doc, fleetLinks);
 
         return { zip, doc };
     }
@@ -1350,12 +1764,14 @@
     // Final DOCX as a Blob.
     async function renderBlob(state, getBuf = loadTemplate) {
 
-        const { zip, doc } = await renderDocument(state, getBuf);
+        const { zip, doc, updateFields } = await renderDocument(state, getBuf);
 
         zip.file(
             "word/document.xml",
             new XMLSerializer().serializeToString(doc)
         );
+
+        if (updateFields) await setUpdateFields(zip);
 
         await removeThumbnail(zip);
 
