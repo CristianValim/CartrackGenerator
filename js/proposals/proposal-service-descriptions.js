@@ -321,10 +321,74 @@
         },
 
         // TODO: no text yet (no section and no link until it is written).
-        tacografo: { anchor: "func_tacografo", todo: true },
-        horas: { anchor: "func_horas", todo: true },
-        bateria: { anchor: "func_bateria", todo: true },
-        etacolite: { anchor: "func_etacolite", todo: true },
+        tacografo: {
+            anchor: "func_tacografo",
+            titulo: "Ligação ao tacógrafo",
+            intro: "A ligação do equipamento Cartrack ao tacógrafo da viatura permite, nomeadamente:",
+            itens: [
+                "Análise em tempo real dos tempos de condução, descanso e trabalho",
+                "Descarga remota dos dados do tacógrafo e do cartão de motorista"
+            ],
+            en: {
+                titulo: "Tachograph connection",
+                intro: "Connecting the Cartrack device to the vehicle's tachograph allows, namely:",
+                itens: [
+                    "Real-time analysis of driving, rest and working times",
+                    "Remote download of tachograph and driver card data"
+                ]
+            }
+        },
+        horas: {
+            anchor: "func_horas",
+            titulo: "Ligação ao contador de horas",
+            intro: "A ligação ao contador de horas da máquina permite saber, na plataforma, as horas de trabalho de cada máquina, nomeadamente:",
+            itens: [
+                "Registo das horas de trabalho da máquina na plataforma",
+                "Planeamento das manutenções por horas de trabalho"
+            ],
+            en: {
+                titulo: "Hour meter connection",
+                intro: "Connecting to the machine's hour meter shows, on the platform, the working hours of each machine, namely:",
+                itens: [
+                    "Log of the machine's working hours on the platform",
+                    "Maintenance planning by working hours"
+                ]
+            }
+        },
+        bateria: {
+            anchor: "func_bateria",
+            titulo: "Alerta de roubo de bateria ou baixa voltagem 24/h",
+            intro: "Caso a bateria seja removida da viatura, é disparado um alerta, nomeadamente:",
+            itens: [
+                "Alerta na plataforma quando a bateria é removida",
+                "Alerta no Suporte Cartrack, que entra em contacto com o cliente"
+            ],
+            en: {
+                titulo: "Battery theft or low voltage alert 24/7",
+                intro: "If the battery is removed from the vehicle, an alert is triggered, namely:",
+                itens: [
+                    "Alert on the platform when the battery is removed",
+                    "Alert to Cartrack Support, who contacts the client"
+                ]
+            }
+        },
+        etacolite: {
+            anchor: "func_etacolite",
+            titulo: "E-Taco Lite",
+            intro: "O E-Taco Lite é a aplicação da Cartrack para controlo das horas de trabalho e de descanso dos motoristas, nomeadamente:",
+            itens: [
+                "Registo das horas de trabalho e de descanso dos motoristas",
+                "Substitui o antigo livrete usado por taxistas e motoristas TVDE"
+            ],
+            en: {
+                titulo: "E-Taco Lite",
+                intro: "E-Taco Lite is the Cartrack app for tracking drivers' working and rest hours, namely:",
+                itens: [
+                    "Log of drivers' working and rest hours",
+                    "Replaces the old logbook used by taxi and TVDE drivers"
+                ]
+            }
+        },
         can: { anchor: "func_can", todo: true },
         instalacao: { anchor: "func_instalacao", todo: true },
         formacao: { anchor: "func_formacao", todo: true },

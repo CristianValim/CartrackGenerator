@@ -952,22 +952,25 @@
         const hRPr = `<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr>`;
         const bRPr = `<w:rPr><w:rFonts w:cstheme="minorHAnsi"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>`;
 
-        const para = (value, numbered) =>
-            `<w:p><w:pPr><w:pStyle w:val="SemEspaamento"/>` +
+        // keepNext/keepLines: Word keeps the whole section on one page (moves
+        // it to the next page instead of leaving the title alone at the bottom).
+        const KEEP = `<w:keepNext/><w:keepLines/>`;
+        const para = (value, numbered, keep = true) =>
+            `<w:p><w:pPr><w:pStyle w:val="SemEspaamento"/>${keep ? KEEP : ""}` +
             (numbered ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr>` : "") +
             `<w:jc w:val="both"/>${bRPr}</w:pPr>` +
             (value ? `<w:r>${bRPr}<w:t xml:space="preserve">${xmlEsc(value)}</w:t></w:r>` : "") +
             `</w:p>`;
 
         return (
-            `<w:p><w:pPr><w:pStyle w:val="Subtituloslaranja"/><w:ind w:firstLine="284"/>${hRPr}</w:pPr>` +
+            `<w:p><w:pPr><w:pStyle w:val="Subtituloslaranja"/>${KEEP}<w:ind w:firstLine="284"/>${hRPr}</w:pPr>` +
             bookmarkXml(name, id, `<w:r>${hRPr}<w:t>${xmlEsc(text.titulo)}</w:t></w:r>`) +
             `</w:p>` +
             para("") +
             para(text.intro) +
             para("") +
             text.itens.map(item => para(item, true)).join("") +
-            para("")
+            para("", false, false)
         );
     }
 
@@ -979,12 +982,12 @@
         const bRPr = `<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorHAnsi"/><w:sz w:val="22"/><w:lang w:val="${lang}"/></w:rPr>`;
 
         return (
-            `<w:p><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/>${tRPr}</w:pPr>` +
+            `<w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="360" w:after="120"/>${tRPr}</w:pPr>` +
             bookmarkXml(name, id, `<w:r>${tRPr}<w:t>${xmlEsc(text.titulo)}</w:t></w:r>`) +
             `</w:p>` +
-            `<w:p><w:pPr><w:jc w:val="both"/>${iRPr}</w:pPr><w:r>${iRPr}<w:t xml:space="preserve">${xmlEsc(text.intro)}</w:t></w:r></w:p>` +
-            text.itens.map(item =>
-                `<w:p><w:pPr><w:pStyle w:val="Listacommarcas"/><w:spacing w:after="60"/>${bRPr}</w:pPr>` +
+            `<w:p><w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="both"/>${iRPr}</w:pPr><w:r>${iRPr}<w:t xml:space="preserve">${xmlEsc(text.intro)}</w:t></w:r></w:p>` +
+            text.itens.map((item, i) =>
+                `<w:p><w:pPr><w:pStyle w:val="Listacommarcas"/>${i < text.itens.length - 1 ? "<w:keepNext/>" : ""}<w:keepLines/><w:spacing w:after="60"/>${bRPr}</w:pPr>` +
                 `<w:r>${bRPr}<w:t xml:space="preserve">${xmlEsc(item)}</w:t></w:r></w:p>`
             ).join("")
         );

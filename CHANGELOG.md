@@ -2,6 +2,11 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.32.1 — DESCRIÇÕES QUE FALTAVAM E SECÇÕES SEM QUEBRAS
+
+- **Propostas Word:** Ligação ao tacógrafo, Ligação ao contador de horas, Alerta de roubo de bateria e E-Taco Lite passam a ter secção de descrição e link ↗ na tabela (também em inglês).
+- **Secções sem quebras:** cada secção de descrição fica inteira na mesma página. Se não couber no fim da página, passa toda para a seguinte, em vez de deixar o título sozinho em baixo.
+
 ### VERSÃO 2.32.0 — DESCRIÇÃO DE CADA SERVIÇO NA PROPOSTA
 
 - **Propostas Word (frota, Vision e TVDE):** cada serviço da tabela tem agora uma secção com a sua descrição, e o nome na tabela é um link interno para ela ("Nome ↗", dica "Ver funcionalidades"; Ctrl+clique no Word). Só entram os serviços que estão na proposta, pela ordem da tabela. Linhas repetidas (ex.: várias peças Trackfuel) apontam para a mesma secção. As notas da linha ("- Requer …") não levam link.
