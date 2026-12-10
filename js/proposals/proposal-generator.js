@@ -1103,7 +1103,10 @@
         "shapeDefaults", "doNotEmbedSmartTags", "decimalSymbol", "listSeparator"
     ];
 
-    async function setUpdateFields(zip) {
+    // on = true: adds w:updateFields (Vision with new sections).
+    // on = false: removes any w:updateFields a template might carry, so the
+    // other proposals never show the "update fields?" warning.
+    async function setUpdateFields(zip, on) {
         const file = zip.file("word/settings.xml");
         if (!file) return;
 
@@ -1111,9 +1114,15 @@
         const top = settings.documentElement;
         if (settings.getElementsByTagName("parsererror").length) return;
 
-        [...top.childNodes]
-            .filter(n => n.localName === "updateFields")
-            .forEach(n => top.removeChild(n));
+        const old = [...top.childNodes].filter(n => n.localName === "updateFields");
+        if (!on && !old.length) return;
+
+        old.forEach(n => top.removeChild(n));
+
+        if (!on) {
+            zip.file("word/settings.xml", new XMLSerializer().serializeToString(settings));
+            return;
+        }
 
         const el = settings.createElementNS(W, "w:updateFields");
         el.setAttributeNS(W, "w:val", "true");
@@ -1774,7 +1783,7 @@
             new XMLSerializer().serializeToString(doc)
         );
 
-        if (updateFields) await setUpdateFields(zip);
+        await setUpdateFields(zip, !!updateFields);
 
         await removeThumbnail(zip);
 

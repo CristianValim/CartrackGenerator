@@ -2,6 +2,10 @@
 
 Version history moved from the README (kept in the original Portuguese).
 
+### VERSÃO 2.33.1 — SEM AVISO DE ATUALIZAR CAMPOS FORA DO VISION
+
+- **Propostas Word:** o pedido do Word para atualizar campos ao abrir fica só nas propostas Vision/TVDE com secções de descrição, onde serve para acertar os números de página do índice. Nas outras propostas, qualquer `updateFields` que venha do modelo é retirado antes de gerar o ficheiro, por isso o aviso não aparece.
+
 ### VERSÃO 2.33.0 — IMPORTAR LIMPA A PROPOSTA E MENU SEM REPETIDOS
 
 - **Importar outro cliente do CRM:** ao confirmar, a proposta anterior é limpa (campos, prazo, idioma, oferta de instalação) e os serviços voltam aos de base do modelo, antes de entrarem os dados do novo cliente. "Desfazer" repõe a proposta anterior.
