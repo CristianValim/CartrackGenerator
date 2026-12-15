@@ -33,6 +33,38 @@
     const fetchAsset = path =>
         fetch(chrome.runtime.getURL(path)).then(response => response.arrayBuffer());
 
+    // Big libraries (JSZip, pdf-lib, Tesseract) are loaded on first use, not on
+    // start, so the side panel opens fast. loadLib() resolves once the global
+    // exists; app.js also warms them up in the background after start.
+    const LIBS = {
+        jszip: { global: "JSZip", src: "lib/jszip.min.js" },
+        pdflib: { global: "PDFLib", src: "lib/pdf-lib.min.js" },
+        tesseract: { global: "Tesseract", src: "lib/tesseract/tesseract.min.js" }
+    };
+    const libPromises = {};
+
+    function loadLib(name) {
+        const lib = LIBS[name];
+        if (!lib) return Promise.reject(new Error(`Biblioteca desconhecida: ${name}`));
+        if (root[lib.global]) return Promise.resolve(root[lib.global]);
+
+        if (!libPromises[name]) {
+            libPromises[name] = new Promise((resolve, reject) => {
+                const script = document.createElement("script");
+                script.src = lib.src;
+                script.onload = () => root[lib.global]
+                    ? resolve(root[lib.global])
+                    : reject(new Error(`A biblioteca ${lib.global} não carregou.`));
+                script.onerror = () => reject(new Error(`Não foi possível carregar ${lib.src}.`));
+                document.head.appendChild(script);
+            }).catch(error => {
+                delete libPromises[name]; // let the next call try again
+                throw error;
+            });
+        }
+        return libPromises[name];
+    }
+
     // Transforms an input's value without moving the caret (used by the
     // uppercase-as-you-type fields).
     function transformInputValue(input, transform) {
@@ -85,6 +117,7 @@
         stripAccents,
         createId,
         fetchAsset,
+        loadLib,
         transformInputValue,
         downloadBlob,
         safeFileName,

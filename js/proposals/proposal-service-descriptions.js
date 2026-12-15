@@ -229,7 +229,8 @@
             titulo: "Cartrack Dual Vision",
             intro: "O Dual Vision junta numa só solução uma câmara frontal (estrada) e uma câmara interior (habitáculo), dando uma visão completa do que se passa dentro e fora da viatura, nomeadamente:",
             itens: [
-                "Todas as funcionalidades do Road Vision",
+                "Gravação da estrada à frente da viatura",
+                "Visualização dos vídeos na plataforma Cartrack e pedido de vídeo a partir do histórico de viagens",
                 "Captação do habitáculo, quando legalmente admissível e configurada para finalidade de segurança",
                 "Vídeo sincronizado da estrada e do interior associado a cada evento",
                 "Proteção de passageiros e motorista em caso de conflito ou agressão",
@@ -239,7 +240,8 @@
                 titulo: "Cartrack Dual Vision",
                 intro: "Dual Vision combines a forward-facing camera (road) and an interior camera (cabin) in a single solution, giving a complete view of what happens inside and outside the vehicle, namely:",
                 itens: [
-                    "All Road Vision features",
+                    "Recording of the road ahead of the vehicle",
+                    "Videos viewable on the Cartrack platform and video requests from the trip history",
                     "Cabin recording, where legally permitted and configured for safety purposes",
                     "Synchronised road and cabin video for each event",
                     "Protection of passengers and driver in case of conflict or assault",
@@ -253,7 +255,7 @@
             titulo: "Cartrack Dual Vision AI",
             intro: "O Dual Vision AI acrescenta às câmaras frontal e interior funcionalidades de inteligência artificial que detetam automaticamente comportamentos e situações de risco, consoante a configuração ativa, nomeadamente:",
             itens: [
-                "Todas as funcionalidades do Dual Vision",
+                "Vídeo sincronizado da estrada e do habitáculo associado a cada evento, visível na plataforma Cartrack",
                 "Deteção de sinais de fadiga e de distração do condutor",
                 "Deteção de utilização do telemóvel durante a condução",
                 "Deteção de fumar e de não utilização do cinto de segurança",
@@ -265,7 +267,7 @@
                 titulo: "Cartrack Dual Vision AI",
                 intro: "Dual Vision AI adds artificial intelligence features to the forward-facing and interior cameras, automatically detecting risky behaviour and situations, depending on the active configuration, namely:",
                 itens: [
-                    "All Dual Vision features",
+                    "Synchronised road and cabin video for each event, viewable on the Cartrack platform",
                     "Detection of driver fatigue and distraction",
                     "Detection of mobile phone use while driving",
                     "Detection of smoking and of not wearing a seat belt",

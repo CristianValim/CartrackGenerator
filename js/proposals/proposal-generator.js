@@ -481,7 +481,7 @@
                     setParaText(
                         doc,
                         paragraphs[i + 1],
-                        "Tel: " + profile.phone
+                        profile.phone
                     );
                 }
 
@@ -704,24 +704,47 @@
         }
     }
 
-    // CN5: blank lines before the signature to push it onto the last page.
-    function padBeforeSignature(doc, n) {
-        const body = bodyOf(doc);
-        const list = kids(body);
+    // Keeps the signature block (from the "____" line down to the world map at
+    // the end) together: Word moves the whole block to the next page when it
+    // doesn't fit, so the signature always ends up on the last page, with the map.
+    function keepSignatureWithMap(doc) {
+        const list = kids(bodyOf(doc));
 
-        const i = list.findIndex(k =>
+        const start = list.findIndex(k =>
             k.localName === "p" &&
             /^_{5,}/.test(textOf(k).trim())
         );
 
-        if (i < 1) {
+        if (start < 0) {
             throw new Error("Linha de assinatura não encontrada no modelo.");
         }
 
-        const proto = list[i - 1];
+        let end = list.length - 1;
+        while (end > start && !(list[end].localName === "p" &&
+            list[end].getElementsByTagNameNS(W, "drawing").length)) end--;
 
-        for (let k = 0; k < n; k++) {
-            body.insertBefore(blankLike(doc, proto), list[i]);
+        // the map's paragraph is the last of the chain (no keepNext on it)
+        for (let k = start; k < end; k++) {
+            const p = list[k];
+            if (p.localName !== "p") continue;
+
+            let pPr = kids(p, "pPr")[0];
+            if (!pPr) {
+                pPr = doc.createElementNS(W, "w:pPr");
+                p.insertBefore(pPr, p.firstChild);
+            }
+
+            ["keepNext", "keepLines"].forEach(name => {
+                if (kids(pPr, name).length) return;
+
+                const el = doc.createElementNS(W, "w:" + name);
+                // schema order: pStyle, keepNext, keepLines, pageBreakBefore…
+                const after = name === "keepNext"
+                    ? kids(pPr, "pStyle")[0]
+                    : kids(pPr, "keepNext")[0];
+
+                pPr.insertBefore(el, after ? after.nextSibling : pPr.firstChild);
+            });
         }
     }
 
@@ -1652,6 +1675,7 @@
 
         const tpl = CT.TEMPLATES[state.template] || CT.TEMPLATES.standard;
 
+        await root.CTUtils.loadLib("jszip");
         const zip = await root.JSZip.loadAsync(
             await getBuf(tpl.base)
         );
@@ -1737,12 +1761,8 @@
         // CAN-BUS / TrackFuel ones, and bookmarks on the existing ones.
         const fleetLinks = planServiceLinks(doc, fleetRows, "fleet", st.language);
 
-        // Gap before the signature when configured (as in the old CN5 template:
-        // without the CAN-BUS section the signature moves to the last page).
-        // Not with extra sections: the page break is no longer the template's.
-        if (!withCan && !fleetLinks.added) {
-            padBeforeSignature(doc, 12);
-        }
+        // Signature always on the last page, together with the world map.
+        keepSignatureWithMap(doc);
 
         translateIfEnglish(doc, st);
 

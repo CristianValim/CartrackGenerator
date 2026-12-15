@@ -129,10 +129,11 @@
     // onProgress gets Tesseract's messages:
     // { status: "loading tesseract core" | "loading language model" | "recognizing text" | …, progress: 0–1 }
     async function createWorker(onProgress = null) {
+        await root.CTUtils.loadLib("tesseract").catch(() => null);
         if (!root.Tesseract?.createWorker) {
             throw new Error(
                 "Tesseract.js não está carregado. " +
-                "Verifica se o script tesseract.min.js está incluído no HTML."
+                "Verifica se o ficheiro lib/tesseract/tesseract.min.js existe."
             );
         }
 

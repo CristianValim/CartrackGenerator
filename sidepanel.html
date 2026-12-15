@@ -1044,10 +1044,8 @@
     <!-- Classic scripts (no ES modules) in dependency order. Each file registers a
          CT* global; only app.js starts things. -->
 
-    <!-- Bundled libraries (DOCX, OCR, PDF filling). PDF.js is imported on demand. -->
-    <script src="lib/jszip.min.js"></script>
-    <script src="lib/tesseract/tesseract.min.js"></script>
-    <script src="lib/pdf-lib.min.js"></script>
+    <!-- Bundled libraries (JSZip, pdf-lib, Tesseract, PDF.js) are loaded on demand
+         by CTUtils.loadLib() / document-reader.js, so they don't slow the start. -->
 
     <!-- Core -->
     <script src="js/core/catalog.js"></script>

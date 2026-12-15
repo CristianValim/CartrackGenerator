@@ -330,6 +330,7 @@
      * Returns { bytes: Uint8Array, annexPages, vehicleCount, editable }.
      */
     async function fill(def, values, bytes, { editable = false } = {}) {
+        await root.CTUtils.loadLib("pdflib");
         const { PDFDocument, StandardFonts } = root.PDFLib;
 
         const pdf = await PDFDocument.load(bytes);

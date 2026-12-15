@@ -111,7 +111,7 @@
     }
 
     async function readDocx(file, onProgress) {
-        if (!root.JSZip) throw new Error("A biblioteca JSZip não está disponível.");
+        await root.CTUtils.loadLib("jszip");
 
         onProgress({ percent: 20, label: "A abrir o documento Word…" });
 

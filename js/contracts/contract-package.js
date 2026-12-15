@@ -79,6 +79,7 @@
     // PDFs
 
     async function addPdfPages(pdf, file) {
+        await root.CTUtils.loadLib("pdflib");
         const { PDFDocument } = root.PDFLib;
         const bytes = await file.arrayBuffer();
         let source = null;
@@ -123,6 +124,7 @@
      * Returns { bytes, included: [names], skipped: [{ name, reason }] }.
      */
     async function build(contractBytes) {
+        await root.CTUtils.loadLib("pdflib");
         const { PDFDocument } = root.PDFLib;
         const pdf = await PDFDocument.create();
 

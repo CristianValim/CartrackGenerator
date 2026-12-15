@@ -38,9 +38,17 @@
         root.CTProposals.checkCrmLead();
     }
 
+    // Once the panel is on screen, load the big libraries in the background so
+    // the first "Gerar" doesn't wait for them.
+    function warmUpLibraries() {
+        const idle = root.requestIdleCallback || (callback => setTimeout(callback, 300));
+        ["jszip", "pdflib", "tesseract"].forEach(name =>
+            idle(() => root.CTUtils.loadLib(name).catch(() => { /* retried on first use */ }), { timeout: 3000 }));
+    }
+
     start().catch(error => {
         console.error("[Cartrack] Startup failed:", error);
         showError("Erro ao carregar a extensão: " + error.message);
-    });
+    }).finally(warmUpLibraries);
 
 })(globalThis);

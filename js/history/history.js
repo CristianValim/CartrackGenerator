@@ -351,8 +351,8 @@
             if (area === "local" && changes[KEY]) refresh();
         });
 
+        // app.js opens Início right after init, which runs refresh() once.
         root.CTNavigation.onEnter("dashboard", refresh);
-        refresh();
     }
 
     root.CTHistory = { init, add, list, remove: removeEntry, open, regenerate, snapshot, MAX_ENTRIES };
